@@ -29,7 +29,7 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/browser" <<'SH'
           #!/bin/sh
-          exec /usr/bin/google-chrome --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan --use-vulkan=swiftshader --disable-vulkan-surface "$@"
+          exec /usr/bin/google-chrome --enable-unsafe-webgpu --use-angle=swiftshader --enable-unsafe-swiftshader --disable-dev-shm-usage "$@"
           SH
           chmod +x "$RUNNER_TEMP/browser"
           export GEPPETTO_BROWSER="$RUNNER_TEMP/browser"
