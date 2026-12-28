@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Listening Room · Geppetto Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111316;color:#f2efe7;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1120px,93vw);margin:auto;padding:30px 0 60px}
+header,nav,.row,label{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+header,small,output,em{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em}
+header{color:#c3e986;border-bottom:1px solid #34383c;padding-bottom:16px;text-transform:uppercase}
+h1{font:normal clamp(40px,5vw,64px)/1.1 Georgia,serif;margin:24px 0 8px;letter-spacing:-.04em}
+h2{font:600 17px system-ui;margin:0 0 14px}
+p{color:#bfc1bf;margin:6px 0 22px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #44494c;border-radius:8px;background:#212528;padding:9px 14px;transition:background .12s}
+button:hover,button:focus-visible{background:#343a40;border-color:#aab4b7}
+button[aria-pressed=true],button:active{background:#c3e986;border-color:#c3e986;color:#101518}
+.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.cards button{text-align:left;min-width:0;padding:8px 8px 12px;border-radius:12px}
+canvas{width:100%;display:block;border-radius:6px;margin-bottom:8px}
+.cards b,.cards small{display:block;margin:2px 4px}
+.cards small{font-size:11px;letter-spacing:0;font-weight:400}
+em{display:block;font-style:normal;text-transform:uppercase;color:#c3e986}
+section{margin-top:22px;padding:20px;background:#191c20;border:1px solid #2e3337;border-radius:14px}
+aside{display:grid;grid-template-columns:1fr 1.2fr;gap:16px}
+label{margin:12px 0;color:#d1d2cc;font-size:14px}
+input{flex:1;min-width:60px;accent-color:#c3e986}
+label span{width:85px}
+output{width:4ch;text-align:right}
+#bank{display:flex;flex-wrap:wrap;gap:7px}
+#bank button{padding:8px 13px;text-transform:capitalize;font-size:14px}
+#status{color:#c3e986;min-height:22px}
+#snippet{white-space:pre-wrap;overflow-wrap:anywhere;color:#d5e4eb;margin-bottom:0}
+nav{margin-top:16px}
+@media(max-width:950px){.cards{grid-template-columns:repeat(3,1fr)}aside{grid-template-columns:1fr}}
+@media(max-width:500px){.cards{grid-template-columns:repeat(2,1fr)}section{padding:14px}button{font-size:14px}}
+</style>
+<main>
+<header><span>Geppetto Studio &nbsp; / &nbsp; Audio</span><span>Offline · Seed 42</span></header>
+<h1>Listening Room</h1>
+<p>Choose a score, change the intensity, then layer in a sound. Start with your speakers low.</p>
+<div class="cards" id="scores"></div>
+<nav><div id="status" role="status">Ready to play</div><div class="row">
+<button id="mute" aria-pressed="false">Mute</button><button id="stop">Stop all</button></div></nav>
+<aside><section><h2>Mix</h2><div id="levels"></div><h2>Continuous effects</h2><div id="loops"></div></section>
+<section><h2>Sound effects</h2><div id="bank"></div></section></aside>
+<section><div class="row"><h2>Use this mix in a game</h2><button id="copy">Copy setup</button></div>
+<pre id="snippet"></pre></section>
+</main>
+<script>
+/* audio engine */
+const sound=gameAudio({volume:.4}),by=id=>document.getElementById(id);
+const colors=['#ff8353','#cc9afe','#8dce89','#f0bf68','#88d3e5','#ff6d87'];
+const sliders={};
+let selected='racing',muted=false,last=null;
+function cover(canvas,i){
+  canvas.width=384;canvas.height=254;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle=colors[i];ctx.fillRect(0,0,384,254);
+  ctx.strokeStyle='#14181e';ctx.lineWidth=3;
+  for(let j=0;j<25;j++){
+    ctx.beginPath();
+    for(let x=0;x<=384;x+=2){
+      const y=32+j*8+Math.sin(x*(i+1)*.013+j*.13)*Math.sin(x*Math.PI/384)*48+
+        Math.cos(x*.029+i+j*.16)*17;
+      ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+}
+function highlight(){
+  const state=sound.status();
+  for(const el of by('scores').children)el.setAttribute('aria-pressed',el.dataset.id===state.style);
+  by('mute').setAttribute('aria-pressed',muted);
+  by('mute').textContent=muted?'Unmute':'Mute';
+  by('status').textContent=muted?'Muted':state.style?'Playing · '+state.style:state.loops?'Continuous effects active':'Ready to play';
+  const lines=['const audio = Assets.audio({seed:42, volume:'+sliders.master.value+', music:'+sliders.music.value+', effects:'+sliders.effects.value+'});',
+    'function enableSound() {','  audio.unlock().then(() => {',
+    '    audio.music("'+selected+'", {intensity:'+sliders.intensity.value+'});'];
+  for(const id of ['engine','wind','surf'])if(+sliders[id].value)lines.push('    audio.loop("'+id+'", '+sliders[id].value+');');
+  lines.push('  });','}',"addEventListener('pointerdown', enableSound, {once:true});");
+  if(last)lines.push('// On the matching game event: audio.fx("'+last+'");');
+  by('snippet').textContent=lines.join('\n');
+}
+function handle(error){by('status').textContent=error.message;}
+for(const [i,s] of sound.styles.entries()){
+  const b=document.createElement('button'),c=document.createElement('canvas');
+  b.dataset.id=s.id;b.append(c);cover(c,i);
+  b.insertAdjacentHTML('beforeend','<b>'+s.title+'</b><small>'+s.id+' · '+s.bpm+' BPM</small>');
+  b.onclick=async()=>{try{
+    await sound.unlock();selected=s.id;
+    if(sound.status().style===s.id)sound.stopMusic();else sound.music(s.id,{intensity:+sliders.intensity.value});
+    highlight();
+  }catch(e){handle(e);}};
+  by('scores').append(b);
+}
+for(const [id,value] of Object.entries({master:.4,music:.52,effects:.78,intensity:.62,engine:0,wind:0,surf:0})){
+  const l=document.createElement('label'),continuous=['engine','wind','surf'].includes(id);
+  l.innerHTML='<span>'+id[0].toUpperCase()+id.slice(1)+'</span><input type="range" min="0" max="1" step=".01" value="'+value+'"><output>'+Math.round(value*100)+'</output>';
+  const input=sliders[id]=l.querySelector('input');
+  input.id=id;
+  input.oninput=async()=>{try{
+    const x=+input.value;l.querySelector('output').value=Math.round(x*100);
+    if(continuous){await sound.unlock();sound.loop(id,+input.value);}
+    else if(id==='intensity')sound.intensity(x);
+    else sound.mix({[id]:x});
+    highlight();
+  }catch(e){handle(e);}};
+  by(continuous?'loops':'levels').append(l);
+}
+for(const id of sound.effects){
+  const b=document.createElement('button');b.textContent=id;
+  b.onclick=async()=>{try{await sound.unlock();last=id;sound.fx(id);highlight();}catch(e){handle(e);}};
+  by('bank').append(b);
+}
+by('mute').onclick=()=>{muted=!muted;sound.mute(muted);highlight();};
+by('stop').onclick=()=>{
+  sound.stop();
+  for(const id of ['engine','wind','surf']){
+    sliders[id].value=0;sliders[id].nextElementSibling.value=0;
+  }
+  highlight();
+};
+by('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(by('snippet').textContent);by('status').textContent='Setup copied';}
+  catch{getSelection().selectAllChildren(by('snippet'));by('status').textContent='Press Ctrl+C or ⌘C to copy';}
+};
+document.addEventListener('visibilitychange',()=>sound.mute(document.hidden||muted));
+highlight();
+</script></html>

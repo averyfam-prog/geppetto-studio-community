@@ -1,0 +1,17 @@
+{
+  "id": "water-splash",
+  "category": "shader",
+  "description": "Burst of droplets with a trailing crown. Call group.userData.update(tick).",
+  "tags": "splash splashes impact droplet pool foam splashdown water spray jump diving landing ring plumes fountain rain hit",
+  "params": {
+    "drops": [64,8,192,8],
+    "radius": [1.1,0.2,4,0.1],
+    "height": [0.8,0.1,3,0.05],
+    "duration": [0.9,0.3,2,0.05],
+    "size": [0.04,0.01,0.1,0.005],
+    "tint": "#def9ff",
+    "foam": "#9ddde4"
+  },
+  "lesson": "Call userData.burst(x,z,tick,water) to leave preview mode, sample the water level, launch droplets and send an impact. Only update(tick) is needed afterward. Use reset() to start hidden.",
+  "limit": "One burst per instance. Pool a few instances for overlapping impacts. Keep at world origin. Water is optional."
+}

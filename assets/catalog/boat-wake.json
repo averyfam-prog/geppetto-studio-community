@@ -1,0 +1,16 @@
+{
+  "id": "boat-wake",
+  "category": "shader",
+  "description": "V-shaped foam trail on XZ. Call group.userData.follow(x,z,tick,water) at the stern.",
+  "tags": "boat wake wakes ship stern speedboat spray trail water ripples disturbed propeller white foam bow wave vessel surfboard jetski ski",
+  "params": {
+    "spread": [1.6,0.2,3,0.05],
+    "length": [5,1,12,0.25],
+    "width": [0.32,0.08,1,0.02],
+    "speed": [1,0,4,0.05],
+    "churn": [0.8,0,1,0.05],
+    "color": "#dff9ff"
+  },
+  "lesson": "Two diverging ribbons taper with age. Fade toward the stern when speed drops. Use follow(x,z,tick,water) once per tick for curved paths. Reset after a teleport.",
+  "limit": "Keep the group at the world origin when using follow. Optional water must provide userData.heightAt. Cosmetic wake only."
+}

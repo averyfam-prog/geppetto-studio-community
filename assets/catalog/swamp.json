@@ -1,0 +1,18 @@
+{
+  "id": "swamp",
+  "category": "water",
+  "description": "Murky slow-moving marsh water on XZ. Call group.userData.update(tick).",
+  "tags": "swamp murky muddy muddy marsh still algae bog dirty pond water mangrove bayou",
+  "params": {
+    "swell": [0.01,0,0.5,0.005],
+    "ripples": [0.25,0,2,0.05],
+    "clarity": [0.3,0.1,10,0.1],
+    "foam": [0.2,0,2,0.05],
+    "reflection": [0.5,0,1,0.05],
+    "resolution": [0.25,0.25,1,0.25],
+    "shallow": "#8c9249",
+    "deep": "#383b1c"
+  },
+  "lesson": "A short absorption distance hides the bed very quickly. Compare clarity 0.3 with 3 at a shallow edge and watch the underwater colours return.",
+  "limit": "Use gentle slopes. A steep wall offers little shallow-water area."
+}

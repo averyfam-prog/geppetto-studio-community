@@ -1,0 +1,18 @@
+{
+  "id": "bubbles",
+  "category": "particles",
+  "description": "Luminous bubbles rise, sway and fade in a column at the origin. Call group.userData.update(tick).",
+  "tags": "air pockets bubbles bubble foam fizz carbonation effervescence luminous glow glowing rising rise column plume vent aerator champagne spring sparkle shimmer bright animated particles underwater marine aquarium ambient",
+  "params": {
+    "count": [90, 10, 240, 5],
+    "height": [3.2, 1.6, 5, 0.2],
+    "spread": [0.55, 0.15, 1.3, 0.05],
+    "speed": [1, 0.2, 3, 0.1],
+    "size": [1, 0.5, 2, 0.05],
+    "wobble": [0.35, 0, 1, 0.05],
+    "glow": "#63f2d8",
+    "foam": "#dffcf6"
+  },
+  "lesson": "Each bubble wraps up a shared column: its height fraction drives radius, wobble and a smooth fade at both ends, so wrapping never pops. A few large bubbles among many small ones read as a natural plume. Additive blending makes overlaps glow.",
+  "limit": "Additive spheres stack brightness where dense; very high count can wash out to white. Rise time grows with column height. Supply simulation ticks."
+}

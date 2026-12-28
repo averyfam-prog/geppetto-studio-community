@@ -1,0 +1,16 @@
+{
+  "id": "planar-mirror",
+  "category": "shader",
+  "description": "Live reflective XZ surface at y=0. Set markers to 0 for an empty pool.",
+  "tags": "water flat mirror reflection floor real time polished glass ice",
+  "params": {
+    "reflectance": [0.85,0,1,0.05],
+    "width": [6,2,10,0.5],
+    "resolution": [0.5,0.25,1,0.25],
+    "markers": [5,0,12,1],
+    "tint": "#195771",
+    "accent": "#ffaf5b"
+  },
+  "lesson": "Reflect the camera across the plane and clip everything below it. Resolution scales each axis of this second render. Halving it quarters the number of pixels.",
+  "limit": "View from above. Extra camera pass. No recursive reflections. Dispose the material when removing it."
+}

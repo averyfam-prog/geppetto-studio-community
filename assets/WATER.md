@@ -1,0 +1,101 @@
+# Pack water into a Studio game
+
+## Start with a short brief
+
+In Water studies choose a scene, light and sliders. **Copy prompt** gives one sentence. Add a game idea before it, for example
+
+> Make a game where I steer a tiny boat between lanterns. Use the river-ribbon waterscape with moonlight lighting, seed 42, foam=0.6.
+
+To revisit that look, paste just the second sentence into **Restore from prompt**. It restores the preset, lighting, seed and changed parameters. Debug layers, test buoy, view controls and transient splashes stay in the editor. For a quick comparison in the same scene use **Save settings** and **Compare**.
+
+On a toolkit that includes this preview, Geppetto can turn the sentence into a working entry. Run the following command and pack the resulting JavaScript with the ID on line one.
+
+```sh
+node assets/cli.js look "Use the river-ribbon waterscape with moonlight lighting, seed 42, foam=0.6."
+```
+
+This fixes the art seed so the scene matches the editor. Keep gameplay randomness separate. If the game needs its own terrain or an endless world, use the single surface below and match the lighting in the game.
+
+To verify visual matching, use the Studio test interpreter with `-B assets/prompt_probe.py evidence/water-guide` after building that folder with `node assets/cli.js water evidence/water-guide`. Add `--all` to compare every combination. The test changes slider values and the art seed, hides the test buoy, reads the sentence and builds an independent player. It compares two 960 by 540 captures at tick 42. At most 0.1% of pixels may differ by more than eight levels in any channel. The test writes a player and two images per case in a fresh evidence folder.
+
+## Complete setting
+
+For a ready-made environment, start with **Assets.waterscape**. It recreates a Water studies preset including the light rig, sky, terrain and shoreline. For custom terrain or large worlds use **Assets.make** for just the water. Both take a surface ID, seed and card parameters. Choose the same ID in the pack command.
+
+```js
+const setting=Assets.waterscape('tropical-lagoon',seed);
+scene.add(setting);
+setting.userData.frame(camera); // optional starting view
+const lake=setting.userData.surface;
+// In your fixed update
+setting.userData.update(tick);
+```
+
+Use the fourth argument to set {lights:false,sky:false,buoy:true} independently. Defaults include the sky and lights, with no buoy. The setting is a fixed scenic basin at world origin. Keep the camera inside the set. Its central playable terrain spans x from -13 to 13 and z from -12 to 12, water at y=0. setting.userData.groundAt(x,z) gives analytic bed height without decorative rocks or trees. Check the river width before placing objects. The surface has the sampling and impact methods below. Do not call update twice. See assets/examples/setting.js. Copy a tuned look from the Water studies gallery with **Include landscape and sky** checked.
+
+## Art direction
+
+The fourth argument of Assets.waterscape accepts a mood. Choose natural, dawn, noon, overcast or moonlight. It coordinates the sky, light sources, sun direction, water illumination and highlights. For example, use `Assets.waterscape('open-ocean',seed,{}, {mood:'moonlight'})`. Choose the Light menu in Water studies and use Save settings to compare two lighting conditions. A bare surface accepts configure({ambient:'#405889',sunlight:'#b1dafb',glint:0.37}) to match an existing moonlit scene.
+
+For a gradual weather change use `lake.userData.tune({swell:0.125,ripples:0.8,foam:0.55})`. Supply any of the eight card parameters. Values can vary continuously within their ranges, without rounding to slider steps. Create with reflection above zero if you intend to animate reflection. Constructing with zero omits the mirror entirely.
+
+## Single surfaces
+
+Use the **pack** command with the selected water ID. The stock player cannot render this material. Never paste bundled engine code. Author only your own entry.
+
+```js
+const lake=Assets.make('alpine-lake',seed,{swell:0.025,ripples:0.35});
+lake.userData.fit({width,length,level});
+lake.userData.configure({sun:[-1,0.4,-1],heading:25});
+scene.add(lake);
+// Inside the fixed update
+lake.userData.update(tick);
+// Optional for an endless sheet. Also call at initial placement.
+lake.userData.follow(camera.position.x,camera.position.z);
+```
+
+```sh
+node assets/cli.js pack evidence/entry.js evidence/B alpine-lake
+```
+
+The default horizontal footprint is 8 by 6. For large worlds call fit with the desired coverage. This separates patch size from texture scale. Start with default units. A 1000 by 1000 patch uses about 18 world coordinates per water unit. Using 125 would make a 20-unit foam band and 225-unit clarity, washing out a shallow lake. Keep Y scale 1. No parent rotation. Use one sheet per elevation. No CPU displacement, manual reflection pass or terrain callback. Opaque terrain writes depth. Its intersection drives animated contact foam and colour absorption. Use the directional light vector pointing toward the sun. Heading is degrees from +X toward +Z.
+
+Call configure with units equal to the number of world coordinates per water unit. This scales wave height, wavelength, clarity and foam width together. Choose a wavelength of at least four mesh cells for visible swells on a 128 by 96 grid. Wavelength defaults to 2.8 water units for alpine-lake. Smaller ripples use the fragment shader. Additional configure keys include wavelength, foamWidth, flow (water units/sec), glint (gain), sunlight (#rrggbb). Update from absolute 60 Hz ticks. Reflection 0 skips the extra pass. Resolution sets its linear fraction. See card for exact override ranges. Dispose both mesh geometry and material when retired.
+
+### Reflection budget
+
+For clear shallows, try lake.userData.configure({refraction:0.035}). Range 0 to 0.15. The optional screen-space effect bends the opaque view under a ripple, with a depth check to limit bleeding near foreground objects. It can miss objects outside the viewport. Zero (default) avoids the extra colour copy. Set at creation. Toggling across zero requires a material rebuild.
+
+Set object.userData.skipReflection=true to omit a whole subtree, such as small grass or a screen effect. Other water surfaces are automatically omitted from each mirror. Banks still reflect.
+
+Full motion is the default. When rendering the mirrored scene takes too much CPU, try lake.userData.configure({reflectionEvery:3}) once. The range is 1 to 6 simulation ticks between captures. The water, normals, highlights, and foam still move every frame. A saved view-projection matrix anchors the last reflection to the moving surface. A moving object can lag, distant reflections can slide and a sharp camera turn can stretch an edge. Call lake.userData.refreshReflection() on cuts, teleports or paused scene changes. Rewinding the simulation clock and changing the reflection mask force a refresh. Budget for peak frames as well as median cost. Measure with the intended camera motion. Use 1 for exact comparison frames.
+
+Diagnose before retuning. Call lake.userData.inspect('reflection') to show the raw reflected scene. Other modes are 'depth' (absorption), 'foam', 'normal', and 'beauty' (default). A distant fogged skyline can be faint. Fly near a bank with tall trees. An object directly under a high camera may have its reflected image outside the view. Use a small low-angle test with a bright marker close above the surface. Restore beauty for the final result. For floating props, heightAt(x,z,tick) on userData returns the analytic world height, independent of camera snapping.
+
+For dense scenes, leave tiny details out of the reflection pass. Enable layer 1 on the main camera with camera.layers.enable(1), place detail meshes on that layer with detail.layers.set(1), then call lake.userData.reflectionLayers(camera,1) once. The last argument is a bit mask. 1 includes layer 0 only. 3 includes both. Keep lights and large silhouettes on layer 0. Reflection resolution changes GPU pixel cost, while fewer reflected objects reduce CPU draw setup. Set configure({reflectionTint:'#96bbda'}) to colour-filter a bright sky reflection. White is neutral.
+
+### Rivers and boats
+
+The river-ribbon preset follows a curved centerline. Instead of fit/follow, call river.userData.setCourse([[x,z,fullWidth], ...]) once. Use 2 to 128 nonrepeating points in downstream order. Set river.position.y to the desired level. Keep scale at 1. Use gentle bends with a radius larger than the width. The mesh is a level strip. Its sampled flow follows the local tangent. Call river.userData.banks() after setCourse for a sloped bed and rising shores. Supply any of {bed,wet,sand,grass} as hex colours and {height,depth,margin,roughness} as numbers. Defaults are 0.65 above surface, 0.8 deep, 2.5 beyond the edge, 0.22 terrain variation. The still water line is 43% of full width from center. Leave room for the outer margin on bends. Calling setCourse again removes generated banks. To use your own terrain instead call banks(false). Keep other ground below the bed.
+
+* river.userData.sampleCourse(x,z) returns inside, along, across, width, bankDistance, dx, dz. Distances are in world units. Bank distance is positive toward the middle and negative beyond either side. inside requires BOTH lateral containment in the full strip AND containment between end caps. pastStart and pastEnd separately test end caps. The downstream tangent is [dx,dz]. Positive across points along [-dz,dx]. Zero is the center. along runs from 0 to courseLength() in world units.
+* river.userData.courseAt(along,across=0) returns world x,z and the same fields. Use to place props, gates and start points directly. Both samplers accept a reusable output object last.
+* river.userData.constrain(x,z,radius=0) returns corrected world x,z and clamped (boolean) for any proposed position, even outside. Use the returned position directly. No need to infer the bank normal. Reserves radius from the nominal waterline with banks or the strip edge otherwise. Clamps at ends. Caller owns velocity, scoring and restart.
+* water.userData.flowAt(x,z) returns a Three Vector3 velocity in world units per second. On river-ribbon it is zero outside. Set configure({flow:0.5}) for a gentle downstream current. Heading applies only on flat sheets.
+* water.userData.heightAt(x,z,tick) works on both rivers and lakes. Use it for decorative buoyancy. The gameplay clock retains control of motion.
+* **Moving craft** use water.userData.floatAt(object,x,z,tick,{yaw,lift,radius}) every tick after movement. Pass current world coordinates. Use a root object, yaw in radians, positive lift above the surface, and an optional positive sampling radius for averaging the slope.
+* **Stationary props** use water.userData.float(object,tick,yaw,lift,radius). This keeps the existing x,z untouched. To do your own rotation, use normalAt(x,z,tick,radius) for a unit up vector.
+* river.userData.bankAt(along,side,fraction) returns a world point on the generated bank triangles. Call banks() first. Use side -1 or 1 along the across axis. Fraction 0 is the waterline, 1 the far edge. Plant reeds around 0.05, trees around 0.6. Placement stays on the triangles around bends. **Place any floodplain below the deepest part of the riverbed** or the entire river can look like contact foam.
+* Pack boat-wake alongside the water. Add it as a separate group at world origin, no parent motion. Call wake.userData.follow(x,z,tick,water) each tick at the stern position after water.userData.update(tick). follow calls wake.userData.update(tick) itself. It samples the surface and remembers a bounded trail. Use wake.userData.reset() when restarting. Controls and dimensions are in the asset card. The optional wake follows movement in any direction.
+
+## Impacts and diving
+
+**Interaction.** Pack water-splash alongside the surface. Create a small pool with Assets.make('water-splash',seed), add each instance directly to the scene and call splash.userData.reset() to hide the looping example. On contact call splash.userData.burst(x,z,tick,lake) once. This samples the current height and fires the surface impact for you. On every tick call splash.userData.update(tick). To release all splashes call reset on each and lake.userData.clearImpacts(). For just a small ring use lake.userData.impact(x,z,tick,strength) with strength from 0 to 3. A surface retains the four newest impulses for three seconds.
+
+Ripples affect the surface normal. They leave heightAt unchanged. To repeat a sequence, call clearImpacts() and replay its events.
+
+**Diving.** Add underwater-haze at the scene root. Call lake.userData.underside() once for the view up through ripples. Call haze.userData.follow(camera,lake) before the first draw. Each tick after moving the camera, call haze.userData.update(tick) then haze.userData.follow(camera,lake). You may pass a numeric level instead of the water group. It fades in below the waterline, with stronger absorption for distant opaque objects. The underside is an approximation of the bright cone seen looking upward, with no second reflection pass. See assets/examples/immersion.js for a two-pool example. For a dappled floor, rotate a sun-pool about X by -Math.PI/2.
+
+**Reefs.** Pack coral-garden to add a patch of branching corals, seagrass and sponges. Make it with Assets.make('coral-garden',seed), set its x,z, add to the scene, then call reef.userData.plant(setting.userData.groundAt). The setting provides groundAt. Its surface provides heightAt for waves. Options include width, depth, colonies and growth. Use Assets.snap('coral-garden',options) for random numeric controls before make, since pack warnings cover literals only. Daylit ocean and beach settings include animated light on the bed. Place patches along the edges of a swim route so the centers stay clear.
+
+**Interaction proof.** Hidden effects only appear in the probe when in use. Pass --inputs with a JSON file of keyboard or mouse actions, --tick for the active moment and --visible --require underwater-haze or water-splash. See USE.md. Test the return above water separately.

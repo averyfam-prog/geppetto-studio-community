@@ -1,0 +1,18 @@
+{
+  "id": "glacial-lake",
+  "category": "water",
+  "description": "Milky ice-blue glacial meltwater on XZ. Call group.userData.update(tick).",
+  "tags": "glacial ice blue lake opaque silt meltwater glacier turquoise snow cold water",
+  "params": {
+    "swell": [0.035,0,0.5,0.005],
+    "ripples": [0.45,0,2,0.05],
+    "clarity": [0.5,0.1,10,0.1],
+    "foam": [0.25,0,2,0.05],
+    "reflection": [0.55,0,1,0.05],
+    "resolution": [0.5,0.25,1,0.25],
+    "shallow": "#bdeae4",
+    "deep": "#428eaa"
+  },
+  "lesson": "Fine sediment is represented by short transmission distance and a brighter deep tint. Raise reflection to bring a darker mountain silhouette into view.",
+  "limit": "A colour and absorption study. Does not simulate sediment transport."
+}

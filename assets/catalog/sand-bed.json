@@ -1,0 +1,13 @@
+{
+  "id": "sand-bed",
+  "category": "geometry",
+  "description": "Seeded rippled sand terrain, about 14 by 10 units, centered at the origin. Static.",
+  "tags": "sand sandy seabed ripple dune sediment floor ground terrain shore beach ocean lagoon bottom desert granular pale",
+  "params": {
+    "width": [14, 8, 24, 2],
+    "ripple": [0.16, 0.04, 0.4, 0.04],
+    "sand": "#d9c69c"
+  },
+  "lesson": "A dense grid is lifted by two seeded sine ripple trains along a random bearing plus a few soft dune humps; high vertices get lighter vertex tints. Raise ripple for deeper ripples, width for a bigger floor. One mesh, about 11k triangles at the default width.",
+  "limit": "Ripples are analytic sines, not sediment transport; grazing angles reveal facets; width changes rebuild the mesh only at build time."
+}

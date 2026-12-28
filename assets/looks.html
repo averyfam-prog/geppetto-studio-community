@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waterscapes · Geppetto Studio</title>
+<style>
+*{box-sizing:border-box}
+body{background:#081821;color:#edf4ef;margin:auto;max-width:1500px;padding:26px 4vw 54px;font:16px/1.48 system-ui,sans-serif}
+header,nav,figcaption,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+header{padding-bottom:20px;border-bottom:1px solid #26434b}
+header,small,footer{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#9cd5cb}
+h1{font:normal clamp(48px,6vw,88px)/1.08 Georgia;margin:32px 0 8px;letter-spacing:-.045em}
+p{margin:0 0 24px;color:#b8cdd2}
+a{color:inherit;text-decoration:none}
+header a{border-bottom:1px solid #9cd5cb}
+nav{margin-bottom:22px;justify-content:flex-start;gap:6px}
+button{background:#132933;border:1px solid #304650;color:#d7e5e6;padding:8px 18px;cursor:pointer;border-radius:24px;font:inherit}
+button:hover,a:hover img{border-color:#9cd5cb}
+button[aria-pressed=true]{background:#a6e2d3;color:#081821}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+figure{margin:0}
+img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#142b34;border-radius:10px;border:1px solid #27434b}
+figcaption{padding-top:10px;justify-content:flex-start}
+b{font:normal clamp(21px,2vw,30px)/1.3 Georgia}
+span{margin-left:auto;color:#93c8ca;font-size:20px}
+footer{border-top:1px solid #26434b;margin-top:36px;padding-top:20px}
+@media(max-width:720px){main{grid-template-columns:1fr}button{padding:7px 12px;font-size:14px}header{font-size:10px}body{padding-top:16px}}
+</style>
+<header>Geppetto Studio &nbsp; / &nbsp; Field guide <a href="guide/index.html">Open live editor ↗</a></header>
+<h1>Waterscapes</h1>
+<p>Choose the light, then open a scene to adjust its waves, reflections and foam.</p>
+<nav aria-label="Light"></nav>
+<main></main>
+<footer><div id="meta"></div><div>WebGPU · Live scenes run locally</div></footer>
+<script>
+const {ids,moods,seed}=/*LOOKS*/;
+const nav=document.querySelector('nav'), grid=document.querySelector('main');
+const title=text=>text.replaceAll('-',' ').replace(/\b\w/g,c=>c.toUpperCase());
+function show(mood){
+  for(const b of nav.children) b.setAttribute('aria-pressed',String(b.value===mood));
+  grid.replaceChildren();
+  ids.forEach((id,i)=>{
+    const card=document.createElement('a'), fig=document.createElement('figure');
+    card.href='guide/index.html?'+new URLSearchParams({id,mood,seed});
+    const photo=document.createElement('img');
+    photo.src=id+'-'+mood+'.jpg';
+    photo.alt=title(id)+' in '+mood+' light';
+    const caption=document.createElement('figcaption');
+    const number=document.createElement('small'),name=document.createElement('b'),go=document.createElement('span');
+    number.textContent=String(i+1).padStart(2,'0');
+    name.textContent=title(id);
+    go.textContent='↗';
+    caption.append(number,name,go);
+    fig.append(photo,caption);
+    card.append(fig);
+    grid.append(card);
+  });
+  document.getElementById('meta').textContent=ids.length+' scenes · '+moods.length+' lighting presets · seed '+seed;
+}
+for(const mood of moods){
+  const b=document.createElement('button');
+  b.value=mood;
+  b.textContent=mood==='natural'?'Preset':title(mood);
+  b.onclick=()=>{location.hash=mood;};
+  nav.append(b);
+}
+function restore(){const mood=location.hash.slice(1);show(moods.includes(mood)?mood:moods[0]);}
+window.onhashchange=restore;
+restore();
+</script>
+</html>

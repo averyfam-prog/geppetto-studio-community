@@ -1,0 +1,16 @@
+{
+  "id": "folded-ridge",
+  "category": "terrain",
+  "description": "Snowy mountain crest along X, width by 3.5 deep on XZ, base y=0. Height scales seeded noise.",
+  "tags": "range landscape hills cliff peak skyline snow alpine canyon crag stone horizon distant backdrop landform mountains noise ridges terrain",
+  "params": {
+    "height": [2.6,0.5,5,0.1],
+    "width": [6,2,14,0.5],
+    "roughness": [0.6,0,1,0.05],
+    "resolution": [48,8,96,4],
+    "rock": "#475878",
+    "snow": "#ede8db"
+  },
+  "lesson": "Smoothly interpolate seeded height samples at three frequencies. A falloff across the crest forms a ridge. Snow builds on high vertices. Double resolution to roughly quadruple triangle count.",
+  "limit": "Open surface viewed from above. High roughness at low resolution aliases the peaks."
+}

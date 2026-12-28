@@ -1,0 +1,16 @@
+{
+  "id": "tidal-arch",
+  "category": "distance fields",
+  "description": "Wave-carved stone arch with a hollow center and tide marks. Base at y=0.",
+  "tags": "rock archway natural bridge sea tunnel portal doorway distance field cave opening cliffs coastal erosion voxel span shore overhang",
+  "params": {
+    "opening": [1.25,0.6,1.6,0.05],
+    "rise": [2.1,1,2.6,0.1],
+    "erosion": [0.16,0,0.24,0.02],
+    "layers": [40,20,64,4],
+    "rock": "#aa7162",
+    "salt": "#f2c791"
+  },
+  "lesson": "Subtract a rounded doorway from a larger mound by taking the maximum of the outer distance and the negated inner distance. Smooth seeded ripples erode the edges. Only faces bordering empty space are emitted.",
+  "limit": "Stepped edges are intentional. Doubling layers increases the number of sampled cells by about eight times."
+}

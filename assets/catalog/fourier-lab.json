@@ -1,0 +1,15 @@
+{
+  "id": "fourier-lab",
+  "category": "math",
+  "description": "Rotating vectors draw a periodic wave. Call group.userData.update(tick).",
+  "tags": "math harmonics Fourier series sine frequency epicycles square wave tutorial",
+  "params": {
+    "terms": [5,1,12,1],
+    "falloff": [1,0.8,2,0.05],
+    "period": [5,1,12,0.5],
+    "wave": "#72ebce",
+    "vector": "#ffba62"
+  },
+  "lesson": "Sum odd sine waves with amplitude 1 divided by harmonic number raised to falloff. The tip height is the waveform at the cursor. Add terms at falloff 1 to approach a square wave. Look for overshoot at the edges.",
+  "limit": "The overshoot persists near jumps. Very small circles disappear when zoomed out."
+}

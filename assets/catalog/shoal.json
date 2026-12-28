@@ -1,0 +1,18 @@
+{
+  "id": "shoal",
+  "category": "ecosystems",
+  "description": "Fish school loops a broad path about the origin, tails beating. Call group.userData.update(tick).",
+  "tags": "fish shoal school swim swimming schooling instancing swarm flock creature animal marine aquatic ocean reef aquarium animated motion tails fins dorsal coordinated drift wander ambient life plankton motes",
+  "params": {
+    "count": [18, 6, 90, 2],
+    "speed": [1, 0.2, 3, 0.1],
+    "spread": [1.7, 0.5, 2.5, 0.1],
+    "size": [1, 0.5, 1.8, 0.05],
+    "wag": [0.6, 0, 1.2, 0.05],
+    "plankton": [36, 4, 120, 4],
+    "tint": "#3fb7d9",
+    "mote": "#a9f0e8"
+  },
+  "lesson": "Each fish follows one looping route at its own speed and phase, so the school stretches and folds like a real shoal. Heading comes from the route derivative, the tail beats faster than the body and banks into turns. Vertex colors shade the belly and instance colors tint each fish.",
+  "limit": "CPU cost grows with count; 90 fish is about 7k triangles. Motes fill a fixed box, so a very wide spread swims past them. Supply simulation ticks."
+}

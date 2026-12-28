@@ -1,0 +1,17 @@
+{
+  "id": "pollinator-meadow",
+  "category": "ecosystem",
+  "description": "Flower patch with insects visiting blooms. Call group.userData.update(tick).",
+  "tags": "vegetation meadow wildflowers garden bees pollen ecosystem petals stems",
+  "params": {
+    "flowers": [50,6,150,1],
+    "insects": [7,1,25,1],
+    "height": [0.8,0.25,1.5,0.05],
+    "period": [3,1,8,0.5],
+    "leaf": "#55986b",
+    "petal": "#ff7e69",
+    "center": "#ffd154"
+  },
+  "lesson": "A seeded spiral spreads roots across a disk. Each insect lingers on a flower, then follows a smooth arc to its next target. Increase period to slow visits.",
+  "limit": "Visits are cyclic, without population dynamics. Very dense blooms overlap."
+}

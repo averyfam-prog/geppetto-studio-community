@@ -1,0 +1,108 @@
+# Geppetto Studio v0.23
+
+Download the ZIP for your operating system and CPU. Choose x64 for Intel or AMD, arm64 for Apple silicon and other ARM64 devices. Linux builds target glibc. Extract the whole archive to a writable folder. On Windows use a short location such as C:\Games\Studio to avoid long paths. Keep the folder together when moving it. GitHub's automatic source archives do not include the runtimes.
+
+## Sharing a game
+
+You can sell your games and keep your own game code private. Preserve the notices embedded in index.html and keep THREE-LICENSE.txt with the player. See LICENSE and THIRD-PARTY.md for the terms on the bundled components. Review any extra content you add separately.
+
+## Start here
+
+Windows users can double-click **studio.cmd**. On macOS or Linux run **./studio** in the extracted directory. Use an extractor that preserves Unix executable permissions. The welcome screen opens in your browser. Keep the launcher window open and the printed link private. Press Ctrl+C there to stop Studio. Use `./studio start --no-open` to open the printed link yourself or `./studio menu` for the text menu. No package manager, administrator rights or runtime downloads are needed. The bundles include Node 24, CPython 3.14, ABrain 0.6.1 with local embeddings, SQLite and the native game builder. See runtime/target.json for component sources and checksums.
+
+### Your first game
+
+1. Choose **Start tutorial**. You can do this without an agent. Name your copy of Wrenlow and choose the season, music and seed. The seed lets you repeat the same world settings.
+2. Build and click inside the game. Walk with the arrow keys and drag to look around. Try another build to experiment. Each build creates a separate editable folder under `projects/`. You can resume the current tutorial while the launcher is running.
+3. Choose **Add to library** to keep the build you played on this computer. Open the library to replay it or download its offline ZIP. The original stays available. The ZIP contains the player. Keep the project folder for editing.
+4. Copy the suggested prompt to continue with your agent. Find the seed and season under `defaults.seed` and `defaults.village.season` in your project's studio.json.
+
+### Automatic setup
+
+Choose **Connect your agent**, select your client and review the destination. Click **Configure** to check the bundled server and save its five read-only tools. Codex and Hermes use your user settings. Claude Code, VS Code and Cursor use settings inside the extracted folder. Studio backs up existing files beside the original with a .before-geppetto- suffix and unique ID. Keep backups private. Conflicting entries or unreadable settings need manual review. Choose **Other agent** for a configuration to copy. If you move Studio, update the paths in your existing entry.
+
+Restart your agent, open the Studio folder, review any trust prompt and ask the agent to call studio_info. Give it permission to edit your project and run the launcher. Try this prompt.
+
+> Read skills/geppetto-studio/SKILL.md. Use the bundled launcher to create a village study called Valley, set the season to autumn, build it and show me the result.
+
+You supply the agent and model. Studio builds offline. Play and browser tests need an existing WebGPU-capable Chrome or Edge. The commands below use **./studio**. In Windows PowerShell substitute **.\studio.cmd**. For instance run  `.\studio.cmd doctor` to verify the native builder and ABrain search.
+
+## Play first
+
+Run `./studio library serve library 8090` and open the printed address in Chrome or Edge. The included Wrenlow-in-the-Vale is Geppetto's original village explorer rebuilt with this release. Walk with W/S or up/down, turn with A/D or left/right, sidestep with Q/E and drag to look. Use Back to return to the shelf. Download ZIP preserves the player and Three.js notice together. Press Ctrl+C to stop. The library runs locally.
+
+## Make a game
+
+Use a new folder for each project.
+
+```sh
+./studio doctor
+./studio init valley wrenlow
+./studio test valley
+./studio export valley valley.zip
+```
+
+Use a fresh folder and ZIP name. Replace wrenlow with village, world or drive for a component study. Edit valley/entry.js for game rules and interactions. Keep reusable assets in the toolkit. In valley/studio.json choose mode world or drive, add catalog IDs to assets, and choose music such as ambient or null. The version pins a project to this kit. Keep older kits with existing projects. To migrate, copy the project, review API changes, update the copy's version and retest.
+
+`build valley` writes a fresh builds/run-*/game folder and build.json. `test valley` also opens a temporary browser profile, checks WebGPU startup, steps 60 ticks and saves test.png beside the game. Use trusted code only. Inspect the picture, play and listen separately. Set GEPPETTO_BROWSER to an absolute Chrome or Edge executable if discovery fails. The doctor checks dependencies. Only a browser run checks the GPU.
+
+## Connect an agent
+
+Give your editor access to the extracted folder and your project. Install skills/geppetto-studio as a folder in your agent's skill directory, or ask it to read skills/geppetto-studio/SKILL.md. Try asking it to create a village study, change the season and test the result. A shell and file editor suffice. You supply the model and its permissions.
+
+For MCP run `./studio connect`. Merge the printed server entry into the client's stdio configuration. For clients with other schemas copy command, args and env. Regenerate it after moving the folder. The command leaves your profiles alone. Restart the client and call studio_info. Read-only tools include studio_context, studio_assets, abrain_search and abrain_read. `connect valley` also grants studio_build on that specific trusted project. Use a separate entry per project. Browser testing, exports and file editing stay in your agent's normal workspace permissions.
+
+ABrain reads the bundled wheel with the included isolated Python runtime. Try `./studio abrain --help` for its standalone host CLI. Your host supplies approved documents and grants. Git-backed collections additionally require Git. Studio's built-in guide search works without Git and indexes seven bundled guides in memory with section digests and revision IDs.
+
+```sh
+./studio brain search village
+./studio brain read village-1
+./studio assets context controls
+./studio assets pick lake
+./studio assets card alpine-lake
+```
+
+Use record_id from search for exact reads.
+
+## ABrain search modes
+
+By default, Studio combines SQLite BM25 keyword ranking with local [Potion Base 8M](https://huggingface.co/minishlab/potion-base-8M/tree/bf8b056651a2c21b8d2565580b8569da283cab23) similarity. This small English model runs on the CPU without downloading anything. Its weights, tokenizer, MIT notice and checksums are under models/potion-base-8M. The launcher uses the same reader as the MCP abrain_search tool. Exact reads and required records remain independent of ranking. The separate grant-based ABrain host CLI retains its existing lexical behavior.
+
+Run `./studio brain status` to see the configured mode without contacting a service. Use `./studio brain explain airplane` to see the engine actually used, fallback flag and cited hits. Try `./studio brain search aviation`, then `./studio brain read controls-2`. Related terms can surface irrelevant hits. Verify the cited passage before relying on it.
+
+### Optional external engine
+
+Only enable this for a service you trust. **External mode sends your search text and passages from all seven packaged guides to your chosen endpoint on each semantic search.** It does not scan game projects or send conversation history. Each request contains up to 64 strings. No remote vector cache is kept. Exact reads and doctor checks do not contact the endpoint.
+
+Create `~/.geppetto-studio/embeddings.json` in your user home (Windows `%USERPROFILE%\\.geppetto-studio\\embeddings.json`). Replace the example URL and model with your server's full OpenAI-compatible embeddings endpoint and model ID.
+
+```json
+{
+  "mode": "external",
+  "url": "http://127.0.0.1:8080/v1/embeddings",
+  "model": "your-embedding-model"
+}
+```
+
+Use HTTPS for non-loopback servers. Redirects are refused. The endpoint must return indexed data entries with numeric embedding arrays. For bearer authentication, set ABRAIN_EMBEDDINGS_KEY in your launcher or MCP server environment. Keep secrets out of the ZIP, JSON file and version control. The generated MCP configuration never copies this key.
+
+Alternatively set ABRAIN_EMBEDDINGS to local, lexical or external. This overrides the entire settings file. For external mode also set ABRAIN_EMBEDDINGS_URL and ABRAIN_EMBEDDINGS_MODEL in the same process environment. Restart your agent if you change its environment. A URL by itself never opts in.
+
+If the external engine fails, returns invalid vectors or exceeds nine seconds, Studio tries local embeddings, then keyword search. A missing or damaged model also leaves keyword search available. The CLI reports degraded results on stderr and MCP includes retrieval details in structuredContent. To disable semantic search use `{"mode":"lexical"}`. Remove the settings file and overrides to restore offline hybrid search.
+
+The assets guides also describe developer-only Python probes from the source repository. Use the portable test command here.
+
+## Run your own game library
+
+Set name, description and controls in studio.json. Add a snapshot under a fresh lowercase ID. The optional --cover runs the browser check and captures a thumbnail. Omit it for headless builds.
+
+```sh
+./studio library add library valley valley-1 --cover
+./studio library serve library 8090
+```
+
+A new shelf path starts an independent library. Use one writer at a time. Restart after adding games. Both local server commands bind to 127.0.0.1 and serve only catalogued player files and downloads. Use `./studio library serve library 0` for an available port. All games on one shelf share an origin. Only include trusted exports. Back up the complete shelf and keep editable source separately.
+
+### Optional private LAN deployment
+
+The original LAN server ships separately in hosting/server.mjs. Copy it and hosting/library.html into a separate copy of a shelf with covers. In the copied catalog.json add top-level ip (server IPv4), network (LAN subnet address) and prefix (numeric subnet length) beside games. Supply private/key.pem and private/cert.pem for that IP. Keep them outside downloads. Configure trusted clients and a private subnet firewall before running the bundled runtime/node (Windows runtime/node.exe) with server.mjs there. HTTPS 8443 serves play, HTTP 8090 serves downloads. This server has no user authentication. Verify certificate fingerprints independently. No live deployment, certificates or firewall changes are included.

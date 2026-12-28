@@ -1,0 +1,15 @@
+{
+  "id": "harbor-bell",
+  "category": "spatial audio",
+  "description": "Bronze bell at origin. Call group.userData.play(ctx, [x,y,z]) on user input for a spatial chime.",
+  "tags": "sound audio bell nautical buoy ring gong metal musical instrument harbor port toll chime beacon landmark signal feedback arrival brass tower",
+  "params": {
+    "pitch": [330,110,880,5],
+    "decay": [1.8,0.4,4,0.1],
+    "flourish": [0.4,0,1,0.05],
+    "metal": "#b78a4d",
+    "trim": "#fbe4a3"
+  },
+  "lesson": "Revolve a bell profile around Y. A short strike excites five decaying partials. Pitch sets the lowest frequency in Hz. Higher partials fade faster. The panner takes coordinates relative to a default listener facing negative Z.",
+  "limit": "Requires a user-activated AudioContext. Decay is in seconds. Supply listener-relative coordinates, default [0,0,-2]."
+}

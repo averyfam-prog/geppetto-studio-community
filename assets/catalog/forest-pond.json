@@ -1,0 +1,18 @@
+{
+  "id": "forest-pond",
+  "category": "water",
+  "description": "Sheltered dark pond with soft ripples on XZ. Call group.userData.update(tick).",
+  "tags": "forest pond pool stillwater woodland reflections quiet calm moss reeds marsh",
+  "params": {
+    "swell": [0.005,0,0.5,0.005],
+    "ripples": [0.15,0,2,0.05],
+    "clarity": [0.6,0.1,10,0.1],
+    "foam": [0.05,0,2,0.05],
+    "reflection": [1,0,1,0.05],
+    "resolution": [0.5,0.25,1,0.25],
+    "shallow": "#708657",
+    "deep": "#0a332d"
+  },
+  "lesson": "Clear reflections at low angles make a quiet pond legible. Tilt down and the dark colour of the water body takes over. Increase ripples to break tree silhouettes.",
+  "limit": "Reflects the scene you supply. A featureless background yields a uniform reflection."
+}

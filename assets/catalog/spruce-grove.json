@@ -1,0 +1,16 @@
+{
+  "id": "spruce-grove",
+  "category": "culling",
+  "description": "Conifers rooted at y=0. Width spans all trunks along X. Depth 3.6 plus foliage. 8 trees per density.",
+  "tags": "forest pine tree fir wood evergreen boreal slope foliage cover woodland taiga grove canopy scatter landscape silhouette clump vegetation lod cells terrain thicket distant treeline",
+  "params": {
+    "density": [16,2,32,1],
+    "patches": [4,1,8,1],
+    "height": [1.9,0.5,3,0.1],
+    "width": [7,2,16,1],
+    "needles": "#236d63",
+    "tips": "#93c295"
+  },
+  "lesson": "Partition the grove into vertical strips. Each strip has an instanced mesh and a bounding sphere so Three can skip off-screen strips. Changing the strip count keeps the total tree count and layout stable.",
+  "limit": "More patches trade extra draw calls for smaller culling bounds. A camera seeing the whole grove gains nothing from subdivision."
+}

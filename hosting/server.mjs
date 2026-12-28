@@ -1,0 +1,84 @@
+// Read-only LAN library. All routes are built at startup from the published catalog.
+import http from 'node:http';
+import https from 'node:https';
+import { BlockList } from 'node:net';
+import { X509Certificate } from 'node:crypto';
+import { readFileSync, appendFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+const home = dirname(fileURLToPath(import.meta.url));
+const read = name => readFileSync(join(home, name));
+const config = JSON.parse(read('catalog.json'));
+const {ip, network, prefix, games} = config;
+const allowed = new BlockList();
+allowed.addSubnet(network, prefix);
+const tls = {key:read('private/key.pem'),cert:read('private/cert.pem'),minVersion:'TLSv1.2'};
+const cert = new X509Certificate(tls.cert);
+if (!cert.checkIP(ip)) throw Error('Certificate does not match address');
+const routes = new Map();
+const add = (url,type,data) => routes.set(url,{type,data});
+add('/studio.cer','application/pkix-cert',cert.raw);
+const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const types = {html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',
+  txt:'text/plain; charset=utf-8',png:'image/png',zip:'application/zip'};
+for (const game of games) {
+  if (!/^[a-z0-9-]+$/.test(game.id)) throw Error('Bad game id');
+  const base = '/games/'+game.id+'/';
+  for (const name of game.files) {
+    if (!/^[A-Za-z0-9_-]+\.(html|js|txt|png|zip)$/.test(name)) throw Error('Bad asset');
+    add(base+name,types[name.split('.').pop()],read('games/'+game.id+'/'+name));
+  }
+  if (!routes.has(base+'index.html')) throw Error('Missing game');
+  routes.set(base,routes.get(base+'index.html'));
+}
+if (config.comparison === true) add('/compare.html',types.html,read('compare.html'));
+const template = read('library.html').toString();
+function library(playable) {
+  const items = games.map(g => {
+    const path = '/games/'+g.id+'/';
+    const href = (playable ? '' : 'https://'+ip+':8443') + path;
+    const portable = routes.has(path+'portable.html') ?
+      '<a class="play" download="'+g.id+'.html" href="'+path+'portable.html">Download &amp; play</a>' : '';
+    return '<article><img alt="" src="'+path+'cover.png"><section><small>'+escape(g.stage)+'</small>'+
+      '<h2>'+escape(g.name)+'</h2><p>'+escape(g.description)+'</p><p>'+escape(g.controls)+'</p>'+
+      '<nav>'+(playable?'':portable)+'<a class="'+(playable?'play':'')+'" href="'+href+'">'+(playable?'Play':'Play via HTTPS')+' &#8599;</a>'+
+      '<a download="'+g.id+'.zip" href="'+path+'offline.zip">Download ZIP</a></nav></section></article>';
+  }).join('');
+  return Buffer.from(template.replace('<!--games-->',(config.comparison === true ?
+    '<p><a href="/compare.html">Compare the two views</a></p>' : '')+items).replace('<!--connection-->',playable ?
+    'Open a game in a WebGPU browser. Press Alt + Left to return.' :
+    'Open the downloaded HTML file in Chrome or Edge to play offline. Direct browser play requires a trusted HTTPS connection.').replace('<!--fingerprint-->',cert.fingerprint256));
+}
+const pages = [library(false),library(true)];
+function serve(req,res) {
+  const client = req.socket.remoteAddress;
+  const secure = !!req.socket.encrypted;
+  const local = (client === ip && /^(localhost|127\.0\.0\.1):\d+$/.test(req.headers.host));
+  const fail = code => {res.writeHead(code); res.end();};
+  if (!allowed.check(client) || (!local && req.headers.host !== ip+':'+(secure?8443:8090))) return fail(403);
+  if (!['GET','HEAD'].includes(req.method)) return fail(405);
+  const path = req.url.split('?')[0];
+  const item = path === '/' ? {type:types.html,data:pages[Number(secure || local)]} : routes.get(path);
+  if (!item) return fail(404);
+  if (!secure && !local && path.startsWith('/games/') && !/\/(cover\.png|offline\.zip|portable\.html)$/.test(path)) {
+    res.writeHead(302,{Location:'https://'+ip+':8443'+path});
+    return res.end();
+  }
+  if (path.endsWith('/portable.html')) res.setHeader('Content-Disposition','attachment; filename="'+path.split('/')[2]+'.html"');
+  res.writeHead(200,{'Content-Type':item.type,'Content-Length':item.data.length,
+    'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
+    'Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin',
+    'Content-Security-Policy':path==='/' ? "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'" : "frame-ancestors 'none'"});
+  res.end(req.method==='HEAD'?undefined:item.data);
+}
+for (const [port,server] of [[8443,https.createServer(tls,serve)],[8090,http.createServer(serve)]]) {
+  server.maxConnections = 48;
+  server.headersTimeout = 10000;
+  server.requestTimeout = 15000;
+  server.on('error', e => {
+    appendFileSync(join(home,'status.log'), new Date().toISOString()+' '+port+' '+e.code+'\n');
+    process.exit(1);
+  });
+  server.listen(port,ip);
+}

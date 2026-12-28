@@ -1,0 +1,16 @@
+{
+  "id": "light-shafts",
+  "category": "shader",
+  "description": "Angled tapering sun shafts, feathered edges, drifting bands. Call group.userData.update(tick).",
+  "tags": "light shafts sunlight soft god rays sunbeam beams crepuscular underwater translucent glow bright volumetric water surface shimmer animated wgsl",
+  "params": {
+    "shafts": [5, 3, 8, 1],
+    "tilt": [16, 0, 36, 2],
+    "samples": [12, 3, 48, 1],
+    "feather": [0.35, 0.05, 0.85, 0.05],
+    "speed": [0.6, 0.1, 1.6, 0.1],
+    "tint": "#d8f1ff"
+  },
+  "lesson": "Each tapered plane samples a column of lit water along an imagined depth axis. A Gaussian profile brightens the center and ripples modulate the light. Move Samples from 3 to 12 to smooth out bands. Try 48 and watch the GPU time as each pixel needs more work.",
+  "limit": "Flat planes thin out edge-on and cannot cast shadows. Overlapping beams increase the number of shaded pixels."
+}

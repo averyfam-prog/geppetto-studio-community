@@ -1,0 +1,18 @@
+{
+  "id": "tropical-lagoon",
+  "category": "water",
+  "description": "Clear turquoise lagoon and bright shoals on XZ. Call group.userData.update(tick).",
+  "tags": "tropical water lagoon sandy island shallow clear turquoise tropical sand shore beach",
+  "params": {
+    "swell": [0.025,0,0.5,0.005],
+    "ripples": [0.5,0,2,0.05],
+    "clarity": [3.5,0.1,10,0.1],
+    "foam": [0.55,0,2,0.05],
+    "reflection": [0.7,0,1,0.05],
+    "resolution": [0.5,0.25,1,0.25],
+    "shallow": "#54e3ca",
+    "deep": "#006899"
+  },
+  "lesson": "Raise clarity to reveal more of the bottom. Shallow areas reveal sand while deep channels retain the tint. Lower ripples to see more of the reflected skyline.",
+  "limit": "Requires a bed for transmission to reveal. The bottom colour affects the result."
+}

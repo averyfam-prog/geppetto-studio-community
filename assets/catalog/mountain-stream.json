@@ -1,0 +1,18 @@
+{
+  "id": "mountain-stream",
+  "category": "water",
+  "description": "Clear flowing river and rapids on XZ. Call group.userData.update(tick).",
+  "tags": "river stream current flow directional rapids moving creek rocks foam waves running water whitewater flowing river waterway",
+  "params": {
+    "swell": [0.04,0,0.5,0.005],
+    "ripples": [1.05,0,2,0.05],
+    "clarity": [2.8,0.1,10,0.1],
+    "foam": [0.95,0,2,0.05],
+    "reflection": [0.65,0,1,0.05],
+    "resolution": [0.5,0.25,1,0.25],
+    "shallow": "#83d8c3",
+    "deep": "#14425b"
+  },
+  "lesson": "Current translates the wave pattern downstream. Try a submerged rock. Foam gathers where the surface approaches it. Change heading in degrees to redirect flow.",
+  "limit": "Uniform flow on a level surface. Does not carve river terrain or simulate turbulence."
+}

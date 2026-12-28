@@ -1,0 +1,18 @@
+{
+  "id": "alpine-lake",
+  "category": "water",
+  "description": "Live lake reflections, ripples and depth-aware shoreline on XZ. Call group.userData.update(tick).",
+  "tags": "water lake reflections reflective shore ripples mirror mountain reservoir terrain fresnel transparent sun glint wet bank",
+  "params": {
+    "swell": [0.025,0,0.5,0.005],
+    "ripples": [0.35,0,2,0.05],
+    "clarity": [1.8,0.1,10,0.1],
+    "foam": [0.45,0,2,0.05],
+    "reflection": [0.95,0,1,0.05],
+    "resolution": [0.5,0.25,1,0.25],
+    "shallow": "#64caca",
+    "deep": "#0e475e"
+  },
+  "lesson": "Look along the surface and then down through it. Fresnel weighting raises the reflected fraction at shallow angles. Depth controls the shift from clear shallows to a darker body. Use configure({units:10}) in a larger world.",
+  "limit": "One reflection pass. Uses opaque depth for shore contact. Keep Y scale 1 and the surface horizontal."
+}

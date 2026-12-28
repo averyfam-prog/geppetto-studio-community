@@ -1,0 +1,18 @@
+{
+  "id": "river-ribbon",
+  "category": "water",
+  "description": "Curved channel with variable width and downstream flow. Call group.userData.update(tick).",
+  "tags": "winding meander variable width current river spline path flow bends creek stream banks water",
+  "params": {
+    "swell": [0.035,0,0.5,0.005],
+    "ripples": [0.75,0,2,0.05],
+    "clarity": [1.5,0.1,10,0.1],
+    "foam": [0.7,0,2,0.05],
+    "reflection": [0.8,0,1,0.05],
+    "resolution": [0.5,0.25,1,0.25],
+    "shallow": "#6cbeb5",
+    "deep": "#0e5266"
+  },
+  "lesson": "Call userData.setCourse([[x,z,width], ...]) then userData.banks() for matching terrain. Use courseAt(distance,offset) to place objects, flowAt(x,z) for current and sampleCourse(x,z) for bank distance.",
+  "limit": "Level water. Use gradual bends wider than the channel plus margins. Keep unit scale and no rotation. See assets/WATER.md."
+}

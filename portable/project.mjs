@@ -1,0 +1,70 @@
+import {readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {listen,readGame} from './server.mjs';
+import {zipSync} from 'fflate';
+import {root,version,browser} from './config.mjs';
+import {pack,catalog,select} from '../assets/library.js';
+
+export const templates={village:'assets/examples/village.js',drive:'assets/examples/drive.js',
+  world:'assets/examples/world.js',wrenlow:'games/wrenlow-in-the-vale/entry.js'};
+export function init(folder,template='village'){
+  if(!Object.hasOwn(templates,template))throw Error('Choose '+Object.keys(templates).join(', '));
+  mkdirSync(folder);
+  copyFileSync(join(root,templates[template]),join(folder,'entry.js'));
+  const project={version,template,...(template==='wrenlow'?{name:'Wrenlow-in-the-Vale',description:'Explore a mountain village.',controls:'W/S to walk, A/D to turn, Q/E to sidestep. Drag to look.'}:{}),mode:template==='drive'?'drive':'world',assets:[],music:template==='wrenlow'?'ambient':null};
+  writeFileSync(join(folder,'studio.json'),JSON.stringify(project,null,2)+'\n',{flag:'wx'});
+  writeFileSync(join(folder,'README.md'),[
+    '# Studio '+version+' / '+template,'',
+    template==='wrenlow'?'Playable example by Geppetto.':'Component study. Add your own rules and controls in entry.js.',
+    'Edit studio.json for music and extra asset IDs. Preserve the toolkit version.',
+    'From the extracted kit run ./studio test PROJECT (Windows .\\studio.cmd test PROJECT) with this directory as PROJECT.',
+    'Each successful build has a fresh builds/run-*/game directory and a build.json report.',''
+  ].join('\n'),{flag:'wx'});
+  return {folder:resolve(folder),...project};
+}
+export function build(folder){
+  const config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
+  if(config.version!==version)throw Error('Project needs '+config.version+'. Review migration before changing studio.json.');
+  if(!['world','drive'].includes(config.mode)||!Array.isArray(config.assets)||!config.assets.every(x=>typeof x==='string'))throw Error('Check mode and assets in studio.json');
+  const items=catalog();
+  const ids=new Set(['alpine-lake','forest-pond','mountain-stream',...config.assets]);
+  const entry=readFileSync(join(folder,'entry.js'),'utf8');
+  const builds=resolve(folder,'builds');
+  mkdirSync(builds,{recursive:true});
+  const out=mkdtempSync(join(builds,'run-'));
+  const directory=join(out,'game');
+  const report=pack([...ids].map(id=>select(items,id)),entry,directory,{world:true,drive:config.mode==='drive',music:config.music,defaults:config.defaults});
+  writeFileSync(join(out,'build.json'),JSON.stringify(report,null,2));
+  return {...report,directory};
+}
+export function archive(directory,destination){
+  writeFileSync(destination,zipSync(readGame(directory)),{flag:'wx'});
+  return {destination:resolve(destination)};
+}
+export async function testGame(directory){
+  const executablePath=browser();
+  if(!executablePath)throw Error('Set GEPPETTO_BROWSER to Chrome or Edge.');
+  const {chromium}=await import('playwright-core');
+  const routes=new Map(Object.entries(readGame(directory)).map(([name,data])=>['/'+name,{data,type:name.split('.').pop()}]));
+  const {server,url}=await listen(routes);
+  let app;
+  try{
+    app=await chromium.launch({executablePath,headless:false,chromiumSandbox:true});
+    const page=await app.newPage({viewport:{width:1280,height:720}});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
+    await page.goto(url+'index.html?inspect');
+    if(!await page.evaluate(async()=>Boolean(await navigator.gpu?.requestAdapter())))throw Error('WebGPU adapter unavailable');
+    await page.waitForFunction(()=>window.report?.ready||window.report?.errors?.length,null,{timeout:60000});
+    const report=await page.evaluate(()=>{
+      if(window.report.ready)window.studioStep(60);
+      return window.report;
+    });
+    const screenshot=resolve(directory,'..','test.png');
+    await page.screenshot({path:screenshot});
+    errors.push(...report.errors, ...await page.evaluate(()=>window.report.errors));
+    if(!report.ready||errors.length)throw Error(JSON.stringify([...new Set(errors)]));
+    return {ready:true,steps:60,screenshot};
+  }finally{server.close();await app?.close();}
+}

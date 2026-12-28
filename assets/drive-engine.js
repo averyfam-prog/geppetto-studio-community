@@ -1,0 +1,8 @@
+import './world-engine.js';
+import {circuit} from './drive/circuit.js';
+import {motor,controls,chase} from './drive/motion.js';
+import {vehicle} from './drive/vehicle.js';
+import {venue} from './drive/venue.js';
+import {pulses,acquire} from './drive/pulses.js';
+
+window.Studio.THREE.drive=Object.freeze({circuit,motor,controls,chase,vehicle,venue,pulses,acquire});

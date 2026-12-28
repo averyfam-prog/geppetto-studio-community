@@ -1,0 +1,17 @@
+{
+  "id": "mirror-lake",
+  "category": "shader",
+  "description": "Rippling reflection of a generated mountain sky on XY. Call group.userData.update(tick).",
+  "tags": "water lake waves sunset moon mirrored alpine landscape horizon",
+  "params": {
+    "waves": [0.05,0,0.2,0.005],
+    "frequency": [46,12,90,1],
+    "reflection": [0.72,0,1,0.01],
+    "water": "#083955",
+    "sky": "#8e8cdf",
+    "light": "#ffdfa2",
+    "speed": [1,0,3,0.1]
+  },
+  "lesson": "Fold the vertical coordinate at the shoreline. Distort only the reflected half with crossed waves, then blend it with the water colour. Set waves to zero to see the symmetry.",
+  "limit": "Reflects the built-in landscape only. Use the planar mirror for live objects."
+}

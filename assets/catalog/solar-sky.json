@@ -1,0 +1,17 @@
+{
+  "id": "solar-sky",
+  "category": "shader",
+  "description": "Twilight sky, sun and wisps on XY. Call group.userData.update(tick).",
+  "tags": "atmospheric lighting sunrise sunset halo background gradient clouds",
+  "params": {
+    "altitude": [0.35,0.1,0.85,0.01],
+    "radius": [0.08,0.02,0.17,0.01],
+    "haze": [4,1,10,0.5],
+    "sky": "#193058",
+    "horizon": "#fd8661",
+    "disc": "#fff2b0",
+    "speed": [0.2,0,1,0.1]
+  },
+  "lesson": "Atmospheric colour fades exponentially with altitude. Raise haze to compress the warm band. Move the sun and compare its sharp disc with the larger glow.",
+  "limit": "Backdrop only. Pair it with a directional light for shaded geometry."
+}

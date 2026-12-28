@@ -1,0 +1,18 @@
+{
+  "id": "chalet",
+  "category": "architecture",
+  "description": "Alpine timber chalet: steep snowy roof, overhang, chimney, lit windows, balcony. Base y=0, front +Z.",
+  "tags": "cabin lodge hut chalet mountain alpine timber wood wooden house roof snow snowy chimney balcony window door winter swiss croft bunkhouse shelter slope a-frame gable",
+  "params": {
+    "width": [4, 2.5, 7, 0.1],
+    "depth": [3.4, 2.5, 6, 0.1],
+    "roof": [1.6, 0.8, 2.8, 0.05],
+    "snow": [0.6, 0, 1, 0.05],
+    "overhang": [0.5, 0.2, 0.9, 0.05],
+    "walls": "#8a5a33",
+    "roofCol": "#463026",
+    "glow": "#ffb45e"
+  },
+  "lesson": "The roof and snow follow the same folded surface. Height falls by the roof rise divided by half the width for each unit away from the ridge. The overhang continues that slope beyond the walls. Try changing width while holding the rise fixed.",
+  "limit": "The lit panes face forward only. Each lodge uses about two dozen meshes, so use a simpler silhouette for distant villages."
+}

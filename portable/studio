@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+unset NODE_OPTIONS NODE_PATH
+base=$(CDPATH='' cd -P "${0%/*}" && pwd)
+if [ "$#" -eq 0 ]; then set -- start; fi
+exec "$base/runtime/node" "$base/portable/studio.mjs" "$@"

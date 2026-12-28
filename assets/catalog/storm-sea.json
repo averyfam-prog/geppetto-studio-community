@@ -1,0 +1,18 @@
+{
+  "id": "storm-sea",
+  "category": "water",
+  "description": "Steep wind waves and foaming whitecaps on XZ. Call group.userData.update(tick).",
+  "tags": "storm rough choppy foam whitecaps swelling waves swells wind tempest sea ocean",
+  "params": {
+    "swell": [0.365,0,0.5,0.005],
+    "ripples": [1.65,0,2,0.05],
+    "clarity": [0.7,0.1,10,0.1],
+    "foam": [1.55,0,2,0.05],
+    "reflection": [0.8,0,1,0.05],
+    "resolution": [0.5,0.25,1,0.25],
+    "shallow": "#587779",
+    "deep": "#102330"
+  },
+  "lesson": "Breaking crests use height relative to the undisturbed surface. Raise foam and watch the streaks widen. Motion stays tied to the simulation tick.",
+  "limit": "Cosmetic waves only. The physics system must handle any vessel movement."
+}

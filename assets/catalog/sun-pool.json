@@ -1,0 +1,16 @@
+{
+  "id": "sun-pool",
+  "category": "shader",
+  "description": "Water caustics on XY. feather=0.3 softens edges. Call group.userData.update(tick).",
+  "tags": "surface shader material seabed shimmer ripple light dappled sunlight reflection water underwater ocean lagoon swimming pool animated wgsl pattern bright glints refraction",
+  "params": {
+    "scale": [6,2,16,0.5],
+    "speed": [0.6,0,2,0.1],
+    "focus": [40,10,100,5],
+    "deep": "#073555",
+    "glow": "#88fbee",
+    "feather": [0,0,1,0.05]
+  },
+  "lesson": "A WGSL fragment function warps the UV grid, finds the two nearest moving cell centers and lights their boundary. Raising focus narrows each bright seam. Lower scale makes larger waves.",
+  "limit": "For a soft oval set feather=0.3. Default is rectangular. Distant seams shimmer at high focus. Requires the shader bundle."
+}

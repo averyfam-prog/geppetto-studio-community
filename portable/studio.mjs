@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+import {doctor,version,root,python,bundled} from './config.mjs';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+if(bundled)delete process.env.ESBUILD_BINARY_PATH;
+const [command,...args]=process.argv.slice(2);
+try{
+  if(command==='assets'||command==='abrain'){
+    const host=command==='abrain';
+    const result=spawnSync(host?python:process.execPath,
+      [...(host?['-I','-B',join(root,'portable/brain.py'),'--host']:[join(root,'assets/cli.js')]),...args],{stdio:'inherit'});
+    if(result.error)throw result.error;
+    process.exitCode=result.status??1;
+  }else if(command==='start'){
+    await (await import('./desktop.mjs')).start({open:!args.includes('--no-open')});
+  }else if(command==='menu'){
+    await (await import('./welcome.mjs')).welcome();
+  }else if(command==='library'){
+    const {library}=await import('./library.mjs');
+    console.log(JSON.stringify(await library(args)));
+  }else if(['connect','mcp'].includes(command)){
+    if(args.length>1)throw Error('Expected one optional project directory');
+    const {connection,serve}=await import('./mcp.mjs');
+    if(command==='connect')console.log(JSON.stringify(connection(args[0]),null,2));
+    else await serve(args[0]);
+  }else if(command==='brain'){
+    const {knowledge}=await import('./knowledge.mjs');
+    const search=args[0]==='search';
+    const result=knowledge(search?'explain':args[0],args.slice(1).join(' '));
+    if(search&&result.degraded)console.error('ABrain fallback to '+result.engine+' from '+result.requested);
+    console.log(JSON.stringify(search?result.hits:result,null,2));
+  }else if(['init','build','test','export'].includes(command)){
+    if(!args[0]||args.length>(command==='init'||command==='export'?2:1)||command==='export'&&!args[1])throw Error('Check arguments with --help');
+    const kit=await import('./project.mjs');
+    if(command==='init')console.log(JSON.stringify(kit.init(...args)));
+    else{
+      const result=kit.build(args[0]);
+      console.log(JSON.stringify(result));
+      if(command==='test')console.log(JSON.stringify(await kit.testGame(result.directory)));
+      if(command==='export')console.log(JSON.stringify(kit.archive(result.directory,args[1])));
+    }
+  }else if(command==='doctor'){
+    const report=doctor();
+    console.log(JSON.stringify(report,null,2));
+    if(!report.ready)process.exitCode=1;
+  }else if(command==='--version')console.log(version);
+  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR] | mcp [DIR] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [village|drive|world|wrenlow] | build DIR | test DIR | export DIR FILE.zip');
+  else throw Error('Unknown command. Try --help.');
+}catch(error){console.error(error.message);process.exitCode=1;}

@@ -1,0 +1,108 @@
+import {surfaces,relief} from './assets/environment.js';
+import {particles} from './assets/particles.js';
+import {room} from './assets/room.js';
+import {npc} from './assets/npc.js';
+import * as T from 'three/webgpu';
+import { random, scatter, clock } from './simulation.js';
+import {controls,flight,boat,chase} from './assets/controls.js';
+
+const query = new URLSearchParams(location.search);
+const report = window.report = {errors: [], frames: [], ready: false};
+const log = (source, detail) => {
+  const message = String(detail);
+  report.errors.push({source,message});
+  const box = document.querySelector('pre') || document.body.appendChild(document.createElement('pre'));
+  box.textContent = message.slice(0, 600);
+};
+const original = console.error;
+console.error = (...args) => { log('console', args.join(' ')); original(...args); };
+addEventListener('error', e => log('page', e.message || 'Resource failed'), true);
+addEventListener('unhandledrejection', e => log('promise', e.reason));
+
+async function start(build, options = {}) {
+  const seed = Number(query.get('seed') ?? options.seed ?? window.Studio.defaults?.seed ?? 42) >>> 0;
+  const renderer = new T.WebGPURenderer({powerPreference: 'high-performance', antialias:true});
+  if(options.shadows===true)renderer.shadowMap.enabled=true;
+  await renderer.init();
+  if (!renderer.backend.isWebGPUBackend) throw Error('WebGPU required');
+  const device = renderer.backend.device;
+  const {vendor, architecture, isFallbackAdapter} = device.adapterInfo;
+  Object.assign(report, {seed,vendor,architecture,isFallbackAdapter,
+    timestamps:device.features.has('timestamp-query'), resolution:[1920,1080]});
+  device.addEventListener('uncapturederror', e => log('device', e.error.message));
+  device.lost.then(e => log('lost', e.message));
+  renderer.setSize(1920,1080,false);
+  document.body.append(renderer.domElement);
+  const scene = new T.Scene();
+  const camera = options.orthographic
+    ? new T.OrthographicCamera(-8,8,4.5,-4.5,0.05,1000)
+    : new T.PerspectiveCamera(55,16/9,0.05,1000);
+  camera.position.z = 8;
+  const update = build({scene,camera,seed,random:random(seed),scatter});
+  // Benchmark inputs follow simulation ticks even when display delivery varies.
+  const route = ['ArrowRight','ArrowUp','ArrowLeft','ArrowDown'];
+  const script = query.has('benchmark') ? Array.from({length: 4200}, (_,i) =>
+    i < 120 || i % 240 >= 120 ? [] : [route[Math.floor(i / 240)%4]]) : options.replay;
+  const sim = clock(update, script);
+  const keys = new Set();
+  const input = controls(options.controls);
+  input.attach(renderer.domElement);
+  addEventListener('keydown', e => {
+    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    keys.add(e.code);
+  });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  const timer = new T.GPUTimer(renderer);
+  device.pushErrorScope('validation');
+  await renderer.compileAsync(scene,camera);
+  const error = await device.popErrorScope();
+  if (error) throw Error(error.message);
+  function draw(cpuStart, interval) {
+    timer.begin();
+    renderer.render(scene,camera);
+    const timing = {cpu:performance.now()-cpuStart,interval};
+    report.frames.push(timing);
+    if (report.frames.length > 10000) report.frames.splice(0,1000);
+    timer.end().then(t => timing.gpu = t?.delta);
+  }
+  let prev;
+  function frame(now) {
+    const start = performance.now();
+    const interval = prev == null ? 0 : now-prev;
+    prev = now;
+    sim.advance(Math.min(interval / 1000, .25),input.read(keys));
+    draw(start, interval);
+    report.controlMs ??= performance.now();
+    if (!report.errors.length) requestAnimationFrame(frame);
+  }
+  window.studioTrace = () => ({seed,inputs:sim.trace});
+  window.studioStep = count => {
+    const start = performance.now();
+    const held=input.read(keys);
+    for (let i=0;i<count;i++) sim.step(held);
+    draw(start,0);
+  };
+  draw(performance.now(),0);
+  await device.queue.onSubmittedWorkDone();
+  report.firstPictureMs = performance.now();
+  report.ready = true;
+  if (!query.has('inspect')) requestAnimationFrame(frame);
+}
+
+window.Studio = {npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
+  AmbientLight:T.AmbientLight, DirectionalLight:T.DirectionalLight, PointLight:T.PointLight,
+  HemisphereLight:T.HemisphereLight, Fog:T.Fog, FogExp2:T.FogExp2, Color:T.Color,
+  Vector2:T.Vector2, Vector3:T.Vector3, Group:T.Group, Object3D:T.Object3D,
+  Matrix4:T.Matrix4, Quaternion:T.Quaternion, Euler:T.Euler, MathUtils:T.MathUtils,
+  Mesh:T.Mesh, InstancedMesh:T.InstancedMesh, MeshBasicMaterial:T.MeshBasicMaterial,
+  MeshStandardMaterial:T.MeshStandardMaterial, MeshLambertMaterial:T.MeshLambertMaterial,
+  DoubleSide:T.DoubleSide, BackSide:T.BackSide, AdditiveBlending:T.AdditiveBlending,
+  BoxGeometry:T.BoxGeometry, SphereGeometry:T.SphereGeometry, CylinderGeometry:T.CylinderGeometry,
+  ConeGeometry:T.ConeGeometry, TorusGeometry:T.TorusGeometry, CircleGeometry:T.CircleGeometry,
+  PlaneGeometry:T.PlaneGeometry, RingGeometry:T.RingGeometry, IcosahedronGeometry:T.IcosahedronGeometry,
+  OctahedronGeometry:T.OctahedronGeometry, TubeGeometry:T.TubeGeometry, CatmullRomCurve3:T.CatmullRomCurve3,
+  BufferGeometry:T.BufferGeometry, Float32BufferAttribute:T.Float32BufferAttribute,
+  Points:T.Points, PointsMaterial:T.PointsMaterial, Line:T.Line, LineBasicMaterial:T.LineBasicMaterial,
+  CanvasTexture:T.CanvasTexture, Sprite:T.Sprite, SpriteMaterial:T.SpriteMaterial, SRGBColorSpace:T.SRGBColorSpace
+}};

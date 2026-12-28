@@ -1,0 +1,16 @@
+{
+  "id": "reed-bed",
+  "category": "instancing",
+  "description": "Curved blades of grass in a seeded clump. Set on ground y=0.",
+  "tags": "vegetation foliage plant rushes reeds cattail seaweed kelp meadow field marsh wetland grassland underwater clump scatter leaves",
+  "params": {
+    "count": [120,4,800,4],
+    "spread": [1.7,0.2,4,0.1],
+    "height": [2.1,0.5,4,0.1],
+    "bend": [0.45,-1,1,0.05],
+    "base": "#17615f",
+    "tip": "#dcc66a"
+  },
+  "lesson": "Use the square root of a uniform sample for even area density. One tapered ribbon is reused at many scales and rotations. Raise count to change density while keeping one draw call.",
+  "limit": "Two-sided leaves can overlap. High density adds fragment cost even though instance count does not add draw calls."
+}

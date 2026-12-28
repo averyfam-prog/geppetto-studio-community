@@ -1,0 +1,17 @@
+{
+  "id": "river-valley",
+  "category": "terrain",
+  "description": "Gridded XZ terrain with a winding channel. userData.heightAt(x,z) samples local height.",
+  "tags": "erosion valley canyon riverbed topography landscape hills sand river terrain",
+  "params": {
+    "relief": [1.6,0.2,3,0.1],
+    "bend": [0.9,0,1.6,0.1],
+    "channel": [0.4,0.1,1,0.05],
+    "resolution": [64,16,128,8],
+    "low": "#276271",
+    "bank": "#deb279",
+    "high": "#448660"
+  },
+  "lesson": "Distance from a sine curve defines the valley. Smoothstep softens its banks. Change resolution to see the channel become angular. Height queries interpolate the actual mesh triangles.",
+  "limit": "Bounds are x ±3 and z ±2. Sampling outside clamps to the edge. A coarse grid can bridge a narrow channel."
+}

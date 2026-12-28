@@ -1,0 +1,18 @@
+{
+  "id": "coastal-beach",
+  "category": "water",
+  "description": "Lapping shoreline foam over a sandy coast on XZ. Call group.userData.update(tick).",
+  "tags": "shoreline foam waves water surf lapping tide beach coast shore wet sand bank breakers",
+  "params": {
+    "swell": [0.115,0,0.5,0.005],
+    "ripples": [0.65,0,2,0.05],
+    "clarity": [1.4,0.1,10,0.1],
+    "foam": [1.4,0,2,0.05],
+    "reflection": [0.85,0,1,0.05],
+    "resolution": [0.5,0.25,1,0.25],
+    "shallow": "#64cfbd",
+    "deep": "#185376"
+  },
+  "lesson": "Shallower depth reveals the bed. The intersection of the moving surface with sloping land produces advancing and receding foam. Increase swell to push farther inland.",
+  "limit": "Needs opaque sloping ground. Geometry controls where the wet edge reaches."
+}

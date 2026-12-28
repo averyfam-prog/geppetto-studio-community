@@ -1,0 +1,15 @@
+{
+  "id": "current-lines",
+  "category": "motion",
+  "description": "Ribbons flow left to right across 7 units centered at origin. Call group.userData.update(tick).",
+  "tags": "motion field water stream jet wind flow river air glider velocity direction streaks gust airfoil eddy animation particles trails current",
+  "params": {
+    "bands": [18,2,64,1],
+    "speed": [1.3,0,4,0.1],
+    "amplitude": [0.55,0,1,0.05],
+    "length": [1.6,0.2,3,0.1],
+    "tint": "#65e6ee"
+  },
+  "lesson": "Move each short streamline through the same sine field. The derivative of each wave gives the local vertical motion. Changing phase offsets reveals the flow. Use simulation ticks for repeatable playback.",
+  "limit": "Length controls each streak, not field width. CPU cost grows with bands. Supply simulation ticks."
+}

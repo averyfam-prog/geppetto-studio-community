@@ -1,0 +1,17 @@
+{
+  "id": "vortex-field",
+  "category": "motion",
+  "description": "Helical particle flow. Call group.userData.update(tick).",
+  "tags": "spiral tornado motion field swirling sparks dust particles whirlpool cyclone velocity",
+  "params": {
+    "count": [420,40,1200,20],
+    "swirl": [2,-5,5,0.1],
+    "rise": [0.6,0.1,2,0.1],
+    "radius": [1.6,0.5,3,0.1],
+    "flare": [0.6,0,1,0.05],
+    "base": "#ff6f39",
+    "tip": "#68ecff"
+  },
+  "lesson": "Rotate each point around Y as it rises. The radius grows linearly with height. Set flare to zero for a cylinder or reverse swirl for the opposite handedness.",
+  "limit": "Particles wrap at the top. velocityAt returns local units per second between wraps."
+}

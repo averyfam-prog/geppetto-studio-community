@@ -1,0 +1,17 @@
+{
+  "id": "underwater-haze",
+  "category": "shader",
+  "description": "Depth fog and moving light shafts below a waterline. Call group.userData.update(tick).",
+  "tags": "underwater haze dive submerged diving ocean depth absorption god rays shafts sun beams aquarium blue green murk fog",
+  "params": {
+    "clarity": [8,1,40,0.5],
+    "shafts": [0.45,0,1,0.05],
+    "speed": [0.4,0,2,0.05],
+    "transition": [0.25,0.05,2,0.05],
+    "abyss": "#07334f",
+    "surface": "#40b7b2",
+    "light": "#acffec"
+  },
+  "lesson": "Add at scene root and call userData.follow(camera,level) after moving the camera each tick. Depth fog uses opaque distance. Shafts drift from above. Without follow this is a swatch.",
+  "limit": "Perspective view only. No refraction or submerged physics. Hide any sky or land you don't want to show through."
+}

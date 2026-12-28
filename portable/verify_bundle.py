@@ -1,0 +1,84 @@
+"""Smoke test a native desktop archive in an isolated, movable folder."""
+from pathlib import Path
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import urllib.request
+import zipfile
+
+windows = os.name == 'nt'
+workspace = Path(tempfile.mkdtemp(prefix='Studio test '))
+root = workspace/'Unpacked kit'
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    for info in archive.infolist():
+        path = Path(archive.extract(info, root))
+        if not windows and (info.external_attr >> 16) & 0o111:
+            path.chmod(0o755)
+root = root.rename(workspace/'Moved kit')
+print(root,flush=True)
+env = dict(os.environ, PATH=os.environ['SystemRoot']+'\\System32' if windows else '/nonexistent',
+           GEPPETTO_PYTHON='invalid-python', NODE_PATH='', PYTHONPATH='', PYTHONHOME='invalid-home',
+           ESBUILD_BINARY_PATH='invalid-esbuild', ABRAIN_EMBEDDINGS='local')
+launcher = str(root/('studio.cmd' if windows else 'studio'))
+def run(*args):
+    text = subprocess.check_output([launcher,*args],cwd=root,env=env,timeout=100,text=True,encoding='utf8')
+    print(args,text[:140],flush=True)
+    return text
+
+report = json.loads(run('doctor'))
+assert report['ready'] and report['bundled'] and Path(report['python']).is_relative_to(root)
+assert report['localEmbeddings']
+for query in ('airplane','aviation'):
+    result = json.loads(run('brain','explain',query))
+    assert result['engine']=='local' and result['hits'][0]['citation']['record_id']=='controls-2'
+assert 'abrain' in run('abrain','--help').lower()
+hit = json.loads(run('brain','search','village'))[0]['citation']
+assert json.loads(run('brain','read',hit['record_id']))['digest'] == hit['digest']
+assert 'VILLAGE' in run('assets','context','village')
+run('init','First Game','wrenlow')
+config = json.loads(run('connect','First Game'))['mcpServers']['geppetto']
+node = config['command']
+assert Path(node).is_relative_to(root) and config['args'][-1] == str(root/'First Game')
+with subprocess.Popen([node,*config['args']],env=env,cwd=workspace,stdin=subprocess.PIPE,
+                      stdout=subprocess.PIPE,text=True,encoding='utf8') as server:
+    def rpc(method, params, key=None):
+        msg = dict(jsonrpc='2.0',method=method,params=params)
+        if key: msg['id']=key
+        print(json.dumps(msg), file=server.stdin, flush=True)
+        if key:
+            reply = json.loads(server.stdout.readline())
+            assert reply.get('id')==key and 'error' not in reply,reply
+            return reply['result']
+    rpc('initialize',dict(protocolVersion='2025-06-18',capabilities={},clientInfo=dict(name='test',version='1')),1)
+    rpc('notifications/initialized',{})
+    assert len(rpc('tools/list',{},2)['tools'])==6
+    for key,name,args in [(3,'abrain_search',{'query':'airplane'}),(4,'studio_build',{})]:
+        result=rpc('tools/call',dict(name=name,arguments=args),key)
+        assert not result.get('isError'),result
+        if key==3:
+            assert result['structuredContent']['engine']=='local'
+            assert 'controls-2' in result['content'][0]['text']
+        print(name,result['content'][0]['text'][:85],flush=True)
+    server.stdin.close()
+    server.wait(timeout=12)
+run('export','First Game','First Game.zip')
+with zipfile.ZipFile(root/'First Game.zip') as z:
+    assert z.testzip() is None and len(z.namelist())==4
+    html = z.read('index.html').replace(b'\r\n',b'\n')
+    for notice in [root/'LICENSE',root/'player/THREE-LICENSE.txt']:
+        assert notice.read_bytes().replace(b'\r\n',b'\n').strip() in html
+if '--browser' in sys.argv:
+    assert '"ready":true' in run('test','First Game')
+run('library','add','library','First Game','demo')
+with subprocess.Popen([node,'portable/studio.mjs','library','serve','library','0'],cwd=root,env=env,
+                      stdout=subprocess.PIPE,text=True) as server:
+    try:
+        url=json.loads(server.stdout.readline())['url']
+        http=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        for path in ['','games/demo/','games/wrenlow/','games/demo/offline.zip']:
+            assert http.open(url+path,timeout=5).status==200
+    finally:
+        server.terminate()
+print('PASS')

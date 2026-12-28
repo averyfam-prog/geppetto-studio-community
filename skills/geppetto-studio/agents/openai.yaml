@@ -1,0 +1,3 @@
+interface:
+  display_name: "Geppetto Studio"
+  short_description: "Build and test procedural WebGPU games in Studio"

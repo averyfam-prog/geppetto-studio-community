@@ -1,0 +1,15 @@
+{
+  "id": "basalt",
+  "category": "geometry",
+  "description": "Faceted volcanic stone columns with broken caps. Flat base at y=0.",
+  "tags": "rock cliff crag outcrop hex hexagonal pillar spire geology column landmark cave reef boulder stone formation volcanic stack terrain",
+  "params": {
+    "height": [3,1,5,0.1],
+    "columns": [9,1,36,1],
+    "fracture": [0.35,0,0.8,0.05],
+    "stone": "#526982",
+    "cap": "#acc3bf"
+  },
+  "lesson": "Place six-sided shafts along a golden-angle spiral. Tilt each cap by a plane and give the shoulder a narrow bevel. Increase fracture to cut a jagged skyline.",
+  "limit": "One mesh, 30 triangles per shaft. Large fracture can hide the shorter columns."
+}

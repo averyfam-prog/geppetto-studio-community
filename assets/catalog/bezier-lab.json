@@ -1,0 +1,16 @@
+{
+  "id": "bezier-lab",
+  "category": "math",
+  "description": "Quadratic curve, handles and moving point. Call group.userData.update(tick).",
+  "tags": "math interpolation path bezier de casteljau trajectory tutorial curves",
+  "params": {
+    "lift": [2.5,-3,3,0.1],
+    "bias": [0,-2,2,0.1],
+    "duration": [5,1,12,0.5],
+    "samples": [36,2,80,1],
+    "curve": "#60e2ca",
+    "guide": "#e6af69"
+  },
+  "lesson": "The gold points slide along the two handles at the same fraction t. Interpolate between them again to get the white point. Pause at half a cycle and change lift. The midpoint moves by half that change.",
+  "limit": "Constant parameter speed does not mean constant distance per second. Low samples show straight chords."
+}

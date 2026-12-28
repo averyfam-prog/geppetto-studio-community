@@ -1,0 +1,38 @@
+# Geppetto Studio
+
+**Install with your coding agent** — Copy this prompt into an agent that can run commands on your computer.
+
+```text
+Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest, verify it against SHA256SUMS.txt and extract it into a new folder. Read skills/geppetto-studio/SKILL.md, run the bundled launcher with the doctor command, then launch Studio and guide me through my first game.
+```
+
+Geppetto Studio is for people who want to make games with an AI coding agent, especially those using smaller models or a limited token budget. You describe an idea, your agent builds a playable version and you try it. Tell your agent what felt great, what felt awkward and what you want to try next. The goal is simple. **More fun, more quickly.**
+
+Studio is **agent-first**. Your agent drives a toolkit that handles rendering, procedural worlds, controls, audio and packaging. That leaves more of the conversation for game design. If steering a boat feels too abrupt, ask your agent to soften the turns, keep the course the same and give you both versions to compare.
+
+## Play your first game
+
+1. [Download a desktop ZIP](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest). Choose Windows, macOS or Linux and x64 for Intel or AMD, arm64 for Apple silicon or other ARM64 hardware. Linux needs glibc. GitHub's automatic source archives omit the runtimes.
+2. Extract the entire ZIP into a writable folder. Double-click **studio.cmd** on Windows or run **./studio** from that folder on macOS or Linux. Keep the terminal open. Use Chrome or Edge with WebGPU.
+3. Choose **Start tutorial**. Set a season, soundtrack and seed for a copy of Wrenlow. Walk through the village, enter a house and save your game to the local library. No agent is required for this tutorial.
+4. Choose **Connect your agent** to configure Codex, Claude Code, Hermes, Cursor or VS Code. Review the destination before saving. Other clients can copy the manual connection. You supply your own agent and model.
+
+The desktop kit includes Node.js, Python, ABrain with local embeddings, a game builder and a local library server. You can build and play offline. An agent that uses a cloud model may need internet access.
+
+## Design goals
+
+- **Make smaller models go further.** Reuse working systems and let ABrain find specific guide sections to keep prompts short.
+- **Generate worlds from parameters.** The 3D library uses code to generate objects and scenery. Change the roof color of an inn, the spacing between houses or the terrain around a village.
+- **Keep creative decisions in your hands.** Start with working controls, movement and camera presets. Change any of them and define your own game rules.
+- **Repeat experiments.** A seed recreates a landscape. Project versions and separate builds make it easy to compare changes.
+- **Play offline.** Extract a game ZIP and open index.html in a WebGPU browser. Players need no server, Studio installation or AI model.
+
+## Guides
+
+[Desktop guide](portable/README.md) · [Agent skill](skills/geppetto-studio/SKILL.md) · [Build from source](portable/BUILD.md) · [ABrain](abrain/README.md)
+
+[Villages](assets/VILLAGE.md) · [Worlds](assets/WORLDS.md) · [Water](assets/WATER.md) · [Environment](assets/ENVIRONMENT.md) · [Controls](assets/CONTROLS.md) · [Vehicles](assets/DRIVE.md) · [Audio](assets/AUDIO.md)
+
+## Licensing and contributions
+
+Studio and ABrain use the [MIT license](LICENSE). You can sell your games and keep your original code private. Keep the notices included in each export. See [third-party terms](THIRD-PARTY.md), [security](SECURITY.md) and [contributing](CONTRIBUTING.md).

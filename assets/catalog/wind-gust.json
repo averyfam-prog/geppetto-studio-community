@@ -1,0 +1,16 @@
+{
+  "id": "wind-gust",
+  "category": "sound",
+  "description": "Spatial filtered wind. Call group.userData.play(ctx,[0,0,-2]).",
+  "tags": "audio sound effect ambience breeze gust noise synthesis storm",
+  "params": {
+    "gusts": [3,1,8,1],
+    "seconds": [4,1,10,0.5],
+    "cutoff": [780,200,2400,20],
+    "resonance": [2,0.5,5,0.5],
+    "volume": [0.35,0.05,0.5,0.05],
+    "color": "#81dcca"
+  },
+  "lesson": "Filter seeded noise through a moving band of frequencies. The ribbon shows the gain envelope. Raise resonance to turn a broad hiss into a whistle.",
+  "limit": "Finite one-shot. Loudness depends on bandwidth and listener distance."
+}

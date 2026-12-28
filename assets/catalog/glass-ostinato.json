@@ -1,0 +1,18 @@
+{
+  "id": "glass-ostinato",
+  "category": "music",
+  "description": "Spatial pentatonic phrase. Call group.userData.play(ctx,[0,0,-2]).",
+  "tags": "sound music melody sequencer arpeggio rhythm pluck synth soundtrack",
+  "params": {
+    "notes": [12,4,24,1],
+    "bpm": [108,60,180,1],
+    "root": [220,110,440,5],
+    "minor": [0,0,1,1],
+    "swing": [0.15,0,0.45,0.05],
+    "decay": [0.45,0.1,1,0.05],
+    "volume": [0.12,0.01,0.2,0.01],
+    "color": "#f2ac66"
+  },
+  "lesson": "Each semitone multiplies frequency by 2 raised to 1/12. Bars show pitch and onset. Delay odd eighth notes with swing or switch minor to 1 and listen for the changed thirds.",
+  "limit": "One phrase per call. For repeats use the returned stop function before starting another phrase."
+}

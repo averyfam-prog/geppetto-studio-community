@@ -1,0 +1,18 @@
+{
+  "id": "coral-garden",
+  "category": "geometry",
+  "description": "Clustered reef with branching corals, tube sponges, stones and seagrass on XZ. Static.",
+  "tags": "reef coral garden staghorn branches sea life sponges rocks seagrass seabed underwater habitat colourful tropical diving marine ocean aquarium",
+  "params": {
+    "width": [7,2,24,0.5],
+    "depth": [4,2,24,0.5],
+    "colonies": [12,2,44,1],
+    "growth": [0.8,0.2,2,0.05],
+    "coral": "#fa6958",
+    "tips": "#ffcb75",
+    "sponge": "#ba69b9",
+    "grass": "#269f88"
+  },
+  "lesson": "Scatter small colonies around stone outcrops. Shared instanced shapes draw hundreds of branches cheaply. Place group at world x,z then call userData.plant(setting.userData.groundAt) once to anchor roots to a sampled bed.",
+  "limit": "Decorative. Plant on gently sloped ground, no parent rotation or scaling. Keep clear of player routes."
+}
