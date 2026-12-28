@@ -1,7 +1,8 @@
+import {humanSurface} from './human.js';
 import {contour,sleeve} from './contour.js';
 import {dressRig} from './appearance.js';
 import {motion} from './motion.js';
-import {Group,Mesh,BoxGeometry,MeshStandardMaterial,SphereGeometry,CylinderGeometry,Vector3,Quaternion} from 'three/webgpu';
+import {Bone,Group,Mesh,BoxGeometry,MeshStandardMaterial,SphereGeometry,CylinderGeometry,Vector3,Quaternion} from 'three/webgpu';
 import {range} from './environment.js';
 
 const down=new Vector3(0,-1,0), tau=2*Math.PI;
@@ -24,12 +25,15 @@ function solve(leg,x,y,z,length){
 }
 
 export function character({skeleton='biped',height,legs=1,width=1,color,accent='#ffcf72',
-  style,details,headSize=1,reach=1,back=1}={}){
+  style,details,meshMode='classic',shoulders=1,waist=1,hips=1,headSize=1,reach=1,back=1}={}){
   const quad=skeleton==='quadruped';
   if(!quad && skeleton!=='biped') throw Error('Expected biped or quadruped');
   style??=quad?'fox':'explorer';
   if(!(quad?['fox','wolf','horse','cat','dog']:['explorer','robot']).includes(style))throw Error('Style does not match skeleton');
   const robot=style==='robot',horse=style==='horse',cat=style==='cat',dog=style==='dog',wolf=style==='wolf';
+  if(!['classic','sculpted'].includes(meshMode))throw Error('Invalid mesh mode');
+  const sculpted=meshMode==='sculpted'&&!quad&&!robot;
+  for(const [name,n] of Object.entries({shoulders,waist,hips}))range(name,n,.85,1.15);
   range('headSize',headSize,.75,1.35);
   range('reach',reach,.55,1.4);
   range('back',back,.78,1.3);
@@ -57,7 +61,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     return paints.get(hex);
   }
   function joint(parent,name,x=0,y=0,z=0){
-    const node=joints[name]=new Group();
+    const node=joints[name]=sculpted?new Bone():new Group();
     node.name=name;
     node.position.set(x,y,z);
     parent.add(node);
@@ -112,7 +116,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     part(head,0,0,0,0,.15,.128,.12,cube);
     part(head,2,0,.01,-.12,.136,.052,.012,cube);
     part(head,1,0,-.078,-.12,.052,.009,.01,cube);
-  }else{
+  }else if(!sculpted){
     const torso=contour([[-.06,0,0],[-.043,.103,.065],[0,.131,.091],[.048,.108,.078],
       [.095,.111,.081],[.163,.145,.104],[.203,.162,.093],[.23,.142,.079],
       [.249,.082,.062],[.276,.058,.052],[.297,0,0]],extras,32);
@@ -126,6 +130,15 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     for(const side of [-1,1])part(head,3,side*.134,-.019,0,.024,.04,.021);
     if(!details)part(spine,1,0,.258,0,.151*width,.045,.14);
     if(!details)part(spine,1,.06,.19,-.105,.037,.085,.018).rotation.z=.35;
+  }
+  if(sculpted){
+    part(head,3,0,-.027,-.157,.016,.021,.013);
+    for(const side of [-1,1])part(head,3,side*.134,-.019,0,.024,.04,.021);
+    if(!details){
+      part(spine,4,0,.15,.112,.12,.14,.07);
+      part(spine,1,0,.258,0,.151*width,.045,.14);
+      part(spine,1,.06,.19,-.105,.037,.085,.018).rotation.z=.35;
+    }
   }
   for(const side of [-1,1]){
     const name=side<0?'left':'right';
@@ -141,15 +154,15 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
         part(head,3,side*.145,-.067+sign*.018,-.205,.107,.006,.006).rotation.z=side*sign*.19;
       }
     }else{
-      const arm=joint(spine,name+'Shoulder',side*.146*width,.201);
+      const arm=joint(spine,name+'Shoulder',side*.146*width*(sculpted?shoulders:1),.201);
       arm.scale.setScalar(reach);
       // Keep the arm thickness independent of length.
       const elbow=joint(arm,name+'Elbow',0,-.158);
       if(robot){
         part(arm,0,0,-.079,0,.039,.079,.039,link);
         part(elbow,4,0,-.071,0,.033,.077,.033,link);
-      }else sleeve(arm,elbow,.052,0,part,extras,updates,reach);
-      part(elbow,1,0,-.143,0,.044,.049,.043);
+      }else if(!sculpted)sleeve(arm,elbow,.052,0,part,extras,updates,reach);
+      if(!sculpted)part(elbow,1,0,-.143,0,.044,.049,.043);
       joint(elbow,name+'Hand',0,-.143);
       for(const pivot of [arm,elbow])for(const child of pivot.children)if(child.isMesh&&child.frustumCulled){
         child.scale.x/=reach;child.scale.z/=reach;
@@ -158,24 +171,31 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     }
     for(const front of quad?[false,true]:[false]){
       const id=name+(quad?(front?'Front':'Rear'):'');
-      const hip=joint(pelvis,id+'Hip',side*(quad ? .125:.074)*width,0,quad?(front?-.33:.33)*back:0);
+      const hip=joint(pelvis,id+'Hip',side*(quad ? .125:.074)*width*(sculpted?hips:1),0,quad?(front?-.33:.33)*back:0);
       const knee=joint(hip,id+'Knee',0,-length/2);
       const foot=joint(knee,id+'Foot',0,-length/2);
-      const r=quad ? .065:.052;
-      const trouser=d.pants?paint(d.pants):quad?0:2;
-      if(!robot)sleeve(hip,knee,quad?.084:.065,trouser,part,extras,updates);
-      else{
-        part(hip,trouser,0,-length/4,0,r,length/2,r,link);
-        part(knee,trouser,0,-length/4,0,r*.78,length/2,r*.78,link);
-        part(knee,trouser,0,0,0,r,r,r);
+      if(!sculpted){
+        const r=quad ? .065:.052;
+        const trouser=d.pants?paint(d.pants):quad?0:2;
+        if(!robot)sleeve(hip,knee,quad?.084:.065,trouser,part,extras,updates);
+        else{
+          part(hip,trouser,0,-length/4,0,r,length/2,r,link);
+          part(knee,trouser,0,-length/4,0,r*.78,length/2,r*.78,link);
+          part(knee,trouser,0,0,0,r,r,r);
+        }
+        part(foot,2,0,0,-.033,.056,sole,.091);
       }
-      part(foot,2,0,0,-.033,.056,sole,.091);
       limbs.push({hip,knee,foot,side,front,pole:front?1:-1,
         axis:new Vector3(),bend:new Vector3(),rotation:new Quaternion()});
     }
   }
 
-  if(details)dressRig({details:d,joints,part,paint,width,back,quad,robot,neck,length,extras});
+  if(sculpted){
+    const mesh=humanSurface({joints,width,headSize,reach,length,shoulders,waist,hips,
+      materials:[palette[0],palette[d.pants?paint(d.pants):2],palette[3],palette[2]]});
+    extras.push(mesh.geometry,mesh.skeleton);
+  }
+  if(details)dressRig({details:d,sculpted,joints,part,paint,width,back,quad,robot,neck,length,extras});
   let phase,time,crouch,forward,right,fast,gallop,air,landing;
   function pose(foot){
     const speed=Math.hypot(forward,right);

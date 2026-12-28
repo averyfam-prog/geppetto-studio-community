@@ -43,6 +43,16 @@ export function sketchTools(){
       trousers:'pants',smiling:'smile',smilingface:'smile',pack:'backpack',moustache:'beard',cap:'hat',eye:'eyes'};
     for(const phrase of text.toLowerCase().replace(/walking (stick|staff)/g,'pole').split(/[,;.]|\band\b|\bthen\b/)){
       const words=phrase.match(/#[a-f0-9]{6}\b|[a-z]+/g)||[];
+      if(body.style==='explorer'){
+        const broad=words.some(w=>['broad','broader','wide','wider','bigger'].includes(w));
+        const narrow=words.some(w=>['slim','slimmer','narrow','narrower','smaller'].includes(w));
+        for(const key of ['shoulders','waist','hips']){
+          if(!words.includes(key)||broad===narrow)continue;
+          body[key]=clip((body[key]??1)+(broad ? .1:-.1),.85,1.15);
+          body.meshMode='sculpted';
+          traits.push(key+' '+Math.round(body[key]*100)+'%');
+        }
+      }
       const keys=words.map(w=>Object.hasOwn(aliases,w)?aliases[w]:w)
         .filter(k=>items.includes(k)||k==='smile'||k==='fluffy');
       if(!keys.length)continue;
@@ -119,7 +129,7 @@ export function sketchTools(){
     if(colors[1]){body.accent=palette[colors[1]]??colors[1];traits.push(colors[1]);}
     const extras=edit(text,body);
     if(extras.traits.length){
-      body.details=extras.body.details;
+      Object.assign(body,extras.body);
       traits.push(...extras.traits);
     }
     return {body,traits};

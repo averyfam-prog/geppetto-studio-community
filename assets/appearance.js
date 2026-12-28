@@ -3,7 +3,7 @@ import {CylinderGeometry,TorusGeometry,Shape,ExtrudeGeometry} from 'three/webgpu
 
 // All coordinates are local to the animated rig. Materials and primitives
 // are shared within one character and released with the rig.
-export function dressRig({details:d,joints,part,paint,width:w,back,quad,robot,neck,length,extras}){
+export function dressRig({details:d,sculpted,joints,part,paint,width:w,back,quad,robot,neck,length,extras}){
   const {head,spine}=joints;
   const custom=g=>{extras.push(g);return g;};
   const dot=(parent,color,...args)=>part(parent,paint(color),...args);
@@ -80,7 +80,7 @@ export function dressRig({details:d,joints,part,paint,width:w,back,quad,robot,ne
   }
   if(d.smile){
     const arc=custom(new TorusGeometry(.045,.006,6,18,Math.PI*.79));
-    dot(head,dark,0,quad?-.074:-.041,quad?-.242:face-.009,1,.56,1,arc).rotation.z=Math.PI*1.105;
+    dot(head,dark,0,quad?-.074:-.041,quad?-.242:sculpted?-.169:face-.009,1,.56,1,arc).rotation.z=Math.PI*1.105;
   }
   if(d.beard)dot(head,d.beard,0,-.103,face+.054,.105,.109,.067);
   if(d.hair&&!quad){
