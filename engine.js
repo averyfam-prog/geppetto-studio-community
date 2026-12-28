@@ -1,3 +1,4 @@
+import {character,player} from './assets/character.js';
 import {surfaces,relief} from './assets/environment.js';
 import {particles} from './assets/particles.js';
 import {room} from './assets/room.js';
@@ -71,7 +72,9 @@ async function start(build, options = {}) {
     const start = performance.now();
     const interval = prev == null ? 0 : now-prev;
     prev = now;
+    const before=sim.trace.length;
     sim.advance(Math.min(interval / 1000, .25),input.read(keys));
+    if(sim.trace.length!==before)input.consume?.();
     draw(start, interval);
     report.controlMs ??= performance.now();
     if (!report.errors.length) requestAnimationFrame(frame);
@@ -81,6 +84,7 @@ async function start(build, options = {}) {
     const start = performance.now();
     const held=input.read(keys);
     for (let i=0;i<count;i++) sim.step(held);
+    if(count>0)input.consume?.();
     draw(start,0);
   };
   draw(performance.now(),0);
@@ -90,7 +94,7 @@ async function start(build, options = {}) {
   if (!query.has('inspect')) requestAnimationFrame(frame);
 }
 
-window.Studio = {npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
+window.Studio = {character,player,npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
   AmbientLight:T.AmbientLight, DirectionalLight:T.DirectionalLight, PointLight:T.PointLight,
   HemisphereLight:T.HemisphereLight, Fog:T.Fog, FogExp2:T.FogExp2, Color:T.Color,
   Vector2:T.Vector2, Vector3:T.Vector3, Group:T.Group, Object3D:T.Object3D,

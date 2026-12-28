@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+<link rel="icon" href="data:,">
+<title>Studio · Live preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101618;color:#e7f1ed;font:15px system-ui}
+main{max-width:1600px;margin:auto;padding:2vw}header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{margin-bottom:18px}h1{font-size:19px;margin:0 auto 0 0}span{color:#87eac5}
+button,select,a{font:inherit;background:#243237;color:inherit;padding:8px 12px;border:1px solid #425251;border-radius:7px;text-decoration:none}
+button,a,select{cursor:pointer}button:hover,a:hover{background:#364b50}button:disabled,a:not([href]){opacity:.45;cursor:default}
+input{accent-color:#87eac5}section{display:flex;gap:10px;margin:14px 0}
+iframe{border:0;border-radius:10px;min-width:0;width:100%;aspect-ratio:16/9;max-height:68vh;background:#070b0d}
+iframe:focus{outline:2px solid #87eac5}footer{color:#acbfbc;font-size:14px;margin-top:14px}
+#note{color:#ffc88a;overflow-wrap:anywhere}#record.active{color:#ffac96}#info{margin-right:auto}
+@media(max-width:800px){section{flex-direction:column}body{font-size:13px}}
+</style>
+<main>
+<header><h1>Geppetto Studio <span> / Preview</span></h1>
+<span id="link">Connecting…</span><label><input type="checkbox" id="live" checked> Auto-refresh</label>
+<select id="project" aria-label="Project"></select></header>
+<nav><select id="build" aria-label="Build"></select>
+<button id="restart">Restart</button><button id="compare">Compare previous</button>
+<button id="replay">Replay inputs</button><button id="full">Full screen</button></nav>
+<section><iframe title="Selected build" id="game" allow="fullscreen"></iframe>
+<iframe title="Previous build" id="prior" hidden></iframe></section>
+<nav><button id="png">Screenshot</button><button id="record">Record clip</button>
+<button id="report">Save report</button><a id="zip" download>Offline ZIP</a></nav>
+<footer><div id="info" role="status">Waiting for a build…</div>Click a game to give it keyboard focus.</footer>
+<p id="note" role="alert"></p>
+</main>
+<script src="remote.js"></script>
+</html>

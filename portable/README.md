@@ -1,6 +1,61 @@
-# Geppetto Studio v0.24
+# Geppetto Studio v0.25.0
 
 Download the ZIP for your operating system and CPU. Choose x64 for Intel or AMD, arm64 for Apple silicon and other ARM64 devices. Linux builds target glibc. Extract the whole archive to a writable folder. On Windows use a short location such as C:\Games\Studio to avoid long paths. Keep the folder together when moving it. GitHub's automatic source archives do not include the runtimes.
+
+## Live preview from another computer
+
+On the computer where you want to play, use your existing SSH host. Replace
+`devbox` and the two paths with yours. Paths here start in the SSH home folder.
+
+```powershell
+ssh -t -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 devbox node projects/geppetto-studio-community/portable/studio.mjs preview projects/my-game
+```
+
+Open the exact **Preview** link printed in the terminal in Chrome or Edge.
+Keep the terminal open. Use Ctrl+C to stop. The server closes after three
+minutes without a connected dashboard. If the port is busy, change both
+8787 values and append `--port 8788` using that same new number.
+
+For local use, run `./studio preview projects/my-game` or
+`.\studio.cmd preview projects/my-game` from the extracted kit. In a source
+checkout use `node portable/studio.mjs preview projects/my-game`. Pass up to
+eight trusted project directories. Only those projects are built. The server
+binds to 127.0.0.1 and uses a new private URL for each session. Keep that URL
+private. Each game runs in your viewing browser and shares the preview origin.
+The remote machine builds the files and does not need a GPU for this command.
+
+- Save entry.js or studio.json to rebuild. The menu lists the last six successful
+  builds per project in this session. Normal build folders stay on disk.
+  Selecting an older build pauses auto-refresh. Build errors leave the last
+  successful preview available. A runtime error can still require selecting
+  an older build.
+- Compare previous restarts both views. Click a view for keyboard focus.
+  Replay inputs uses the selected view's recorded simulation inputs and seed
+  for both views. Raw pointer callbacks and other events outside Studio's
+  input trace are not recorded. Restart returns to live input.
+- Screenshots and silent animated WebP clips (up to 30 seconds at 10 fps)
+  capture the selected game canvas without HTML overlays. Save report includes
+  browser results and the input trace. Check reports before sharing.
+  Offline ZIP contains the original player without the preview wrapper.
+- To test the development machine's GPU separately, run `./studio inspect DIR`
+  there. See portable/INSPECTION.md for coverage and limitations.
+
+
+## Publish a preview on a private LAN
+
+For an existing HTTPS library running the matching hosting/server.mjs, use
+`node portable/studio.mjs publish-lan PROJECT LIBRARY` from the source checkout.
+LIBRARY is the installed directory containing catalog.json and the server.
+Open the printed HTTPS URL on the same trusted network. The browser must
+trust the library certificate for secure WebGPU play. No login is required.
+Everyone allowed to reach the LAN library can see the published builds.
+
+This explicitly publishes a snapshot. Repeat to update the dashboard.
+Only built files, the dashboard and the latest six preview entries for the
+same project name are available. Earlier builds remain on disk. Remove
+preview/state.txt to withdraw the preview. Use the separate loopback preview
+command for private edits. Do not forward the library to the public internet.
+
 
 ## Sharing a game
 
@@ -46,7 +101,7 @@ Use a new folder for each project.
 ./studio export valley valley.zip
 ```
 
-Use a fresh folder and ZIP name. Replace wrenlow with village, world or drive for a component study. Edit valley/entry.js for game rules and interactions. Keep reusable assets in the toolkit. In valley/studio.json choose mode world or drive, add catalog IDs to assets, and choose music such as ambient or null. The version pins a project to this kit. Keep older kits with existing projects. To migrate, copy the project, review API changes, update the copy's version and retest.
+Use a fresh folder and ZIP name. Replace wrenlow with workshop to open the Character Workshop, or use village, world or drive for a component study. See assets/CHARACTERS.md for touch controls and character export. Edit valley/entry.js for game rules and interactions. Keep reusable assets in the toolkit. In valley/studio.json choose mode world or drive, add catalog IDs to assets, and choose music such as ambient or null. The version pins a project to this kit. Keep older kits with existing projects. To migrate, copy the project, review API changes, update the copy's version and retest.
 
 `build valley` writes a fresh builds/run-*/game folder and build.json. `test valley` also opens a temporary browser profile, checks WebGPU startup, steps 60 ticks and saves test.png beside the game. Use trusted code only. Inspect the picture, play and listen separately. Set GEPPETTO_BROWSER to an absolute Chrome or Edge executable if discovery fails. The doctor checks dependencies. Only a browser run checks the GPU.
 
@@ -110,3 +165,23 @@ A new shelf path starts an independent library. Use one writer at a time. Restar
 ### Optional private LAN deployment
 
 The original LAN server ships separately in hosting/server.mjs. Copy it and hosting/library.html into a separate copy of a shelf with covers. In the copied catalog.json add top-level ip (server IPv4), network (LAN subnet address) and prefix (numeric subnet length) beside games. Supply private/key.pem and private/cert.pem for that IP. Keep them outside downloads. Configure trusted clients and a private subnet firewall before running the bundled runtime/node (Windows runtime/node.exe) with server.mjs there. HTTPS 8443 serves play, HTTP 8090 serves downloads. This server has no user authentication. Verify certificate fingerprints independently. No live deployment, certificates or firewall changes are included.
+
+### Optional Workshop vision on a trusted LAN
+
+Copy hosting/vision.mjs beside the matching hosting/server.mjs. After publishing
+a Workshop, put a private/vision.json file beside the certificate and restart
+the server. Substitute the published preview ID and an existing trusted,
+image-capable chat completions service with a private IPv4 address.
+
+```json
+{"preview":"0123456789abcdef","endpoint":"http://127.0.0.1:8080/v1/chat/completions","model":"local-vision"}
+```
+
+Only the selected HTTPS preview gains the button and same-origin connection
+permission. Publishing a new ID requires updating the configuration. Remove
+the configuration and restart to disable. The offline ZIP stays independent.
+This is an unauthenticated LAN service. Any trusted client with the URL can
+submit a frame. The model hop uses plain HTTP, so use loopback or a trusted
+private network and check the model server's logging policy. The library
+accepts one fixed-size frame at a time and keeps no sketch history. The model
+receives a fixed prompt and PNG without the source file, labels or tools.

@@ -17,9 +17,9 @@ with ZipFile(wheel) as ab:
         sys.exit("ABrain license mismatch")
 names = set("""LICENSE THIRD-PARTY.md package.json package-lock.json STUDIO_VERSION engine.js simulation.js
 player/THREE-LICENSE.txt player/index.html player/engine.js games/wrenlow-in-the-vale/entry.js
-hosting/server.mjs hosting/library.html skills/geppetto-studio/SKILL.md
+hosting/server.mjs hosting/vision.mjs hosting/library.html skills/geppetto-studio/SKILL.md
 skills/geppetto-studio/agents/openai.yaml portable/brain.py portable/external.py portable/README.md portable/INSPECTION.md
-assets/VILLAGE.md assets/ENVIRONMENT.md assets/WORLDS.md assets/WATER.md
+assets/CHARACTERS.md assets/VILLAGE.md assets/ENVIRONMENT.md assets/WORLDS.md assets/WATER.md
 assets/DRIVE.md assets/AUDIO.md assets/CONTROLS.md""".split())
 for pattern in ("portable/ui/*.html", "portable/ui/*.css", "portable/ui/*.js", "portable/ui/*.png", "assets/*.js", "assets/*.html", "assets/*.css", "assets/catalog/*.js",
                 "assets/catalog/*.json", "assets/world/*.js", "assets/drive/*.js",

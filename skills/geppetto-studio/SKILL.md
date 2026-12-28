@@ -1,6 +1,6 @@
 ---
 name: geppetto-studio
-description: Create, modify, test and export procedural WebGPU games with Geppetto Studio. Use for Studio projects, toolkit assets, ABrain guide lookups or the local game library.
+description: Create, modify, test and export procedural WebGPU games with Geppetto Studio. Use for Studio projects, Character Workshop, third-person players, animated bipeds and quadrupeds, toolkit assets, ABrain guide lookups or the local game library.
 ---
 
 Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` in Windows PowerShell or `./studio` on macOS/Linux) for the commands below. Run `doctor` first. Do not install dependencies in a desktop ZIP. In a developer checkout use `node portable/studio.mjs` instead. If only MCP is available, use studio_info for capabilities. A file editor is required for authoring.
@@ -11,3 +11,12 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 - Reuse the starter's Studio.start callback and fixed step. Provide discoverable controls. Prefer arrows and WASD with smooth steering where appropriate. Keep player steering manual unless requested. Reserve route assistance for NPCs or an intro by default.
 - Run `build DIR` or studio_build for the configured project. Review warnings. For trusted code run `test DIR`, inspect the resulting image and check requested interactions manually. Report any untested controls, sound or browser limitations. Export with `export DIR FILE.zip` to a fresh path. Preserve earlier playable outputs.
 - For a requested local library use `library add SHELF DIR ID` then `library serve SHELF`. Keep private games local unless sharing is explicitly authorized.
+
+## Players and Character Workshop
+
+- Read assets/CHARACTERS.md and assets/examples/characters.js. Use `init DIR characters` for a playable woodland course or `init DIR workshop` for an editor. Use a fresh directory and run `preview DIR` on trusted code. Choose Full screen for the editor.
+- Fit a drawing or describe the character under Create. Check the leg count and style under Body, then adjust proportions and Concept ↔ Literal for a fitted drawing. Explain that the fit approximates the reference. Keep sketches local unless the user approves sending the canvas to the optional vision service.
+- For a new Adventure body set `meshMode:'adventure'` with a biped explorer or a quadruped fox, wolf, cat, dog or horse. Robots stay segmented. Preserve the mesh mode of existing characters, including the Classic default when omitted.
+- Check the selected body in Motion and Try on trail. Export JSON from Library to transfer it. Preserve the full definition including appearance and drawing parameters. Embed it as data in the project and pass it to `Studio.player({character:spec})`.
+- Add `player.group` once. At 60 Hz pass axes from −1 to 1 and sprint, crouch and jump flags to `player.step`, then call `player.follow(camera,dt)`. Supply terrain and solids for collision. Use the player controls preset and test turning, jumping and crouching on touch.
+- For an NPC or pose preview, use `Studio.character(spec)` and drive `rig.step` with local velocities in metres per second. Move the group separately. Check walk and run for bipeds or walk, trot and gallop for quadrupeds.

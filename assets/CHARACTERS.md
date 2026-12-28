@@ -1,0 +1,270 @@
+# Procedural characters
+
+Use `Studio.player` for third-person movement over terrain. Use
+`Studio.character` directly for a pose preview or an NPC driven by existing logic.
+Both use three.js joints. Organic limbs share a continuous surface across each
+elbow or knee with blended rotations near the bend. Both rigs
+generate their own joints from proportions. The workshop can estimate these
+proportions from sketches and short descriptions. Mesh import is unsupported.
+
+## Adventure and Sculpted humanoids
+
+New Workshop explorers use Adventure. Pick a person under Create →
+Examples, open Body → Compare side by side, then try Motion → Run or Duck.
+Pause and drag the frame slider to inspect both at the same time. The button
+above the preview switches the active mesh between Adventure and Sculpted.
+The highlighted label identifies which body will be saved or taken on trail.
+Use Body to change shoulders, waist and hips independently. Under Create →
+Edit try “broader shoulders and a slimmer waist”. These edits keep Adventure active or upgrade Classic to Sculpted.
+
+Tap Face view in Body to inspect both profiles. Drag to rotate and tap
+Full body to restore the previous framing. The mesh selector also offers
+Classic for older projects. With Classic active, comparison pairs Classic
+with Adventure. The rigs share motion inputs and the frame slider. Stride
+and joint positions vary with limb proportions.
+
+Adventure interprets the same measurements with adult proportions, a shaped
+nose, cheeks and eye sockets, tapered hair and a field outfit. Its belt,
+boots, guards and harness are styling defaults. Optional props follow the
+joints. These pieces can overlap during extreme poses or with bulky clothing.
+Select a single body for a lighter mobile preview.
+
+For a player in project code, use an explicit character definition.
+
+```js
+const hero = Studio.player({character:{
+  skeleton:'biped', style:'explorer', meshMode:'adventure',
+  shoulders:1.1, waist:.9, hips:1.05, color:'#226a79'
+}});
+```
+
+Each new measurement ranges from 0.85 to 1.15 and defaults to 1. Definitions
+without meshMode retain Classic for compatibility. Robots keep their
+existing geometry. The Sculpted generator makes a connected quad
+cage, refines positions and weights twice with Catmull-Clark subdivision,
+then binds 20,032 body triangles to the existing skeleton with up to four
+bone influences per vertex. Accessories and facial accents are separate
+meshes and can intersect at extreme settings. Comparison runs both rigs.
+Use one character for gameplay or to reduce mobile rendering cost.
+
+## Adventure quadrupeds
+
+Pick Body → Four legs, then choose a fox, wolf, cat, dog or horse. Compare
+side by side shows Classic on the left and Adventure on the right. Face view
+centers each head. Motion offers Idle, Walk, Trot, Gallop, Sidestep, Stalk
+and Leap. Use Try on trail to drive the selected animal.
+
+```js
+const companion = Studio.player({character:{
+  skeleton:'quadruped', style:'wolf', meshMode:'adventure',
+  height:1.3, color:'#68798d', width:1, back:1, reach:1
+}});
+```
+
+The Adventure surface joins four leg openings to the torso and continues
+through the neck, muzzle and tail. Its 27,136 triangles use the existing
+two-link leg solver. Hocks are shaped into the silhouette and do not have
+independent joint controls. The shoulders, waist and hips adjust the chest,
+loin and haunches. Coat markings are painted into the mesh. Eyes, ears and
+accessories move with their parent joints. Antlers and long necks use the
+horse base. Older animal saves marked Adventure now show the new mesh.
+Use Classic to restore the old appearance.
+
+## Character Workshop
+
+Create a fresh workshop project with `node portable/studio.mjs init my-rigs workshop`.
+Run `node portable/studio.mjs preview my-rigs` and use Full screen for the editor.
+In an extracted kit replace `node portable/studio.mjs` with `./studio` or
+`.\studio.cmd`. The template combines the editor and woodland example when
+initializing the project. Existing game entries stay independent.
+
+- **Create** fits a sketch or matches a short description. See below.
+- **Body** selects a two or four legged rig and its style. Choose colors and adjust height (.65 to
+  2.40 m), relative leg length and width. Drag to rotate, pinch to zoom or use
+  the zoom buttons. Center restores the viewing angle and scale.
+- **Motion** plays three-second samples. Pause, scrub or step a single tick.
+  Turn on Skeleton and select a joint to highlight it and read its height.
+  These are procedural motion previews. Changing the playback rate does not
+  change gameplay speed.
+- **Try on trail** runs the current body through the woodland example. Return
+  with Workshop. Taller bodies may need to go around the gate.
+- **Save** opens Library. Name the character and save a copy. Browser storage
+  is specific to the browser profile and origin. Export JSON before changing
+  devices, ports or clearing browser data. Import accepts a character definition
+  with skeleton, height, legs, width, color and accent. The file contains the
+  body only. New shape fields are optional on import. Pass the parsed object as `Studio.player({character:spec})` or
+  `Studio.character(spec)`. It contains no mesh, keyframes or trail inputs.
+- Use the workshop timeline to review poses. The outer preview dashboard's
+  keyboard replay does not record editor changes.
+
+
+### Create from a drawing or description
+
+Open **Create** in a fresh workshop. Previously initialized projects keep their
+own source. Input is processed in the browser. No model, upload or external API
+is required. Fit produces an editable character definition using a supported
+rig. The Workshop approximates details with a set of modeled parts. It does not
+copy the exact pose or generate arbitrary clothing meshes.
+
+- **Concept ↔ Literal** controls how strongly the current drawing influences
+  the rig. Select an example or fit a drawing first. At 0% the game styling
+  stays intact. Toward 100% the fit emphasizes measured limb thickness, torso
+  width, head size and ink color. Adventure removes extra gear in stages.
+  Identified clothing and accessories remain. This approximates the drawing
+  on the animated rig. It does not trace the original lines or copy the pose.
+  Dragging is local. A saved character keeps the percentage and measurements
+  without storing the original pixels. New drawings reuse the slider setting.
+- **Draw** a single whole figure with space between its feet. Use a front view
+  for two legs or a side view for four. Expand gives a bigger pad, ink colors
+  and Save PNG. Undo restores the last stroke or crop.
+- **Photo** reads PNG, JPEG or WebP up to 16 MB. Prefer high contrast on plain
+  paper. Tap Crop and drag around one figure from a sheet. The crop is fitted on
+  release. Otherwise tap Fit sketch. The orange line estimates the hip or belly.
+  Green dots are sampled ink runs, which may include props or a tail.
+- **Ask Geppetto** appears only in a vision-enabled HTTPS preview. Tapping
+  sends the current 320 by 240 canvas, including any visible photo background,
+  to the library and its LAN vision model. Crop first. The suggested style sets
+  the rig family. The model can also suggest visible details and colors. Local measurements supply the proportions. Fit sketch and
+  Run tests always use the offline reader. Try on trail plays the current fit.
+- **Review** the leg count. Choose 2 legs or 4 legs if automatic fitting fails.
+  Slide Hip line to change leg length. Choose a compatible style, then refine
+  the body and colors. The size of the drawing cannot establish metric height.
+- **Describe** accepts a small English vocabulary. Try “a 150 cm stocky blue
+  robot with gold trim and a big head” or “a lean silver wolf with long legs
+  and a bushy tail”. The first two supported colors set base and accent. The
+  result lists matched traits. Other words are ignored. Keep my current
+  proportions starts with the current shape when the skeleton matches.
+- **Examples** runs simulated pen strokes through the same pixel reader.
+  A preview can bundle saved vision fits for its samples. Selecting one loads
+  that fit immediately without uploading anything. Fit sketch restores the
+  local result for comparison. Some unpainted explorers get sample colors.
+  Run tests compares the proposed family with the expected family. A question
+  mark indicates mixed evidence. This is a heuristic warning, not a probability.
+  Edit drawing copies a sample to the pad. Test labels are only used for scoring.
+- **Edit** changes the active body in place. Try “add a red scarf”, “make the
+  hair longer”, “add blue eyes and a smile”, “give her a green hat”, “add a
+  mask and cape” or “remove the wings”. Use commas or “and” for separate
+  edits. Undo steps back through edits in this session. The offline parser
+  supports named colors and six-digit hex. Available parts include glasses,
+  beard, backpack, vest, belt, boots, pants, dress, helmet, antenna, walking
+  stick, star, antlers, mane, spots and a fluffy tail. Some are body-specific.
+  Edits are stored under details on the character. Accessories follow joints
+  and can intersect in extreme poses. Select a new example to start over.
+- **Save** stores the rig parameters. The source drawing, reference image and
+  text are not stored with the rig. Keep a separate copy if needed.
+
+The reader samples a 320 by 240 raster, estimates paper brightness at the edges,
+discards dust, fills closed contours and counts separated marks across the lower
+body. It follows a gap between the feet upwards to estimate leg length. A
+walking stick, cape or heavy shadow can act like an extra limb. A profile with
+overlapping feet can look like a biped. Species and physical scale need user input.
+For browser checks run `node portable/verify_workshop.mjs`. Run
+`node portable/verify_sketch.mjs` to measure jitter, gaps, hidden feet and
+overlapping limbs on six repeatable drawings. These synthetic checks do not
+estimate performance on real photographs.
+
+## Try both rigs
+
+From a source checkout in PowerShell, use an unused project directory.
+
+```powershell
+node portable/studio.mjs init motion village
+Copy-Item assets/examples/characters.js motion/entry.js
+node portable/studio.mjs test motion
+```
+
+In a desktop kit use `./studio` or `.\studio.cmd` in place of `node portable/studio.mjs`.
+The example opens on the woodland trail. Press 1 for the explorer, 2 for the
+fox or 0 for the comparison loop. W/S move, A/D strafe, Q/E turn, left Shift sprints,
+Space jumps, C crouches and R resets. Switching modes starts at the origin.
+
+## Player
+
+```js
+// Inside Studio.start, after adding lights and ground.
+const player = Studio.player({
+  character: {skeleton:'quadruped', height:1.1, legs:1.1, color:'#8798ae'},
+  walk:.85, run:4, turn:2.6, jumpHeight:1,
+  ground:(x,z)=>0, solids:[{x:0,z:-4,w:3,d:.45,top:.49}]
+});
+scene.add(player.group);
+return (dt,keys)=>{
+  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+  player.step(dt,{
+    forward:axis('KeyW','KeyS'), right:axis('KeyD','KeyA'),
+    steer:axis('KeyE','KeyQ'), sprint:keys.has('ShiftLeft'), crouch:keys.has('KeyC'), jump:keys.has('Space')
+  });
+  if(keys.has('KeyR')) player.reset();
+  player.follow(camera,dt,{snap:keys.has('KeyR')});
+};
+```
+
+Player axes range from -1 to 1. Positive steer turns right from -Z, positive
+right strafes without turning. Diagonal input is normalized. Defaults are walk
+1.35 m/s, run 4 m/s and turn 2.6 radians/s. Walk and run accept .01 to 100
+with run at least walk. Turn accepts 0 to 20. Crouch overrides sprint and
+halves walk speed. Reset restores origin and heading. Movement changes instantly
+while the pose eases into changes. Use the returned player.state for grounded,
+vertical velocity (vy), floor height and crouched status. Jump triggers on press.
+Release before the next jump. A low ceiling keeps the player crouched until clear.
+
+### Terrain, collisions and camera
+
+Supply these options to Studio.player. The examples/characters.js woodland course
+uses the same surface for rendering, movement and foot placement.
+
+- ground(x,z) returns a finite world height in metres. Default is zero. Cover the
+  camera and foot samples beyond the playable area. Limit uphill grade with
+  maxSlope in degrees (default 45). Use solids for walls and sharp steps.
+- solids is an array of static boxes, each with centre x,z, full width w and
+  depth d, and absolute bottom and top heights. Bottom defaults to zero.
+  Place the spawn at x=0,z=0 with standing clearance. The axis-aligned footprint
+  extends radius metres in each direction (default 16% of height). Its clearance
+  is 86% of height while crouching. It does not model each limb or a tail.
+- stepHeight defaults to 16% of height. jumpHeight defaults to 1 metre and
+  gravity to 16 m/s². Set jumpHeight to 0 to disable jumping.
+- Call player.follow(camera,dt,options) after movement. Defaults are distance
+  3.6 m, lift 1.1 m, orbit 0 radians relative to the character, snap false.
+  The view shortens at walls and dips under beams. The camera checks boxes
+  and samples the height field. Decorative meshes alone do not block it.
+
+### Phone controls
+
+Use {controls:{preset:'player'}} as the second Studio.start argument.
+The stick produces W/S and A/D with Shift at its outer edge. Drag on the
+canvas and hold left or right to turn with Q/E. Add buttons during setup with
+data-player-key set to a KeyboardEvent code such as Space or KeyC. Input
+is recorded with keyboard actions before each simulation tick. Set touch
+to false to omit the stick and canvas gestures.
+
+## Rig
+
+`Studio.character({skeleton,height,legs,width,color,accent})` accepts the same
+options as the player's character field. Omit any field for its default.
+
+| Field | Meaning |
+| --- | --- |
+| skeleton | biped (default) or quadruped |
+| meshMode | classic (API default), adventure, or sculpted for explorers |
+| height | approximate standing height in metres, .2 to 10, default 1.8 or 1.1 |
+| legs | relative leg length .75 to 1.25, default 1 |
+| width | torso and hip width multiplier .8 to 1.3, default 1 |
+| style | biped explorer or robot, quadruped fox, wolf, cat, dog or horse |
+| headSize | relative head scale .75 to 1.35, default 1 |
+| reach | relative arm or tail length .55 to 1.4, default 1 |
+| back | quadruped torso length .78 to 1.3, default 1 |
+| color, accent | #rrggbb, default teal or rust with gold accents |
+
+Add `rig.group` to the scene. Call `rig.step(dt,{forward,right,crouch})` with
+**local velocities in metres per second** (-100 to 100) and a boolean crouch.
+This animates in place. Use 1/60 second steps for both APIs (accepted 0 to .25).
+At the default heights try forward 1.3 and 3 for walking and running, or
+.8, 1.9 and 4 for walking, trotting and galloping. Increase legs to lengthen
+the stride and reduce cadence. Extreme speed relative to height can undersample
+the stride. Flat-ground foot contacts are approximate during changes of speed
+and direction.
+
+Both APIs expose `joints` for attachments such as `joints.head`,
+`joints.leftHand` (biped) or `joints.tail` (quadruped). Rig reset restores
+the initial pose and preserves external placement. Dispose removes the group
+and releases generated geometry and materials. Callers own any added attachments.
