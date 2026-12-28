@@ -2,6 +2,45 @@
 
 Download the ZIP for your operating system and CPU. Choose x64 for Intel or AMD, arm64 for Apple silicon and other ARM64 devices. Linux builds target glibc. Extract the whole archive to a writable folder. On Windows use a short location such as C:\Games\Studio to avoid long paths. Keep the folder together when moving it. GitHub's automatic source archives do not include the runtimes.
 
+## Live preview from another computer
+
+On the computer where you want to play, use your existing SSH host. Replace
+`devbox` and the two paths with yours. Paths here start in the SSH home folder.
+
+```powershell
+ssh -t -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 devbox node projects/geppetto-studio-community/portable/studio.mjs preview projects/my-game
+```
+
+Open the exact **Preview** link printed in the terminal in Chrome or Edge.
+Keep the terminal open. Use Ctrl+C to stop. The server closes after three
+minutes without a connected dashboard. If the port is busy, change both
+8787 values and append `--port 8788` using that same new number.
+
+For local use, run `./studio preview projects/my-game` or
+`.\studio.cmd preview projects/my-game` from the extracted kit. In a source
+checkout use `node portable/studio.mjs preview projects/my-game`. Pass up to
+eight trusted project directories. Only those projects are built. The server
+binds to 127.0.0.1 and uses a new private URL for each session. Keep that URL
+private. Each game runs in your viewing browser and shares the preview origin.
+The remote machine builds the files and does not need a GPU for this command.
+
+- Save entry.js or studio.json to rebuild. The menu lists the last six successful
+  builds per project in this session. Normal build folders stay on disk.
+  Selecting an older build pauses auto-refresh. Build errors leave the last
+  successful preview available. A runtime error can still require selecting
+  an older build.
+- Compare previous restarts both views. Click a view for keyboard focus.
+  Replay inputs uses the selected view's recorded simulation inputs and seed
+  for both views. Raw pointer callbacks and other events outside Studio's
+  input trace are not recorded. Restart returns to live input.
+- Screenshots and silent animated WebP clips (up to 30 seconds at 10 fps)
+  capture the selected game canvas without HTML overlays. Save report includes
+  browser results and the input trace. Check reports before sharing.
+  Offline ZIP contains the original player without the preview wrapper.
+- To test the development machine's GPU separately, run `./studio inspect DIR`
+  there. See portable/INSPECTION.md for coverage and limitations.
+
+
 ## Sharing a game
 
 You can sell your games and keep your own game code private. Preserve the notices embedded in index.html and keep THREE-LICENSE.txt with the player. See LICENSE and THIRD-PARTY.md for the terms on the bundled components. Review any extra content you add separately.

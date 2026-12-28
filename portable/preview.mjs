@@ -1,0 +1,95 @@
+import {randomBytes} from 'node:crypto';
+import {readFileSync,statSync} from 'node:fs';
+import {basename,resolve,join} from 'node:path';
+import {zipSync} from 'fflate';
+import {listen,readGame} from './server.mjs';
+import {build} from './project.mjs';
+import {root} from './config.mjs';
+
+export function previewArgs(args){
+  const folders=[];
+  let port=8787;
+  for(let i=0;i<args.length;i++){
+    if(args[i]==='--port'){
+      if(!/^\d+$/.test(args[++i])||+args[i]<1||+args[i]>65535)throw Error('Choose a port 1-65535');
+      port=Number(args[i]);
+    }else if(args[i].startsWith('-'))throw Error('Unknown preview option');
+    else folders.push(resolve(args[i]));
+  }
+  if(!folders.length||folders.length>8)throw Error('Use preview DIR [DIR ...] [--port 8787] for 1-8 trusted projects');
+  return {folders:[...new Set(folders)],port};
+}
+
+// Only served inside the preview. The ZIP contains the original player bytes.
+const replayHook=`
+;(()=>{
+  if(parent===window||!new URLSearchParams(location.search).has('playback'))return;
+  const trace=parent.previewTrace;
+  const start=Studio.start;
+  Studio.start=(build,options)=>start(build,{...options,replay:trace.inputs,seed:trace.seed});
+})();`;
+
+export async function preview({folders,port=0,watch=true}){
+  const prefix='/'+randomBytes(20).toString('hex')+'/';
+  const routes=new Map();
+  for(const file of ['remote.html','remote.js']){
+    routes.set(prefix+(file==='remote.html'?'':file),{
+      type:file.split('.').pop(),data:readFileSync(join(root,'portable/ui',file))});
+  }
+  const projects=folders.map(folder=>({name:basename(folder),history:[],error:''}));
+  const stamps=[],pending=[];
+  let serial=0;
+  function publish(){
+    routes.set(prefix+'state.txt',{type:'txt',data:JSON.stringify(projects)});
+  }
+  function refresh(index){
+    const project=projects[index], folder=folders[index];
+    try{
+      const result=build(folder);
+      const files=readGame(result.directory);
+      const id=String(++serial);
+      const base=prefix+id+'/';
+      const archive=zipSync(files,{level:1});
+      for(const [name,data] of Object.entries(files)){
+        routes.set(base+name,{type:name.split('.').pop(),
+          data:name==='engine.js'?Buffer.concat([data,Buffer.from(replayHook)]):data});
+      }
+      routes.set(base+'offline.zip',{type:'zip',data:archive});
+      project.history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:result.warnings??[]});
+      if(project.history.length>6){
+        const old=project.history.pop();
+        for(const name of [...Object.keys(files),'offline.zip'])routes.delete(prefix+old.id+'/'+name);
+      }
+      project.error='';
+    }catch(error){
+      project.error=error.message;
+      console.error(project.name+': '+error.message);
+    }
+    publish();
+  }
+  function stamp(folder){
+    return ['entry.js','studio.json'].map(name=>{
+      try{const s=statSync(join(folder,name));return s.mtimeMs+':'+s.size;}
+      catch{return 'missing';}
+    }).join('/');
+  }
+  const {server,url}=await listen(routes,port);
+  folders.forEach((folder,i)=>{stamps[i]=stamp(folder);refresh(i);});
+  let last=Date.now();
+  server.on('request',req=>{
+    if(req.url===prefix+'state.txt'&&req.headers.host===new URL(url).host)last=Date.now();
+  });
+  const timer=watch&&setInterval(()=>{
+    if(Date.now()-last>180000){server.close();return;}
+    folders.forEach((folder,i)=>{
+      const next=stamp(folder);
+      if(next===stamps[i]){pending[i]=null;return;}
+      if(pending[i]!==next){pending[i]=next;return;}
+      stamps[i]=next;
+      pending[i]=null;
+      refresh(i);
+    });
+  },600);
+  server.once('close',()=>clearInterval(timer));
+  return {server,url:url+prefix.slice(1),refresh};
+}
