@@ -1,0 +1,208 @@
+import {Group,Mesh,MeshStandardMaterial,SphereGeometry,CylinderGeometry,Vector3,Quaternion} from 'three/webgpu';
+import {range} from './environment.js';
+
+const down=new Vector3(0,-1,0), tau=2*Math.PI;
+const clamp=x=>Math.min(1,Math.max(0,x));
+const smooth=x=>clamp(x)**2*(3-2*clamp(x));
+
+// Equal-length links. Solve in the hip's parent space with a forward
+// knee (rear legs) or backward elbow (front legs). Keep soles level.
+function solve(leg,x,y,z,length){
+  const {hip,knee,foot,axis,bend,rotation,pole}=leg;
+  const distance=axis.set(x,y,z).length();
+  axis.normalize();
+  bend.set(0,0,pole).addScaledVector(axis,-pole*axis.z).normalize();
+  bend.multiplyScalar(Math.sqrt(Math.max(0,length*length-distance*distance))/2);
+  axis.multiplyScalar(distance/2);
+  hip.quaternion.setFromUnitVectors(down,axis.add(bend).normalize());
+  rotation.setFromUnitVectors(down,axis.set(x/2,y/2,z/2).sub(bend).normalize());
+  knee.quaternion.copy(hip.quaternion).invert().multiply(rotation);
+  foot.quaternion.copy(rotation).invert();
+}
+
+export function character({skeleton='biped',height,legs=1,width=1,color,accent='#ffcf72'}={}){
+  const quad=skeleton==='quadruped';
+  if(!quad && skeleton!=='biped') throw Error('Expected biped or quadruped');
+  height??=quad?1.1:1.8;
+  color??=quad?'#c25732':'#16786f';
+  range('height',height,.2,10);
+  range('legs',legs,.75,1.25);
+  range('width',width,.8,1.3);
+  for(const value of [color,accent]){
+    if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value)) throw Error('Expected #rrggbb');
+  }
+  const group=new Group(), joints={}, limbs=[], arms=[];
+  const sphere=new SphereGeometry(1,10,8), link=new CylinderGeometry(.85,1,1,8);
+  const palette=[color,accent,'#282438','#ffebce','#754233'].map(c=>
+    new MeshStandardMaterial({color:c,flatShading:true}));
+  function joint(parent,name,x=0,y=0,z=0){
+    const node=joints[name]=new Group();
+    node.name=name;
+    node.position.set(x,y,z);
+    parent.add(node);
+    return node;
+  }
+  function part(parent,index,x,y,z,w,h,d,geometry=sphere){
+    const mesh=new Mesh(geometry,palette[index]);
+    mesh.position.set(x,y,z);
+    mesh.scale.set(w,h,d);
+    mesh.castShadow=true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  const length=(quad ? .61:.51)*legs, sole=quad ? .05:.04;
+  const rest=sole+.98*length;
+  const scale=height/(rest+(quad ? .46:.52));
+  const root=joint(group,'root');
+  root.scale.setScalar(scale);
+  const pelvis=joint(root,'pelvis'), spine=joint(pelvis,'spine');
+  const head=joint(spine,'head',0,quad ? .22:.37,quad?-.53:0);
+  let tail;
+  if(quad){
+    part(spine,0,0,.035,0,.19*width,.21,.56);
+    part(spine,3,0,.02,-.34,.18*width,.21,.19);
+    part(head,0,0,0,0,.18,.17,.2);
+    part(head,3,0,-.055,-.17,.115,.085,.15);
+    part(head,2,0,-.03,-.3,.055,.045,.04);
+    tail=joint(spine,'tail',0,.09,.44);
+    part(tail,0,0,0,.26,.105,.105,.34);
+    part(tail,3,0,0,.54,.08,.08,.145);
+  }else{
+    part(spine,0,0,.12,0,.145*width,.19,.11);
+    part(spine,4,0,.15,.112,.12,.14,.07);
+    part(head,0,0,0,.015,.15,.15,.15);
+    part(head,3,0,-.01,-.055,.118,.12,.108);
+    part(spine,1,0,.258,0,.151*width,.045,.14);
+    part(spine,1,.06,.19,-.105,.037,.085,.018).rotation.z=.35;
+  }
+  for(const side of [-1,1]){
+    const name=side<0?'left':'right';
+    part(head,2,side*(quad ? .083:.052),0,quad?-.173:-.154,.016,.023,.016);
+    if(quad){
+      part(head,0,side*.113,.145,.03,.065,.113,.05).rotation.z=-side*.3;
+      part(head,1,side*.113,.15,-.005,.035,.073,.02).rotation.z=-side*.3;
+    }else{
+      const arm=joint(spine,name+'Shoulder',side*.16*width,.205);
+      const elbow=joint(arm,name+'Elbow',0,-.158);
+      part(arm,0,0,-.074,0,.054,.113,.055);
+      part(elbow,4,0,-.063,0,.043,.092,.043);
+      part(elbow,1,0,-.143,0,.044,.049,.043);
+      joint(elbow,name+'Hand',0,-.143);
+      arms.push({arm,elbow,side});
+    }
+    for(const front of quad?[false,true]:[false]){
+      const id=name+(quad?(front?'Front':'Rear'):'');
+      const hip=joint(pelvis,id+'Hip',side*(quad ? .125:.074)*width,0,quad?(front?-.33:.33):0);
+      const knee=joint(hip,id+'Knee',0,-length/2);
+      const foot=joint(knee,id+'Foot',0,-length/2);
+      const r=quad ? .065:.052;
+      part(hip,quad?0:2,0,-length/4,0,r,length/2,r,link);
+      part(knee,quad?0:4,0,-length/4,0,r*.78,length/2,r*.78,link);
+      part(knee,quad?0:2,0,0,0,r,r,r);
+      part(foot,2,0,0,-.033,.056,sole,.091);
+      limbs.push({hip,knee,foot,side,front,pole:front?1:-1,
+        axis:new Vector3(),bend:new Vector3(),rotation:new Quaternion()});
+    }
+  }
+
+  let phase,time,crouch,forward,right,fast,gallop;
+  function pose(){
+    const speed=Math.hypot(forward,right);
+    const moving=smooth(speed/.35);
+    const bob=Math.sin(tau*phase*2);
+    pelvis.position.y=rest+length*(moving*(.022*bob-.085)-.32*crouch);
+    spine.position.y=.006*Math.sin(time*3);
+    spine.rotation.x=-.24*crouch-.09*fast;
+    head.rotation.x=-spine.rotation.x*.8;
+    head.rotation.y=.055*Math.sin(time*1.8);
+    if(tail){
+      tail.rotation.y=.26*Math.sin(time*4+phase*tau);
+      tail.rotation.x=.32-.4*fast;
+    }
+    for(const {arm,elbow,side} of arms){
+      arm.rotation.x=side*.65*moving*Math.cos(tau*phase)*forward/(speed||1)-.2*crouch;
+      arm.rotation.z=side*(.09+.25*Math.abs(right)/(speed||1)*moving);
+      elbow.rotation.x=.21+.88*fast+.4*crouch;
+    }
+    const duty=.62-.23*fast-.09*gallop;
+    // Widen the stance and shorten lateral strides to keep feet apart.
+    const lateral=Math.abs(right)/(speed||1);
+    const strideLength=length*(.7-.4*lateral);
+    const stride=strideLength*moving;
+    for(const leg of limbs){
+      // Walk has four beats, trot pairs diagonals, gallop groups
+      // the rear pair and then the front pair with a short suspension.
+      const side=leg.side>0?1:0;
+      const offset=side*(.5-.37*gallop)+(leg.front ? .25+.25*fast:0);
+      const p=(phase+offset)%1;
+      const swing=clamp((p-duty)/(1-duty));
+      const travel=stride*(.5-Math.min(1,p/duty)+smooth(swing))/(speed||1);
+      const lift=length*(.17+.13*fast)*moving*Math.sin(Math.PI*swing);
+      const stance=leg.side*.15*length*lateral*moving;
+      solve(leg,stance+right*travel,sole+lift-pelvis.position.y,-forward*travel,length);
+    }
+    return speed*duty/(strideLength*scale*Math.max(moving,.15));
+  }
+
+  function reset(){
+    phase=time=crouch=forward=right=fast=gallop=0;
+    pose();
+  }
+  function step(dt,{forward:f=0,right:r=0,crouch:c=false}={}){
+    range('dt',dt,0,.25);
+    range('forward',f,-100,100);
+    range('right',r,-100,100);
+    if(typeof c!=='boolean') throw Error('Expected boolean crouch');
+    if(!dt) return;
+    const blend=1-Math.exp(-16*dt);
+    forward+=(f-forward)*blend;
+    right+=(r-right)*blend;
+    crouch+=(Number(c)-crouch)*blend;
+    const speed=Math.hypot(forward,right)/height;
+    fast=smooth((speed-.85)/.65);
+    gallop=quad?smooth((speed-2.1)/1.35):0;
+    time+=dt;
+    const hz=pose();
+    phase=(phase+dt*hz)%1;
+  }
+  function dispose(){
+    group.removeFromParent();
+    sphere.dispose();
+    link.dispose();
+    for(const material of palette) material.dispose();
+  }
+  reset();
+  return {group,joints,step,reset,dispose};
+}
+
+// Flat-ground controller. The rig can also be driven separately by an NPC.
+export function player({character:options={},walk=1.35,run=4,turn=2.6}={}){
+  range('walk',walk,.01,100);
+  range('run',run,walk,100);
+  range('turn',turn,0,20);
+  const rig=character(options);
+  const {group}=rig;
+  const heading={dx:0,dz:-1};
+  function reset(){
+    rig.reset();
+    group.position.set(0,0,0);
+    group.rotation.set(0,0,0);
+    heading.dx=0;
+    heading.dz=-1;
+  }
+  function step(dt,{forward=0,right=0,steer=0,sprint=false,crouch=false}={}){
+    range('dt',dt,0,.25);
+    for(const [name,value] of Object.entries({forward,right,steer})) range(name,value,-1,1);
+    if(typeof sprint!=='boolean'||typeof crouch!=='boolean') throw Error('Expected boolean sprint and crouch');
+    const speed=(crouch?walk*.5:sprint?run:walk)/Math.max(1,Math.hypot(forward,right));
+    const f=forward*speed,r=right*speed;
+    group.rotation.y-=steer*turn*dt;
+    heading.dx=-Math.sin(group.rotation.y);
+    heading.dz=-Math.cos(group.rotation.y);
+    group.position.x+=(f*heading.dx-r*heading.dz)*dt;
+    group.position.z+=(f*heading.dz+r*heading.dx)*dt;
+    rig.step(dt,{forward:f,right:r,crouch});
+  }
+  return {group,joints:rig.joints,heading,step,reset,dispose:rig.dispose};
+}

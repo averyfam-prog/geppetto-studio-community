@@ -1,3 +1,4 @@
+import {character,player} from './assets/character.js';
 import {surfaces,relief} from './assets/environment.js';
 import {particles} from './assets/particles.js';
 import {room} from './assets/room.js';
@@ -90,7 +91,7 @@ async function start(build, options = {}) {
   if (!query.has('inspect')) requestAnimationFrame(frame);
 }
 
-window.Studio = {npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
+window.Studio = {character,player,npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
   AmbientLight:T.AmbientLight, DirectionalLight:T.DirectionalLight, PointLight:T.PointLight,
   HemisphereLight:T.HemisphereLight, Fog:T.Fog, FogExp2:T.FogExp2, Color:T.Color,
   Vector2:T.Vector2, Vector3:T.Vector3, Group:T.Group, Object3D:T.Object3D,
