@@ -28,7 +28,7 @@ export function passages(file,text){
 }
 
 const topics=[
-  ['combustion flame burning fire extinguish','Flame (6)','const fire=Studio.combustion','Create one fire simulation'],
+  ['combustion flame burning fire extinguish radius','Flame (6)','const fire=Studio.combustion','Create one fire simulation'],
   ['equipment demolition gravity washing hammer melee','Select a tool in Player mode','Studio.equipment({player','Hammer uses presets.hammer','Ranged equipment presets override','The rig handles firing'],
   ['paintball marker splat splats','Select Paintball','Studio.paintball({player','Use a biped with a world-space'],
   ['pickup carry carrying throw throwing playground','Use the playground template to see',"action:{name:'pickup'",'Read leftHand','player.setSolids(boxes)'],

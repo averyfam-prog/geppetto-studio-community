@@ -4,6 +4,24 @@ import {Scene,Mesh,MeshBasicMaterial,BoxGeometry,Vector3} from 'three/webgpu';
 import {player} from './character.js';
 import {equipment,paintball} from './paintball.js';
 
+test('flame shots carry the configured impact radius',()=>{
+  const {scene,hero,wall,marker}=range();
+  marker.dispose();
+  for(const radius of [undefined,1,4]){
+    const impacts=[];
+    const gear=equipment({scene,player:hero,presets:radius?{flame:{radius}}:{},
+      onImpact:spec=>impacts.push(spec.radius)});
+    gear.select('flame');gear.equip(true);
+    for(let i=0;i<24;i++){
+      hero.step(1/60);
+      gear.step(new Vector3(0,1.4,-4),i===8,[wall]);
+    }
+    assert.deepEqual(impacts,[radius??2]);
+    gear.dispose();
+  }
+  hero.dispose();
+});
+
 test('hammer winds up, hits close cover once per swing and cannot hit at range',()=>{
   const {hero,marker,wall,run}=range();
   marker.select('hammer');

@@ -5,6 +5,28 @@ import {relief} from './environment.js';
 import {controls} from './controls.js';
 import {clock} from '../simulation.js';
 
+test('impact radii include nearby wood by surface distance, wetting prevents ignition',()=>{
+  const w=physics(),fire=combustion(w);
+  const wood=x=>w.add({id:'post'+x,x,fixed:true});
+  const a=wood(0),b=wood(2.5),c=wood(3.5);
+  w.add({id:'stone',material:'brick',x:1.2,fixed:true});
+  const hit={x:0,y:0,z:0};
+  fire.igniteAt(hit,1);
+  assert.deepEqual([...fire.burning],[a]);
+  fire.igniteAt(hit,2);
+  assert.deepEqual([...fire.burning],[a,b]);
+  fire.wetAt(hit,1);
+  assert.deepEqual([...fire.burning],[b]);
+  fire.wetAt(hit,2.75);
+  assert.equal(fire.extinguished,2);
+  fire.igniteAt(hit,4);
+  assert.deepEqual([...fire.burning],[c]);
+  fire.wetAt(hit,.1,c);
+  assert.equal(fire.burning.size,0);
+  assert.throws(()=>fire.igniteAt(hit,NaN),RangeError);
+  assert.throws(()=>fire.wetAt(hit,-1),RangeError);
+});
+
 test('fire spreads one hop at a time and stops at masonry or open space',()=>{
   const w=physics(),fire=combustion(w,{burnTicks:10,spreadTicks:2});
   const parts=['wood','wood','wood','brick','wood'].map((material,i)=>

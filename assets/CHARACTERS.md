@@ -214,7 +214,7 @@ Select a tool in Player mode with the buttons or keys 1–6. Paintball marks sur
 
 ~~~js
 const gear=Studio.equipment({player,scene,
-  presets:{water:{interval:4,radius:1.5},demolition:{force:60}},
+  presets:{flame:{radius:2},water:{interval:4,radius:2.75},demolition:{force:60}},
   onImpact(spec,hit){
     if(spec.name==='demolition')blast(hit.point,spec.radius,spec.force);
   }
@@ -227,19 +227,19 @@ gear.step(aimPoint,triggerHeld,surfaces);
 
 Hammer uses presets.hammer with reach (0.6–2.5 from the grip), force (1–250), color and interval (24–120 ticks). Call gear.select('hammer') and face the player toward the aim point. The swing checks the shaft and leading edge during the downswing. It calls onImpact at most once per swing. The game decides how to apply force. Switching tools cancels the swing. Contact is approximate near corners.
 
-Ranged equipment presets override paint, water, demolition, gravity or flame. Use interval (3–120 ticks), speed (0.05–32 world units per tick), size (0.01–0.5 visual radius) and color (numeric RGB). Water and demolition use radius (0.1–8). Demolition and gravity pass force (1–250) to game logic. Each shot keeps its settings in flight. Paint uses a rotating ink palette.
+Ranged equipment presets override paint, water, demolition, gravity or flame. Use interval (3–120 ticks), speed (0.05–32 world units per tick), size (0.01–0.5 visual radius) and color (numeric RGB). Flame, water and demolition use radius (0.1–8). Demolition and gravity pass force (1–250) to game logic. Each shot keeps its settings in flight. Paint uses a rotating ink palette.
 
 The rig handles firing, impacts, paint and washing. Supply onImpact(spec,hit) for game rules such as blast damage or lifting a body. Optional onFire(spec,target) can return true to consume a shot, for example when launching a lifted body. The playground template implements both callbacks. Use a single trigger pulse for Gravity. Reset returns to paint and clears active effects. Call dispose when finished.
 
 ### Fire and water
 
-Flame (6) ignites wooden bodies in the playground. Spray Water on wood to douse it or protect it briefly. Fire spreads between nearby bounding boxes, including moving objects. Brick footings, rocks and iron are immune. This is a proximity rule without airflow or occlusion.
+Flame (6) ignites wood within 2 world units of impact by default. Water douses and temporarily protects wood within 2.75 units. Aim at flames or the burning object. Set presets.flame.radius and presets.water.radius independently in Studio.equipment (0.1–8). Try 1 for close, 2 for medium or 4 for wide. Radius uses the nearest point on each bounding box and includes a direct hit. The gap setting separately controls later spread. Fire spreads between nearby bounding boxes, including moving objects. Brick footings, rocks and iron are immune. This is a proximity rule without airflow or occlusion.
 
 ~~~js
 const fire=Studio.combustion(world,{burnTicks:300,spreadTicks:108,wetTicks:210,gap:.24});
 // In the equipment impact callback, map the hit mesh to its physics body.
-if(spec.name==='flame')fire.ignite(body);
-if(spec.name==='water')fire.wet(body);
+if(spec.name==='flame')fire.igniteAt(hit.point,spec.radius,body);
+if(spec.name==='water')fire.wetAt(hit.point,spec.radius,body);
 // Each unpaused 60 Hz update
 fire.step();
 const events=world.step();

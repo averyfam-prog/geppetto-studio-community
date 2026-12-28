@@ -212,6 +212,19 @@ export function combustion(world,{burnTicks=300,spreadTicks=108,wetTicks=210,gap
     wetUntil.set(b,world.tick+wetTicks);
     if(burning.delete(b))extinguished++;
   }
+  // Measure from the impact to each body's nearest bounding-box face.
+  // A decorative mesh may extend outside its collider, so include direct hits.
+  function affect(point,radius,direct,apply){
+    number(radius,0,8);
+    for(const axis of axes)number(point[axis]);
+    for(const b of world.bodies.values()){
+      if(b.material!=='wood')continue;
+      const delta=axes.map((k,i)=>Math.max(0,Math.abs(point[k]-b[k])-b.extent[i]));
+      if(b===direct||Math.hypot(...delta)<=radius)apply(b);
+    }
+  }
+  function igniteAt(point,radius,direct){affect(point,radius,direct,ignite);}
+  function wetAt(point,radius,direct){affect(point,radius,direct,wet);}
   function near(a,b){
     return Math.hypot(...axes.map((axis,i)=>Math.max(0,Math.abs(a[axis]-b[axis])-a.extent[i]-b.extent[i])))<=gap;
   }
@@ -232,5 +245,5 @@ export function combustion(world,{burnTicks=300,spreadTicks=108,wetTicks=210,gap
     }
     for(const b of next)ignite(b);
   }
-  return {ignite,wet,step,burning,get extinguished(){return extinguished;}};
+  return {ignite,wet,igniteAt,wetAt,step,burning,get extinguished(){return extinguished;}};
 }

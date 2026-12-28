@@ -39,8 +39,8 @@ function blot(){
 export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=()=>{},onFire=()=>false}){
   const defaults={
     paint:{interval,speed:.52,size:.095,color:0xff9520},
-    flame:{interval:6,speed:.43,size:.135,color:0xff4820},
-    water:{interval:3,speed:.64,size:.08,color:0x20cfff,radius:1.1},
+    flame:{interval:6,speed:.43,size:.135,color:0xff4820,radius:2},
+    water:{interval:3,speed:.64,size:.08,color:0x20cfff,radius:2.75},
     demolition:{interval:32,speed:.38,size:.19,color:0xff6611,radius:2,force:75},
     gravity:{interval:12,speed:24,size:.11,color:0xc47aff,force:14},
     hammer:{interval:44,reach:1.48,color:0xffb926,force:52}

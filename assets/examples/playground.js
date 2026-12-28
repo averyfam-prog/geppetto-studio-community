@@ -1,4 +1,6 @@
 ﻿// Studio component study. Pointer actions are recorded as world coordinates.
+// Impact radii in world units. Use 1 for close, 2 for medium or 4 for wide.
+const presets={flame:{radius:2},water:{radius:2.75}};
 const commands=[];
 let walking=true,axesInput='',paintInput='';
 let serial=0;
@@ -249,7 +251,7 @@ Studio.start(({scene,camera,random})=>{
   const ringGeometry=new T.RingGeometry(.88,1,36);
   const foam=new T.MeshBasicMaterial({color:0xe1fffe,side:T.DoubleSide});
   // Bounded, shared geometry. Flames follow the current body bounds, including
-  // tumbling bridge members, without becoming targets for the player's ray.
+  // tumbling bridge members, and can be targeted with Water.
   const fires=[],flameColors=[0xff4b12,0xff9419,0xffed69,0x536070].map(color=>new T.MeshBasicMaterial({color}));
   function drawFire(){
     let count=0;
@@ -263,7 +265,7 @@ Studio.start(({scene,camera,random})=>{
           group.add(new T.Mesh(i===3?rock:pine,flameColors[i]));
         }
       }
-      group.visible=true;
+      group.visible=true;group.userData.burningBody=b;
       const [w,h,d]=b.extent;
       group.position.set(b.x,b.y+Math.min(h*.56,.46),b.z+d*.93);
       for(let j=0;j<8;j++){
@@ -399,7 +401,7 @@ Studio.start(({scene,camera,random})=>{
   mode.onclick=()=>send('mode');
   const sight=document.createElement('div');
   sight.id='sight';sight.hidden=true;hud.append(sight);
-  const marker=Studio.equipment({player:hero,scene,onImpact:impact,onFire:launchLifted});
+  const marker=Studio.equipment({player:hero,scene,presets,onImpact:impact,onFire:launchLifted});
   let lifted=null;
   const beam=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xd087ff}));
   beam.visible=false;scene.add(beam);
@@ -432,15 +434,11 @@ Studio.start(({scene,camera,random})=>{
   function impact(spec,hit){
     const p=hit.point;
     if(spec.name==='flame'){
-      fire.ignite(hitBody(hit));
+      fire.igniteAt(p,spec.radius,hitBody(hit));
       return;
     }
     if(spec.name==='water'){
-      fire.wet(hitBody(hit));
-      for(const b of fire.burning){
-        const gap=[b.x-p.x,b.y-p.y,b.z-p.z].map((v,i)=>Math.max(0,Math.abs(v)-b.extent[i]));
-        if(Math.hypot(...gap)<=spec.radius)fire.wet(b);
-      }
+      fire.wetAt(p,spec.radius,hitBody(hit));
       return;
     }
     if(spec.name==='hammer'){
@@ -798,6 +796,10 @@ Studio.start(({scene,camera,random})=>{
     const targets=[field.mesh,sea,shore,...edges.map(e=>e.wall)];
     for(const [id,g] of views)if((walking||!id.startsWith('shot'))&&id!==held?.id&&id!==lifted?.id&&!(walking&&g.userData.faded))targets.push(g);
     if(loaded.visible)targets.push(loaded);
+    // Aim Water at the fuel even when the tap lands on a flickering flame.
+    if(armed&&marker.state.name==='water'){
+      for(const g of fires)if(g.visible)targets.push(g);
+    }
     // A loose piece can land behind a standing pier or under the deck.
     const picking=!walking&&tool===3&&!held;
     const pickSet=picking?[...views].filter(([id])=>canLift(world.bodies.get(id))).map(([,g])=>g):targets;
@@ -808,7 +810,8 @@ Studio.start(({scene,camera,random})=>{
     if(root===loaded)root=views.get('pad');
     const pair=[...views].find(([,g])=>g===root);
     if(walking){
-      const p=hit.point;
+      const fuel=root.userData.burningBody;
+      const p=fuel?new T.Vector3().copy(fuel):hit.point;
       if(armed){
         const coords=p.toArray().map(n=>n.toFixed(3)).join(' ');
         if(e.type==='pointerdown'){
