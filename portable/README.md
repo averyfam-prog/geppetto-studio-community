@@ -165,3 +165,23 @@ A new shelf path starts an independent library. Use one writer at a time. Restar
 ### Optional private LAN deployment
 
 The original LAN server ships separately in hosting/server.mjs. Copy it and hosting/library.html into a separate copy of a shelf with covers. In the copied catalog.json add top-level ip (server IPv4), network (LAN subnet address) and prefix (numeric subnet length) beside games. Supply private/key.pem and private/cert.pem for that IP. Keep them outside downloads. Configure trusted clients and a private subnet firewall before running the bundled runtime/node (Windows runtime/node.exe) with server.mjs there. HTTPS 8443 serves play, HTTP 8090 serves downloads. This server has no user authentication. Verify certificate fingerprints independently. No live deployment, certificates or firewall changes are included.
+
+### Optional Workshop vision on a trusted LAN
+
+Copy hosting/vision.mjs beside the matching hosting/server.mjs. After publishing
+a Workshop, put a private/vision.json file beside the certificate and restart
+the server. Substitute the published preview ID and an existing trusted,
+image-capable chat completions service with a private IPv4 address.
+
+```json
+{"preview":"0123456789abcdef","endpoint":"http://127.0.0.1:8080/v1/chat/completions","model":"local-vision"}
+```
+
+Only the selected HTTPS preview gains the button and same-origin connection
+permission. Publishing a new ID requires updating the configuration. Remove
+the configuration and restart to disable. The offline ZIP stays independent.
+This is an unauthenticated LAN service. Any trusted client with the URL can
+submit a frame. The model hop uses plain HTTP, so use loopback or a trusted
+private network and check the model server's logging policy. The library
+accepts one fixed-size frame at a time and keeps no sketch history. The model
+receives a fixed prompt and PNG without the source file, labels or tools.

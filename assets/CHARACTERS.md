@@ -48,6 +48,11 @@ rig. The input pose, clothing, equipment and facial details are not reconstructe
   paper. Tap Crop and drag around one figure from a sheet. The crop is fitted on
   release. Otherwise tap Fit sketch. The orange line estimates the hip or belly.
   Green dots are sampled ink runs, which may include props or a tail.
+- **Ask Geppetto** appears only in a vision-enabled HTTPS preview. Tapping
+  sends the current 320 by 240 canvas, including any visible photo background,
+  to the library and its LAN vision model. Crop first. The suggested style sets
+  the rig family. Local measurements supply the proportions. Fit sketch and
+  Run tests always use the offline reader. Try on trail plays the current fit.
 - **Review** the leg count. Choose 2 legs or 4 legs if automatic fitting fails.
   Slide Hip line to change leg length. Choose a compatible style, then refine
   the body and colors. The size of the drawing cannot establish metric height.
@@ -57,6 +62,9 @@ rig. The input pose, clothing, equipment and facial details are not reconstructe
   result lists matched traits. Other words are ignored. Keep my current
   proportions starts with the current shape when the skeleton matches.
 - **Examples** runs simulated pen strokes through the same pixel reader.
+  A preview can bundle saved vision fits for its samples. Selecting one loads
+  that fit immediately without uploading anything. Fit sketch restores the
+  local result for comparison. Some unpainted explorers get sample colors.
   Run tests compares the proposed family with the expected family. A question
   mark indicates mixed evidence. This is a heuristic warning, not a probability.
   Edit drawing copies a sample to the pad. Test labels are only used for scoring.

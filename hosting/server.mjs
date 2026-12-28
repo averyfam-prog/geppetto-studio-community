@@ -1,9 +1,9 @@
-// Read-only LAN library. All routes are built at startup from the published catalog.
+// LAN library with optional sketch inference. All routes are built at startup from the published catalog.
 import http from 'node:http';
 import https from 'node:https';
 import { BlockList } from 'node:net';
 import { X509Certificate } from 'node:crypto';
-import { readFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, appendFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -11,6 +11,8 @@ const home = dirname(fileURLToPath(import.meta.url));
 const read = name => readFileSync(join(home, name));
 const config = JSON.parse(read('catalog.json'));
 const {ip, network, prefix, games} = config;
+const vision=existsSync(join(home,'private/vision.json')) ?
+  (await import('./vision.mjs')).visionRoute(JSON.parse(read('private/vision.json')),'https://'+ip+':8443') : null;
 const allowed = new BlockList();
 allowed.addSubnet(network, prefix);
 const tls = {key:read('private/key.pem'),cert:read('private/cert.pem'),minVersion:'TLSv1.2'};
@@ -60,7 +62,12 @@ function previewFile(path){
   if(path==='/preview/remote.js')return {type:types.js,data:read('preview/remote.js')};
   const match=/^\/preview\/([a-f0-9]{16})\/(index\.html|engine\.js|scene\.js|offline\.zip|THREE-LICENSE\.txt)$/.exec(path);
   if(!match||!JSON.parse(state)[0].history.some(b=>b.id===match[1]))return;
-  return {type:types[match[2].split('.').pop()],data:read('preview/'+match[1]+'/'+match[2])};
+  let data=read('preview/'+match[1]+'/'+match[2]);
+  if(match[1]===vision?.preview&&match[2]==='index.html'){
+    data=Buffer.from(data.toString().replace("default-src 'none';","default-src 'none'; connect-src 'self';")
+      .replace('<title>', '<meta name="studio-vision" content="'+vision.path+'"><title>'));
+  }
+  return {type:types[match[2].split('.').pop()],data};
 }
 
 function serve(req,res) {
@@ -69,6 +76,12 @@ function serve(req,res) {
   const local = (client === ip && /^(localhost|127\.0\.0\.1):\d+$/.test(req.headers.host));
   const fail = code => {res.writeHead(code); res.end();};
   if (!allowed.check(client) || (!local && req.headers.host !== ip+':'+(secure?8443:8090))) return fail(403);
+  if(secure&&vision&&req.method==='POST'&&req.url===vision.path){
+    try{
+      if(!JSON.parse(read('preview/state.txt'))[0].history.some(b=>b.id===vision.preview))return fail(404);
+    }catch{return fail(404);}
+    return vision.submit(req,res);
+  }
   if (!['GET','HEAD'].includes(req.method)) return fail(405);
   const path = req.url.split('?')[0];
   if(path.startsWith('/preview/')){

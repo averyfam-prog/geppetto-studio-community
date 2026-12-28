@@ -86,7 +86,9 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
     for(const [x,y] of result.feet){ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();}
     $('#hipRead').textContent=$('#hip').value+'%';
   }
+  let fitVersion=0;
   function invalidate(){
+    fitVersion++;
     result=null;$('#corrections').hidden=true;say('');drawOverlay();
   }
   let photo;
@@ -163,6 +165,7 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
   $('#imageFile').onchange=async e=>{
     const file=e.target.files[0];e.target.value='';
     if(!file)return;
+    fitVersion++;
     const token=++revision;
     try{
       if(file.size>16*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error();
@@ -175,10 +178,10 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
       say('Fit the whole image, or tap Crop and drag around one character.');
     }catch{say('Use a PNG, JPEG or WebP under 16 MB.',true);}
   };
-  function use(body){
+  function use(body,name=nameFor(body.style)){
     const s=body.skeleton;
     prior={...getBody()};oldName=$('#name').value;
-    apply(body,nameFor(body.style));
+    apply(body,name);
     $('#corrections').hidden=false;
     $('#hipSetting').hidden=!result;
     $('#look').replaceChildren(...Object.keys(tools.styles).filter(k=>tools.styles[k][0]===s).map(k=>new Option(nameFor(k),k)));
@@ -211,6 +214,60 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
     const compare=expected?' · expected '+(expected==='B'?2:4):'';
     say(msg+' · '+legs+' legs'+compare+'. '+guess.count+' separate marks in the lower band. Orange line = hip estimate.',!manual&&(miss||guess.uncertain));
   }
+  const cached=typeof workshopVision==='function'?workshopVision():{};
+  function applyVision(style,pixels,local,source){
+    const preset=tools.preset(style);
+    const guess=tools.read(pixels,preset.skeleton);
+    if(guess.error){say(guess.error,true);return;}
+    const body=guess.body;
+    // Give unpainted samples contrasting wardrobe colors so related
+    // characters are easy to tell apart on the trail.
+    const index=gallery.selectedIndex;
+    const swatches=['#16786f','#526993','#b34658','#ad643b','#85539a','#3582a6','#cf7436','#3f8756'];
+    const example=mode==='Examples';
+    if(body.color===tools.preset(body.style).color){
+      body.color=example&&style==='explorer'?swatches[index%swatches.length]:preset.color;
+    }
+    Object.assign(body,{style,height:preset.height,accent:preset.accent});
+    $('#force').value='auto';
+    result=guess;
+    $('#hip').value=Math.round((1-guess.legFraction)*100);
+    use(body,example?gallery.options[index].text:nameFor(style));drawOverlay();
+    say(source+' · '+nameFor(style)+' · '+(body.skeleton==='biped'?2:4)+' legs. Local fit · '+nameFor(local.body.style)+'.');
+  }
+  // Only an explicitly enabled HTTPS workshop advertises this action.
+  const route=document.querySelector('meta[name="studio-vision"]')?.content;
+  if(route){
+    const button=document.createElement('button');
+    button.id='visionFit';
+    button.textContent='Ask Geppetto · Send sketch to LAN';
+    $('#drawing').append(button);
+    button.onclick=async()=>{
+      if(pointer!=null)return;
+      enlarge(false);cropMode(false);erase(false);
+      const pixels=snapshot(),local=tools.read(pixels);
+      if(local.error){say(local.error,true);return;}
+      const version=++fitVersion,before=JSON.stringify(getBody()),name=$('#name').value;
+      const current=()=>version===fitVersion&&before===JSON.stringify(getBody())&&
+        name===$('#name').value&&document.body.classList.contains('editing')&&!$('#create').hidden;
+      button.disabled=true;
+      say('Reading this sketch on the local network…');
+      try{
+        const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/octet-stream'},
+          body:pixels.data,redirect:'error',signal:AbortSignal.timeout(35000)});
+        if(!response.ok)throw Error();
+        const {style}=await response.json();
+        if(!current())return;
+        if(!Object.hasOwn(tools.styles,style)){say('No clear character. Try cropping to one figure.',true);return;}
+        applyVision(style,pixels,local,'Vision');
+      }catch{
+        if(current())say('Vision unavailable. Fit sketch still works offline.',true);
+      }finally{
+        button.disabled=false;
+        if(field.textContent.startsWith('Reading this sketch'))say('Fit canceled. Try again.');
+      }
+    };
+  }
   $('#fitSketch').onclick=fit;
   $('#force').onchange=fit;
   function paintExample(target,index,img){
@@ -232,13 +289,19 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
     return decoded.get(sheet);
   }
   async function example(){
+    fitVersion++;
     const token=++revision;
     $('#force').value='auto';
     const index=gallery.selectedIndex;
     try{
       const img=await imageFor(index);
       if(token!==revision)return;
-      paintExample(pen,index,img);fit();
+      paintExample(pen,index,img);
+      const style=cached[gallery.options[index].text];
+      if(!Object.hasOwn(tools.styles,style)){fit();return;}
+      invalidate();
+      const pixels=snapshot();
+      applyVision(style,pixels,tools.read(pixels),'Saved vision fit');
     }catch{say('Example unavailable.',true);}
   }
   $('#runTrials').onclick=async()=>{

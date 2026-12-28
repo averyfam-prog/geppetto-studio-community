@@ -193,7 +193,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
         <button id="restore">Revert character</button>
       </div>
       <div class="column" id="results" hidden></div>
-      <small id="drawingHint">Draw one full figure with separate feet on plain paper. People face forward, animals face sideways. Photos stay on this device. Crop to one pose from a sheet.</small>
+      <small id="drawingHint">Draw one full figure with separate feet on plain paper. People face forward, animals face sideways. Fit sketch runs on this device. Crop to one pose from a sheet.</small>
       <small>Offline pattern matching estimates proportions and fits an existing rig. It does not trace clothing or identify a species.</small>
     </section>
   </aside>`;
