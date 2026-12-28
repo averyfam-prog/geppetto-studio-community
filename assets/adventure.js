@@ -3,7 +3,7 @@ import {contour} from './contour.js';
 import {dressRig} from './appearance.js';
 
 // Rigid details are baked into one vertex-coloured mesh per moving joint.
-export function outfit({joints,part,paint,width:w,shoulders,waist,hips,length,reach,extras,d,accent,color}){
+export function outfit({literal=0,stick=false,joints,part,paint,width:w,shoulders,waist,hips,length,reach,extras,d,accent,color}){
   const {head,spine}=joints;
   const leather='#552f20',edge='#985934',gold='#e3ac55',dark='#261c1c';
   const hair=d.hair||'#603521',boot=d.boots||leather;
@@ -44,7 +44,7 @@ export function outfit({joints,part,paint,width:w,shoulders,waist,hips,length,re
   for(const s of sides){
     add(head,'#c98868',s*.119,-.018,.001,.021,.039,.016).rotation.z=-s*.18;
     add(head,'#96563f',s*.127,-.016,-.008,.009,.023,.009);
-    add(head,gold,s*.124,-.052,-.004,.008,.011,.008);
+    if(literal<.25)add(head,gold,s*.124,-.052,-.004,.008,.011,.008);
     const x=s*.048;
     add(head,'#fff3d9',x,.002,-.133,.029,.012,.012).rotation.y=-s*.36;
     add(head,d.eyes||'#29605c',x,.002,-.144,.011,.012,.004);
@@ -58,7 +58,7 @@ export function outfit({joints,part,paint,width:w,shoulders,waist,hips,length,re
   sweep(head,'#9b493d',[[-.042,lip,-.143],[-.014,-.075,-.162],[0,-.077,-.164],[.014,-.075,-.162],[.042,lip,-.143]],.005,1,.35);
   sweep(head,'#cf775d',[[-.03,-.081,-.155],[0,-.086,-.163],[.03,-.081,-.155]],.005,1,.25);
   if(d.mask)for(const s of sides)add(head,d.mask,s*.058,0,-.118,.064,.032,.011).rotation.y=-s*.4;
-  if(!d.helmet&&!d.bald){
+  if(!d.helmet&&!d.bald&&(d.hair||literal<.7)){
     shape(head,hair,[[.079,.129,.147],[.082,.14,.163],[.131,.118,.134],[.167,.077,.088],[.18,0,0]],0,.008);
     const n=d.hairLength||1;
     shape(head,hair,[[-.08,.092,.056],[-.03,.122,.086],[.065,.133,.105],[.12,.09,.075]],0,.067);
@@ -77,18 +77,22 @@ export function outfit({joints,part,paint,width:w,shoulders,waist,hips,length,re
     for(const s of sides)sweep(head,hair,[[s*.092,.123,-.061],[s*.124,.059,-.064],[s*.116,-.01,-.047],[s*.113,-.061,-.033]],.021,1,.08);
   }
   // High collar, crossover leather harness, brass clasp and field belt.
-  const collar=d.scarf||tint(color,.47);
-  shape(spine,collar,[[.304,.14*w,.089],[.316,.136*w,.087],[.333,.087,.074],[.342,.075,.069],[.341,.045,.048]]);
-  shape(spine,d.scarf||accent,[[.328,.094,.079],[.334,.088,.077]]);
-  if(d.scarf)sweep(spine,d.scarf,[[.054,.315,-.053],[.079,.242,-.088],[.044,.148,-.106]],.029,.32,.7);
+  if(d.scarf||literal<.6){
+    const collar=d.scarf||tint(color,.47);
+    shape(spine,collar,[[.304,.14*w,.089],[.316,.136*w,.087],[.333,.087,.074],[.342,.075,.069],[.341,.045,.048]]);
+    shape(spine,d.scarf||accent,[[.328,.094,.079],[.334,.088,.077]]);
+    if(d.scarf)sweep(spine,d.scarf,[[.054,.315,-.053],[.079,.242,-.088],[.044,.148,-.106]],.029,.32,.7);
+  }
   const belt=d.belt||leather;
   const bw=.134*w*Math.max(hips,waist);
-  shape(spine,belt,[[.024,bw,.08],[.032,bw+.003,.083],[.067,bw,.078],[.071,bw-.005,.075]]);
-  add(spine,gold,0,.046,-.083,.031,.019,.006,cube);
-  add(spine,dark,0,.046,-.089,.022,.011,.003,cube);
-  add(spine,gold,0,.046,-.093,.008,.008,.003,cube).rotation.z=.785;
+  if(d.belt||literal<.65){
+    shape(spine,belt,[[.024,bw,.08],[.032,bw+.003,.083],[.067,bw,.078],[.071,bw-.005,.075]]);
+    add(spine,gold,0,.046,-.083,.031,.019,.006,cube);
+    add(spine,dark,0,.046,-.089,.022,.011,.003,cube);
+    add(spine,gold,0,.046,-.093,.008,.008,.003,cube).rotation.z=.785;
+  }
   const sw=w*shoulders;
-  if(!d.star&&!d.dress&&!d.vest){
+  if(literal<.45&&!d.star&&!d.dress&&!d.vest){
     for(const side of sides){
       const path=[[.114*sw,.306,0],[.106*sw,.302,side*.064],[.077*sw,.266,side*.095],[.028,.202,side*.103],[-.047*w,.113,side*.075],[-.082*w,.059,side*.064]];
       sweep(spine,leather,path,.021,.34);
@@ -97,31 +101,37 @@ export function outfit({joints,part,paint,width:w,shoulders,waist,hips,length,re
     add(spine,gold,.046,.223,-.109,.024,.019,.005,cube).rotation.z=.72;
     add(spine,leather,.046,.223,-.115,.016,.012,.003,cube).rotation.z=.72;
   }
-  add(spine,leather,bw,.025,.005,.034,.048,.047,cube);
-  add(spine,edge,bw,.046,.004,.038,.017,.05,cube);
-  add(spine,gold,bw,.04,-.049,.007,.007,.004);
+  if(literal<.35){
+    add(spine,leather,bw,.025,.005,.034,.048,.047,cube);
+    add(spine,edge,bw,.046,.004,.038,.017,.05,cube);
+    add(spine,gold,bw,.04,-.049,.007,.007,.004);
+  }
   for(const s of sides){
     const key=s<0?'left':'right',get=name=>joints[key+name];
     const arm=get('Shoulder'),elbow=get('Elbow'),hand=get('Hand'),knee=get('Knee');
     const x=s*.027/reach;
     const cuff=(parent,c,y,r,h)=>shape(parent,c,[[y-h,r/reach,r/reach],[y+h,r/reach,r/reach]],x);
-    if(!d.dress&&!d.cape&&!d.helmet){
+    if(literal<.3&&!d.dress&&!d.cape&&!d.helmet){
       const pad=s>0?leather:tint(color,.6);
       shape(arm,pad,[[-.066,.046/reach,.055/reach],[-.04,.055/reach,.061/reach],
         [-.008,.055/reach,.062/reach],[.021,.041/reach,.047/reach],[.037,0,0]],x);
       cuff(arm,s>0?edge:accent,-.058,.055,.004);
       if(s>0)for(const y of [-.04,-.011])add(arm,gold,x+.017,y,-.045,.005,.005,.005);
     }
-    cuff(arm,tint(color,.5),-.11,.038,.014);
-    cuff(arm,accent,-.117,.039,.003);
-    shape(elbow,leather,[[-.119,.027/reach,.029/reach],[-.081,.034/reach,.041/reach],[-.026,.039/reach,.044/reach]],x);
-    for(const y of [-.107,-.05])cuff(elbow,edge,y,y<-.1? .033:.044,.006);
-    add(hand,'#ca835e',x-s*.016,-.002,-.024,.011,.024,.015).rotation.z=s*.25;
-    for(let i=0;i<4;i++)add(hand,'#ce8b65',x,-.032,(i-1.5)*.011,.012,.022-.002*Math.abs(i-1),.006);
-    const b=length*.29;
-    shape(knee,boot,[[-length*.49,.035,.042],[-length*.398,.038,.043],[-b,.048,.054],[-b+.026,.047,.052]]);
-    shape(knee,edge,[[-b+.012,.05,.057],[-b+.032,.051,.059]]);
-    shape(knee,dark,[[-length*.446,.039,.048],[-length*.424,.039,.048]]);
+    if(literal<.5){
+      cuff(arm,tint(color,.5),-.11,.038,.014);
+      cuff(arm,accent,-.117,.039,.003);
+      shape(elbow,leather,[[-.119,.027/reach,.029/reach],[-.081,.034/reach,.041/reach],[-.026,.039/reach,.044/reach]],x);
+      for(const y of [-.107,-.05])cuff(elbow,edge,y,y<-.1? .033:.044,.006);
+    }
+    if(!stick)add(hand,'#ca835e',x-s*.016,-.002,-.024,.011,.024,.015).rotation.z=s*.25;
+    if(!stick)for(let i=0;i<4;i++)add(hand,'#ce8b65',x,-.032,(i-1.5)*.011,.012,.022-.002*Math.abs(i-1),.006);
+    if(d.boots||literal<.55){
+      const b=length*.29;
+      shape(knee,boot,[[-length*.49,.035,.042],[-length*.398,.038,.043],[-b,.048,.054],[-b+.026,.047,.052]]);
+      shape(knee,edge,[[-b+.012,.05,.057],[-b+.032,.051,.059]]);
+      shape(knee,dark,[[-length*.446,.039,.048],[-length*.424,.039,.048]]);
+    }
   }
   // Keep optional props on their original joints. Refit torso-mounted
   // garments to the taller chest and narrower waist.

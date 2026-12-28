@@ -54,6 +54,25 @@ test('leg fit depends on pixel geometry and supports an explicit correction',()=
     [80,30,80,y],[45,42,115,42],[80,y,65,111],[80,y,95,111]]);
   const long=read(human(48)),short=read(human(77));
   assert.equal(long.detected,'biped');
+  const {drawing,inkColor}=sketchTools();
+  assert.equal(long.drawing.ink,'#161616');
+  assert.ok(long.drawing.limb<.5);
+  assert.equal(inkColor('#cc4422',long.drawing),'#cc4422');
+  assert.equal(inkColor('#cc4422',{...long.drawing,literal:100}),'#161616');
+  assert.throws(()=>drawing({...long.drawing,literal:101}));
+  assert.throws(()=>drawing({...long.drawing,limb:NaN}));
+  assert.throws(()=>drawing({...long.drawing,ink:'bad'}));
+  for(const style of Object.keys(styles)){
+    const base=preset(style);
+    const spec={...base,meshMode:'adventure',drawing:{...long.drawing,literal:100}};
+    const p=player({character:spec});
+    p.step(1/60,{forward:1});
+    p.group.traverse(o=>{
+      if(o.isMesh)assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));
+    });
+    assert.equal(spec.color,base.color);
+    p.dispose();
+  }
   assert.ok(long.body.legs>short.body.legs);
   const animal=raster([[14,20,40,45],[40,45,123,45],[123,45,145,19],
     ...[40,56,100,120].map(x=>[x,45,x,103])]);

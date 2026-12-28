@@ -152,6 +152,7 @@ export function sketchTools(){
     }
     // Remove dust and tiny components, keeping disconnected hands and feet.
     let x0=w,y0=h,x1=0,y1=0,pixels=0,r=0,g=0,b=0,paint=0;
+    const ink=[0,0,0];
     const offsets=[-w-1,-w,-w+1,-1,1,w-1,w,w+1];
     for(let i=0;i<mask.length;i++){
       if(mask[i]!==1)continue;
@@ -170,6 +171,7 @@ export function sketchTools(){
         mask[k]=3;
         x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
         const a=data[4*k],c=data[4*k+1],d=data[4*k+2];
+        ink[0]+=a;ink[1]+=c;ink[2]+=d;
         if(Math.max(a,c,d)-Math.min(a,c,d)>50){r+=a;g+=c;b+=d;paint++;}
       }
     }
@@ -258,11 +260,37 @@ export function sketchTools(){
       body.reach=clip(.76+aspect*.47,.65,1.4);
     }
     if(paint>pixels*.06)body.color='#'+[r,g,b].map(v=>Math.round(v/paint).toString(16).padStart(2,'0')).join('');
+    // Retain only normalized measurements, never the source bitmap.
+    const limbSpan=middle(lower.filter(line=>line.length>=2).flatMap(line=>line.map(([l,r])=>r-l+1)))/H;
+    const drawing={
+      literal:0,
+      ink:paint>pixels*.06?body.color:'#'+ink.map(v=>Math.round(v/pixels).toString(16).padStart(2,'0')).join(''),
+      limb:clip((limbSpan||.08)/.095,.24,1.22),
+      torso:clip(trunk/(quad? .86:.25),.38,1.4),
+      head:clip((headSpan||.18)/(quad? .3:.265),.62,1.45)
+    };
     const typical=middle([...votes]);
     const legRow=lower.find(line=>line.length===typical)||row(.83);
-    return {body,uncertain,detected:autoQuad?'quadruped':'biped',count:middle(votes),
+    return {body,drawing,uncertain,detected:autoQuad?'quadruped':'biped',count:middle(votes),
       legFraction:clip(legFraction,0,1),bounds:{x0,x1,y0,y1},split:y0+Math.floor(split*H),
       feet:legRow.map(([l,r])=>[(l+r)/2,y0+rows.indexOf(legRow)])};
+  }
+  function drawing(value){
+    if(!value||typeof value.ink!=='string'||!/^#[a-f0-9]{6}$/i.test(value.ink))throw Error('Invalid drawing color.');
+    const out={ink:value.ink};
+    for(const [key,min,max] of [['literal',0,100],['limb',.24,1.22],['torso',.38,1.4],['head',.62,1.45]]){
+      const n=value[key];
+      if(!Number.isFinite(n)||n<min||n>max)throw Error('Invalid drawing measurements.');
+      out[key]=n;
+    }
+    return out;
+  }
+  function inkColor(base,fit){
+    if(!fit?.literal)return base;
+    return '#'+[1,3,5].map(i=>{
+      const a=parseInt(base.slice(i,i+2),16),b=parseInt(fit.ink.slice(i,i+2),16);
+      return Math.round(a+(b-a)*fit.literal/100).toString(16).padStart(2,'0');
+    }).join('');
   }
   // Describe the fitted definition, including changes from sliders and edits.
   function summary(body){
@@ -286,7 +314,7 @@ export function sketchTools(){
       const label=key==='longNeck'?'a long neck':key==='fluffy'?'a fluffy tail':key;
       traits.push(typeof value==='string'?length+color(value)+' '+label:label);
     }
-    return Math.round(body.height*100)+' cm '+color(body.color)+' '+type+' with '+traits.join(', ')+'.';
+    return Math.round(body.height*100)+' cm '+color(inkColor(body.color,body.drawing))+' '+type+' with '+traits.join(', ')+'.';
   }
-  return {read,describe,styles,preset,edit,details,summary};
+  return {read,describe,styles,preset,edit,details,summary,drawing,inkColor};
 }

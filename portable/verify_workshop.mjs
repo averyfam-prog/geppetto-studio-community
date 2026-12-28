@@ -61,9 +61,16 @@ try{
  await tap('testMode');await tap('runTrials');
  await page.waitForFunction(()=>document.querySelector('#runTrials').textContent==='Hide tests');
  assert.match(await page.locator('#results strong').textContent(),/^6 \/ 6/);
+ const slider=page.locator('#literal');
+ assert.equal(await slider.inputValue(),'0');
+ await slider.fill('100');
+ await page.waitForFunction(()=>document.querySelector('#literalValue').textContent==='100%');
+ await snap('literal');
+ await slider.fill('37');
  await tap('next');
  await page.waitForFunction(()=>document.querySelector('#style').value==='robot');
  assert.match(await brief.inputValue(),/robot/i);
+ assert.equal(await slider.inputValue(),'37');
  await snap('robot');
  await page.locator('#force').selectOption('quadruped');
  assert.equal(await page.locator('#style').inputValue(),'fox');

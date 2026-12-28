@@ -83,6 +83,14 @@ is required. Fit produces an editable character definition using a supported
 rig. The Workshop approximates details with a set of modeled parts. It does not
 copy the exact pose or generate arbitrary clothing meshes.
 
+- **Concept ↔ Literal** controls how strongly the current drawing influences
+  the rig. Select an example or fit a drawing first. At 0% the game styling
+  stays intact. Toward 100% the fit emphasizes measured limb thickness, torso
+  width, head size and ink color. Adventure removes extra gear in stages.
+  Identified clothing and accessories remain. This approximates the drawing
+  on the animated rig. It does not trace the original lines or copy the pose.
+  Dragging is local. A saved character keeps the percentage and measurements
+  without storing the original pixels. New drawings reuse the slider setting.
 - **Draw** a single whole figure with space between its feet. Use a front view
   for two legs or a side view for four. Expand gives a bigger pad, ink colors
   and Save PNG. Undo restores the last stroke or crop.

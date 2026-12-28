@@ -47,7 +47,7 @@ function refine({points,faces}){
   return {points:out,faces:next};
 }
 
-export function humanSurface({adventure,joints,width:w,headSize:h,reach,length,shoulders,waist,hips,materials}){
+export function humanSurface({adventure,thickness=1,joints,width:w,headSize:h,reach,length,shoulders,waist,hips,materials}){
   const points=[],faces=[],bones=Object.values(joints),{spine,pelvis,head,root}=joints;
   const shirt=0,pants=1,skin=2,shoes=3;
   function point(x,y,z,bone,other=bone,t=0){
@@ -76,6 +76,24 @@ export function humanSurface({adventure,joints,width:w,headSize:h,reach,length,s
         const axis=Math.sign(x)*Math.abs(joints.leftHip.position.x);
         x=axis+(x-axis)*.78;
         z*=.91;
+      }
+    }
+    if(thickness!==1){
+      if(/Shoulder|Elbow/.test(bone.name)){
+        const axis=Math.sign(x)*(Math.abs(joints.leftShoulder.position.x)+(adventure? .022:.029));
+        x=axis+(x-axis)*thickness;
+        z*=thickness;
+      }else if(/Hip|Knee/.test(bone.name)){
+        const axis=Math.sign(x)*Math.abs(joints.leftHip.position.x);
+        x=axis+(x-axis)*thickness;
+        z*=thickness;
+      }else if(thickness<1&&/Foot|Hand/.test(bone.name)){
+        const foot=bone.name.endsWith('Foot');
+        const axis=Math.sign(x)*(foot?Math.abs(joints.leftHip.position.x):Math.abs(joints.leftShoulder.position.x)+.026);
+        const scale=.36+.64*thickness;
+        x=axis+(x-axis)*scale;
+        z*=scale;
+        if(foot)y=-length-.04+(y+length+.04)*scale;
       }
     }
     v[0]=x;v[1]=y;v[2]=z;

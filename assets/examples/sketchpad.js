@@ -49,7 +49,7 @@ function practiceDrawings(){
   }
   return {examples,draw};
 }
-function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
+function sketchPanel({$,tab,setLiteral,tools,getBody,apply,chooseLook}){
   const {draw,examples}=practiceDrawings();
   const pad=$('#paper'),ctx=pad.getContext('2d',{willReadFrequently:true});
   const W=320,H=240,undo=[];
@@ -178,7 +178,19 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
       say('Fit the whole image, or tap Crop and drag around one character.');
     }catch{say('Use a PNG, JPEG or WebP under 16 MB.',true);}
   };
+  const likeness=$('#literal');
+  function displayLiteral(){
+    const value=likeness.value+'%';
+    $('#literalValue').textContent=value;
+    likeness.setAttribute('aria-valuetext',value+' literal');
+    $('#likeness').hidden=mode!=='Examples'&&mode!=='Draw'&&!getBody().drawing;
+  }
+  likeness.oninput=()=>{
+    displayLiteral();
+    setLiteral(likeness.valueAsNumber);
+  };
   function use(body,name=nameFor(body.style)){
+    if(result)body.drawing={...result.drawing,literal:likeness.valueAsNumber};
     const s=body.skeleton;
     prior={...getBody()};oldName=$('#name').value;
     apply(body,name);
@@ -231,7 +243,8 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
     }
     Object.assign(body,{style,height:preset.height,accent:preset.accent});
     body.details=tools.details(details);
-    if(details.coat)body.color=details.coat;
+    // A multicolour drawing's average ink can combine distinct garments.
+    if(details.coat)guess.drawing.ink=body.color=details.coat;
     $('#force').value='auto';
     result=guess;
     $('#hip').value=Math.round((1-guess.legFraction)*100);
@@ -353,6 +366,8 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
   const brief=$('#brief');
   function sync(){
     const body=getBody(),style=nameFor(body.style),name=$('#name').value.trim();
+    if(body.drawing)likeness.value=body.drawing.literal;
+    displayLiteral();
     const model=body.style==='explorer'?nameFor(body.meshMode)+' ':'';
     $('#currentCharacter').textContent=(name&&name!==style?name+' · ':'')+model+style+' · '+Math.round(body.height*100)+' cm';
     const signature=JSON.stringify(body);
@@ -416,7 +431,7 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
   let own;
   function change(next){
     if(mode==='Draw')own=snapshot();
-    mode=next;revision++;discardPhoto();erase(false);
+    mode=next;displayLiteral();revision++;discardPhoto();erase(false);
     cropMode(false);$('#force').value='auto';
     for(const [key,el] of Object.entries(modes))el.setAttribute('aria-pressed',String(key===mode));
     $('#words').hidden=next!=='Describe';

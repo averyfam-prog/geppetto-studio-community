@@ -1,3 +1,4 @@
+import {sketchTools} from './sketch.js';
 import {outfit} from './adventure.js';
 import {humanSurface} from './human.js';
 import {contour,sleeve} from './contour.js';
@@ -6,6 +7,7 @@ import {motion} from './motion.js';
 import {Bone,Group,Mesh,BoxGeometry,MeshStandardMaterial,SphereGeometry,CylinderGeometry,Vector3,Quaternion} from 'three/webgpu';
 import {range} from './environment.js';
 
+const fitTools=sketchTools();
 const down=new Vector3(0,-1,0), tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));
@@ -26,7 +28,7 @@ function solve(leg,x,y,z,length){
 }
 
 export function character({skeleton='biped',height,legs=1,width=1,color,accent='#ffcf72',
-  style,details,meshMode='classic',shoulders=1,waist=1,hips=1,headSize=1,reach=1,back=1}={}){
+  style,details,drawing,meshMode='classic',shoulders=1,waist=1,hips=1,headSize=1,reach=1,back=1}={}){
   const quad=skeleton==='quadruped';
   if(!quad && skeleton!=='biped') throw Error('Expected biped or quadruped');
   style??=quad?'fox':'explorer';
@@ -47,12 +49,28 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   for(const value of [color,accent]){
     if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value)) throw Error('Expected #rrggbb');
   }
+  // Always start from the unchanged concept so repeated adjustments are reversible.
+  const fit=drawing===undefined?null:fitTools.drawing(drawing);
+  const literal=(fit?.literal??0)/100;
+  const blend=(from,to)=>from+literal*(to-from);
+  const thickness=fit?blend(1,fit.limb):1;
+  const drawn={width,legs,reach,headSize};
   // Map the same drawing measurements into an adult adventurer's proportions.
   if(adventure){
     headSize=.515+.19*(headSize-1);
     width=.79+.39*(width-1);
     legs=1.035+.45*(legs-1);
     reach=1.24+.44*(reach-1);
+  }
+  if(literal){
+    color=fitTools.inkColor(color,fit);
+    const limit=details?.cape||details?.wings||details?.backpack? .9:1.3;
+    width=blend(width,Math.max(.36,Math.min(limit,fit.torso*.8+drawn.width*.2)));
+    headSize=blend(headSize,Math.min(adventure?1.06:1.42,.75*fit.head+.25*drawn.headSize));
+    legs=blend(legs,drawn.legs);
+    reach=blend(reach,drawn.reach);
+    if(quad)back=blend(back,Math.max(.68,Math.min(1.45,1+(back-1)*1.6)));
+    if(!details)details={};
   }
   const group=new Group(), joints={}, limbs=[], arms=[];
   const cube=robot?new BoxGeometry(2,2,2):null;
@@ -88,8 +106,11 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   const length=(quad ? .61:.51)*legs, sole=quad ? .05:.04;
   const rest=sole+.98*length;
   const d=details||{};
+  const stick=!quad&&!robot&&thickness<.45;
+  const inkLegs=d.pants?paint(d.pants):stick?0:adventure?paint('#353439'):2;
+  const footwear=adventure&&d.boots?paint(d.boots):stick?0:adventure?paint('#482919'):2;
   const neck=d.longNeck&&horse ? .82:horse ? .38:.22;
-  const headY=adventure? .407:.37;
+  const headY=adventure? .407+Math.max(0,headSize-.6)*.139:.37;
   const scale=height/(rest+(quad?neck+.24*headSize:headY+.15*headSize));
   const root=joint(group,'root');
   root.scale.setScalar(scale);
@@ -169,9 +190,9 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
       // Keep the arm thickness independent of length.
       const elbow=joint(arm,name+'Elbow',0,-.158);
       if(robot){
-        part(arm,0,0,-.079,0,.039,.079,.039,link);
-        part(elbow,4,0,-.071,0,.033,.077,.033,link);
-      }else if(!sculpted)sleeve(arm,elbow,.052,0,part,extras,updates,reach);
+        part(arm,0,0,-.079,0,.039*thickness,.079,.039*thickness,link);
+        part(elbow,4,0,-.071,0,.033*thickness,.077,.033*thickness,link);
+      }else if(!sculpted)sleeve(arm,elbow,.052*thickness,0,part,extras,updates,reach);
       if(!sculpted)part(elbow,1,0,-.143,0,.044,.049,.043);
       joint(elbow,name+'Hand',0,-.143);
       for(const pivot of [arm,elbow])for(const child of pivot.children)if(child.isMesh&&child.frustumCulled){
@@ -185,15 +206,15 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
       const knee=joint(hip,id+'Knee',0,-length/2);
       const foot=joint(knee,id+'Foot',0,-length/2);
       if(!sculpted){
-        const r=quad ? .065:.052;
-        const trouser=d.pants?paint(d.pants):quad?0:2;
-        if(!robot)sleeve(hip,knee,quad?.084:.065,trouser,part,extras,updates);
+        const r=(quad ? .065:.052)*thickness;
+        const trouser=quad?0:inkLegs;
+        if(!robot)sleeve(hip,knee,(quad? .084:.065)*thickness,trouser,part,extras,updates);
         else{
           part(hip,trouser,0,-length/4,0,r,length/2,r,link);
           part(knee,trouser,0,-length/4,0,r*.78,length/2,r*.78,link);
           part(knee,trouser,0,0,0,r,r,r);
         }
-        part(foot,2,0,0,-.033,.056,sole,.091);
+        part(foot,stick?0:2,0,0,-.033,stick? .031:.056,sole,stick? .064:.091);
       }
       limbs.push({hip,knee,foot,side,front,pole:front?1:-1,
         axis:new Vector3(),bend:new Vector3(),rotation:new Quaternion()});
@@ -201,11 +222,11 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   }
 
   if(sculpted){
-    const mesh=humanSurface({adventure,joints,width,headSize,reach,length,shoulders,waist,hips,
-      materials:[palette[0],palette[d.pants?paint(d.pants):adventure?paint('#353439'):2],palette[3],palette[adventure?paint(d.boots||'#482919'):2]]});
+    const mesh=humanSurface({adventure,thickness,joints,width,headSize,reach,length,shoulders,waist,hips,
+      materials:[palette[0],palette[inkLegs],palette[3],palette[footwear]]});
     extras.push(mesh.geometry,mesh.skeleton);
   }
-  if(adventure)outfit({joints,part,paint,width,shoulders,waist,hips,length,reach,extras,d,accent,color});
+  if(adventure)outfit({literal,stick,joints,part,paint,width,shoulders,waist,hips,length,reach,extras,d,accent,color});
   else if(details)dressRig({details:d,sculpted,joints,part,paint,width,back,quad,robot,neck,length,extras});
   let phase,time,crouch,forward,right,fast,gallop,air,landing;
   function pose(foot){

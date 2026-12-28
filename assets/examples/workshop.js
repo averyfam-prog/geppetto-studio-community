@@ -91,6 +91,9 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     #workshop #create{gap:10px}
     #workshop #create .row>*{min-width:0;padding-inline:4px}
     #workshop #create button {padding-inline:8px;touch-action:manipulation}
+    #workshop #likeness{display:flex;align-items:center;gap:9px;color:#d3e8ed}
+    #workshop #likeness input{flex:1;min-width:50px;touch-action:pan-y}
+    #workshop #likeness output{min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
     #workshop #create textarea{width:100%;background:#0f1b24;color:white;border:1px solid #526574;
       font:16px/1.5 system-ui;resize:vertical;min-height:90px;padding:10px;border-radius:10px;user-select:text}
     #workshop .column{display:grid;gap:10px}
@@ -176,6 +179,9 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     <section hidden id="create">
       <small id="currentCharacter" aria-live="polite"></small>
       <div class="row"><button id="sketchMode">Draw</button><button id="promptMode">Describe</button><button id="testMode">Examples</button><button id="editMode">Edit</button></div>
+      <label id="likeness" title="Blend from the game design toward the drawing’s proportions and ink">
+        Concept<input id="literal" type="range" min="0" max="100" step="1" value="0" aria-label="Drawing likeness, concept to literal">Literal<output id="literalValue" for="literal">0%</output>
+      </label>
       <div class="column" id="editingTools" hidden>
         <label>Edit current character<input id="editText" type="text" maxlength="240" placeholder="Add a red scarf" enterkeyhint="done"></label>
         <div class="row"><button id="editActive" class="primary">Apply edit</button><button id="undoEdit" disabled>Undo edit</button></div>
@@ -215,7 +221,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       </div>
       <div class="column" id="results" hidden></div>
       <small id="drawingHint">Draw one full figure with separate feet on plain paper. People face forward, animals face sideways. Fit sketch runs on this device. Crop to one pose from a sheet.</small>
-      <small>Fit sketch estimates proportions. Use Edit to change the current character.</small>
+      <small>Concept keeps game styling. Literal follows the drawing’s proportions and ink. Use Edit for details.</small>
     </section>
   </aside>`;
   document.body.classList.add('workshop','editing');
@@ -468,6 +474,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       if(typeof value[k]!=='string'||!/^#[0-9a-f]{6}$/i.test(value[k]))throw Error('Invalid color.');
       spec[k]=value[k];
     }
+    if(value.drawing!==undefined)spec.drawing=tools.drawing(value.drawing);
     if(value.details!==undefined)spec.details=tools.details(value.details);
     return spec;
   }
@@ -588,7 +595,11 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   }
   back.onclick=enter;
   load(defaults.biped);
-  syncCreate=sketchPanel({$,tab,tools,chooseLook,getBody:()=>body,apply:(spec,name)=>{
+  syncCreate=sketchPanel({$,tab,setLiteral:literal=>{
+    if(!body.drawing)return;
+    body.drawing={...body.drawing,literal};
+    dirty=true;
+  },tools,chooseLook,getBody:()=>body,apply:(spec,name)=>{
     load(spec,name);
     angle=portrait? .06:animal()?1.15:.32;
     tilt=portrait? .035:.13;
