@@ -68,3 +68,18 @@ test('reject invalid bodies and missing supports',()=>{
     assert.throws(()=>w.add({id:'next',...options}));
   }
 });
+
+test('gravity pulls a resting sphere down a deformed slope and keeps it in the bowl',()=>{
+  const field=relief({size:14,cells:96});
+  const w=physics({ground:(x,z)=>field.sample(x,z)?.height??0});
+  const ball=w.add({id:'ball',material:'iron',radius:.32,x:.68,y:.32,z:.36});
+  w.step();
+  field.stamp(0,0,{radius:1.25,amount:1});
+  for(let i=0;i<8;i++)w.step();
+  assert.ok(ball.y<.2&&ball.velocity[1]<-2);
+  for(let i=0;i<180;i++)w.step();
+  assert.ok(Math.hypot(ball.x,ball.z)<.04);
+  assert.ok(Math.abs(ball.y+.68)<.015);
+  assert.ok(Math.hypot(...ball.velocity)<.05);
+  field.dispose();
+});

@@ -45,10 +45,15 @@ try{
     const crater=width===960?await aim(557,353,80):await aim(226,481,80);
     assert.match(crater.text,/1 crater/);
     await page.screenshot({path:join(root,width+'-impact.png')});
+    await press('Iron');
+    const settled=width===960?await aim(557,360,320):await aim(226,486,320);
+    assert.deepEqual(settled.errors,[]);
+    await page.screenshot({path:join(root,width+'-gravity.png')});
+    assert.ok(+settled.ballHeight<-.55);
     const paused=await press('Pause');
     assert.equal((await step(80)).tick,paused.tick);
     const fresh=await press('Reset');
-    assert.equal(fresh.bodies,'17');
+    assert.equal(fresh.trees,'8');
     assert.equal(fresh.broken,'0');
     assert.match(fresh.text,/0 thrown.*0 fallen.*0 craters/);
     await press('Lift');
@@ -58,6 +63,33 @@ try{
     const end=await target(100);
     assert.match(end.text,/1 thrown/);
     assert.deepEqual([...errors,...end.errors],[]);
+    const tap=(x,y,mx,my,n=105)=>width===960?aim(x,y,n):aim(mx,my,n);
+    const iron=async (...xy)=>{
+      await press('Reset');
+      await press('Iron');
+      const result=await tap(...xy);
+      assert.deepEqual(result.errors,[]);
+      return result;
+    };
+    const tree=await iron(222,367,51,455,135);
+    assert.equal(tree.trees,'7');
+    assert.equal(tree.logs,'1');
+    assert.match(tree.text,/1 fallen/);
+    await press('Lift');
+    await tap(252,395,68,469,1);
+    assert.match(await page.locator('#lab p').innerText(),/anywhere/);
+    assert.match((await target(110)).text,/2 thrown/);
+    assert.ok(+(await iron(728,192,337,355)).trees<8);
+    assert.ok(+(await iron(267,331,77,434)).rocks<+fresh.rocks);
+    assert.equal((await iron(440,430,171,491)).pad,'false');
+    const water=await iron(840,350,380,450,122);
+
+    assert.equal(water.splashes,'1');
+    await press('Reset');
+    await press('Crater');
+    assert.match((await tap(380,480,140,524)).text,/1 crater/);
+    assert.equal((await press('Reset')).bodies,fresh.bodies);
+    assert.deepEqual(errors,[]);
     await page.close();
     console.log('Passed',width,height,root);
   }

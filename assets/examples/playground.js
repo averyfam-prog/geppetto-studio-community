@@ -83,12 +83,42 @@ Studio.start(({scene,camera,random})=>{
   }
   const land=(...p)=>mesh(scene,box,...p);
   // Shallow sea and the exposed layers of a cutaway island.
-  land(0x42aab6,0,-1.85,0,140,.2,140).castShadow=false;
-  land(0x64d6cb,0,-1.75,0,15.5,.06,15.5).castShadow=false;
-  for(const [color,y,h] of [[0x994f3d,-1.4,.85],[0xc4784b,-.85,.55],[0xe9aa61,-.43,.46],[0xffd892,-.12,.23]]){
-    for(const s of [-6.98,6.98]){
-      land(color,s,y,0,.04,h,14);
-      land(color,0,y,s,14,h,.04);
+  const sea=land(0x42aab6,0,-1.85,0,140,.2,140);
+  sea.castShadow=false;
+  const shore=land(0x64d6cb,0,-1.75,0,15.5,.06,15.5);
+  shore.castShadow=false;
+  // Each layer follows the actual border samples, including corner craters.
+  const edges=[];
+  for(const side of [-1,1])for(const alongX of [true,false]){
+    const geo=new T.BufferGeometry(),indices=[],colors=[];
+    const pos=new T.Float32BufferAttribute(new Float32Array(96*4*4*3),3);
+    for(const color of [0xffd892,0xe9aa61,0xc4784b,0x994f3d]){
+      const c=new T.Color(color);
+      for(let i=0;i<96;i++){
+        const k=colors.length/3;
+        indices.push(k,k+1,k+2,k+2,k+1,k+3);
+        for(let j=0;j<4;j++)colors.push(c.r,c.g,c.b);
+      }
+    }
+    geo.setIndex(indices);
+    geo.setAttribute('position',pos);
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    const wall=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}));
+    scene.add(wall);
+    edges.push({wall,side,alongX,pos});
+  }
+  function syncEdges(){
+    const layers=[0,.24,.66,1.12,1.8];
+    for(const {wall,side,alongX,pos} of edges){
+      let k=0;
+      for(let j=0;j<4;j++)for(let i=0;i<96;i++)for(const u of [i,i+1]){
+        const a=14*u/96-7,x=alongX?a:side*7,z=alongX?side*7:a;
+        const top=ground(x,z);
+        for(const depth of [layers[j],layers[j+1]])pos.setXYZ(k++,x,top-depth*(1+top/1.8),z);
+      }
+      pos.needsUpdate=true;
+      wall.geometry.computeVertexNormals();
+      wall.geometry.computeBoundingSphere();
     }
   }
   const field=Studio.relief({size:14,cells:96,limit:1.1,color:0xffcf85});
@@ -97,6 +127,7 @@ Studio.start(({scene,camera,random})=>{
   field.mesh.geometry.setAttribute('color',tintAttribute);
   field.mesh.material.vertexColors=true;
   function tint(){
+    syncEdges();
     const pos=field.mesh.geometry.attributes.position;
     for(let i=0;i<pos.count;i++){
       const d=Math.max(0,-pos.getY(i));
@@ -110,34 +141,98 @@ Studio.start(({scene,camera,random})=>{
     if(Math.max(Math.abs(x),Math.abs(z))<7.7)continue;
     land(i%3?0x7bdad7:0x3495a6,x,-1.735,z,.16+random()*.65,.01,.055).castShadow=false;
   }
-  for(const [x,z,s] of [[-5.9,-4.5,1.2],[-4.6,-5.4,.9],[-6,-2,.73],[5.6,-4.8,1.4],[4.1,-5.3,.85],[6,-2.8,.69],[-6,4,.8],[5.9,4.4,.66]]){
-    land(0x814538,x,.45*s,z,.28*s,s,.28*s);
-    for(let i=0;i<3;i++){
-      const r=(.98-i*.18)*s;
-      mesh(scene,pine,[0x156756,0x218363,0x5ca556][i],x,(1.2+i*.59)*s,z,r,1.55*s,r);
+  const trees=[[-5.9,-4.5,1.2],[-4.6,-5.4,.9],[-6,-2,.73],[5.6,-4.8,1.4],
+    [4.1,-5.3,.85],[6,-2.8,.69],[-6,4,.8],[5.9,4.4,.66]];
+  // Keep the placement list stable across resets, independently of fragment effects.
+  const stones=[];
+  for(let i=0;i<44;i++){
+    const x=(4.8+random()*1.9)*(i%2?1:-1),z=random()*12-6,r=.1+random()*.26;
+    if(trees.some(([tx,tz,s])=>Math.hypot(x-tx,z-tz)<s*.84+r))continue;
+    if(stones.some(([sx,sz,s])=>Math.hypot(x-sx,z-sz)<s+r))continue;
+    stones.push([x,z,r,i%3?0xbd9471:0xf4e5c1]);
+  }
+  const ray=new T.Raycaster(),views=new Map(),pool=[],ripples=[];
+  const colors=[0xff5138,0x627993,0x9050ed];
+  function scenery(id,x,y,z,size,strength,kind,color){
+    world.add({id,x,y,z,size,fixed:true,strength,material:kind==='tree'?'wood':'brick'});
+    const group=new T.Group();
+    group.position.set(x,y,z);
+    group.userData={kind,color};
+    scene.add(group);
+    views.set(id,group);
+    return group;
+  }
+  function populate(){
+    trees.forEach(([x,z,s],i)=>{
+      const h=3.155*s;
+      const tree=scenery('tree'+i,x,h/2,z,[1.25*s,h,1.25*s],27,'tree',0x218363);
+      tree.userData.index=i;
+      const pivot=new T.Group();
+      tree.add(pivot);pivot.position.y=-h/2;
+      mesh(pivot,box,0x814538,0,.5*s,0,.28*s,s,.28*s);
+      for(let j=0;j<3;j++){
+        const r=(.98-j*.18)*s;
+        mesh(pivot,pine,[0x156756,0x218363,0x5ca556][j],0,(1.2+j*.59)*s,0,r,1.55*s,r);
+      }
+    });
+    stones.forEach(([x,z,r,color],i)=>{
+      const g=scenery('rock'+i,x,.45*r,z,[1.7*r,1.1*r,1.7*r],14,'rock',color);
+      mesh(g,rock,color,0,-.29*r,0,r,r*.9,r*.9);
+    });
+    const pad=scenery('pad',0,.13,5.6,[1.52,.26,1.52],11,'pad',0xffb229);
+    mesh(pad,disc,0x254454,0,-.05,0,.83,.16,.83);
+    mesh(pad,disc,0xffb229,0,.07,0,.68,.12,.68);
+  }
+  const falling=[];
+  function topple(g){
+    fallen++;
+    const dir=-Math.sign(g.position.x);
+    g.userData.sway=0;
+    falling.push({g,dir,age:0});
+  }
+  function updateTrees(){
+    for(let i=falling.length-1;i>=0;i--){
+      const f=falling[i],{g,dir}=f;
+      const t=++f.age/32;
+      g.children[0].rotation.z=-dir*Math.PI*.49*t*t;
+      if(t<1)continue;
+      falling.splice(i,1);
+      g.removeFromParent();
+      const x=g.position.x+dir*.85,z=g.position.z;
+      fragments({x,y:.45,z},0x5ca556);
+      const log=block('looseLog'+g.userData.index,x,.55,z,1.65,.42,.42,0x814538);
+      for(const s of [-1,1])mesh(log,box,0xffcb70,s*.82,0,0,.05,.36,.36);
     }
   }
-  for(let i=0;i<44;i++){
-    const x=(4.8+random()*1.9)*(i%2?1:-1),z=random()*12-6,r=.07+random()*.28;
-    mesh(scene,rock,i%3?0xbd9471:0xf4e5c1,x,.16*r,z,r,r*.9,r*.9);
+  const ringGeometry=new T.RingGeometry(.88,1,36);
+  const foam=new T.MeshBasicMaterial({color:0xe1fffe,side:T.DoubleSide});
+  function splash(point){
+    splashes++;
+    fragments({x:point.x,y:-1.68,z:point.z},0xe1fffe);
+    let ring=ripples.find(m=>!m.visible);
+    if(!ring&&ripples.length<10){
+      ring=new T.Mesh(ringGeometry,foam);
+      ring.rotation.x=-Math.PI/2;
+      scene.add(ring);ripples.push(ring);
+    }
+    if(!ring)return;
+    ring.visible=true;
+    ring.position.set(point.x,-1.7,point.z);
+    ring.scale.setScalar(.1);
   }
-  const ray=new T.Raycaster(),views=new Map(),pool=[];
-  const colors=[0xff5138,0x627993,0x9050ed];
-  mesh(scene,disc,0x254454,0,.08,5.6,.83,.16,.83);
-  mesh(scene,disc,0xffb229,0,.2,5.6,.68,.12,.68);
   const loaded=mesh(scene,ball,colors[0],0,.68,5.6,.43,.43,.43);
-  let held,world,shots,broken,fallen,craters,tool=0,paused=false,last=0;
+  let splashes,held,world,shots,broken,fallen,craters,tool=0,paused=false,last=0;
   function select(i){
     tool=i;
     if(i!==3&&held){
       held.fixed=false;
       held=null;
     }
-    loaded.visible=i!==3;
+    loaded.visible=i!==3&&views.has("pad");
     tools.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
     if(i!==3&&!palette.has(colors[i]))palette.set(colors[i],new T.MeshStandardMaterial({color:colors[i]}));
     if(i!==3)loaded.material=palette.get(colors[i]);
-    hint.textContent=['Tap the bridge or sand to bounce a ball','Hit the red targets to drop the bridge','Tap the sand to dig a crater','Tap a loose crate, then tap where to throw'][i];
+    hint.textContent=['Tap a tree or the bridge to bounce a ball','Break trees, rocks, the pad or the bridge','Tap the sand to dig a crater','Tap a crate or log, then tap where to throw'][i];
   }
   function block(id,x,y,z,w,h,d,color,supports=[],material='wood'){
     world.add({id,x,y,z,size:[w,h,d],fixed:!id.startsWith('loose'),material,supports,
@@ -161,9 +256,13 @@ Studio.start(({scene,camera,random})=>{
     views.clear();
     for(const m of pool)m.visible=false;
     held=null;
+    for(const {g} of falling)g.removeFromParent();
+    falling.length=0;
     field.reset();
     tint();world=Studio.physics({ground});
-    shots=broken=fallen=craters=0;
+    shots=broken=fallen=craters=splashes=0;
+    for(const ring of ripples)ring.visible=false;
+    populate();
     setPaused(false);select(0);
     for(let i=0;i<3;i++){
       const x=(i-1)*3.8;
@@ -196,20 +295,51 @@ Studio.start(({scene,camera,random})=>{
   function aim(e){
     if(paused||e.button!==0)return;
     ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
-    const targets=[field.mesh,...[...views].filter(([id])=>!id.startsWith('shot')).map(([,g])=>g)];
+    const targets=[field.mesh,sea,shore,...edges.map(e=>e.wall)];
+    for(const [id,g] of views)if(!id.startsWith('shot')&&id!==held?.id)targets.push(g);
+    if(loaded.visible)targets.push(loaded);
     const hit=ray.intersectObjects(targets,true)[0];
     if(!hit)return;
+    let root=hit.object;
+    while(root.parent!==scene)root=root.parent;
+    if(root===loaded)root=views.get('pad');
+    const pair=[...views].find(([,g])=>g===root);
     if(tool===3&&!held){
-      const pair=[...views].find(([,g])=>g===hit.object.parent);
       if(pair)send('lift '+pair[0]);
       return;
     }
-    send('throw '+hit.point.toArray().map(v=>v.toFixed(3)).join(' '));
+    const p=hit.point;
+    const kind=root.userData.kind;
+    // Lob over the crates and spans to reach small or partly obscured scenery.
+    let lob=0;
+    if(kind){
+      p.copy(root.position);
+      lob=1;
+    }else if(root===sea||root===shore){
+      lob=1;
+    }else if(root===field.mesh||edges.some(e=>e.wall===root)){
+      p.x=T.MathUtils.clamp(p.x,-6.94,6.94);
+      p.z=T.MathUtils.clamp(p.z,-6.94,6.94);
+      // The visible bowl can obscure its floor. Aim at the lowest nearby
+      // sample when the pointer lands inside a crater, before integrating flight.
+      if(ground(p.x,p.z)<-.02&&tool!==2){
+        for(let i=0;i<12;i++){
+          const x=p.x,z=p.z;
+          for(const [dx,dz] of [[.12,0],[-.12,0],[0,.12],[0,-.12]]){
+            if(field.sample(x+dx,z+dz)?.height<ground(p.x,p.z))p.set(x+dx,0,z+dz);
+          }
+          if(p.x===x&&p.z===z)break;
+        }
+      }
+      p.y=ground(p.x,p.z)+.32;
+      if(p.y<.31||p.z< -2.8||Math.abs(p.x)>4.6||p.z>4.3)lob=1;
+    }
+    send('throw '+p.toArray().map(v=>v.toFixed(3)).join(' ')+' '+lob);
   }
   canvas.addEventListener('pointerdown',aim);
-  function launch(x,y,z){
+  function launch(x,y,z,lob=0){
     if(paused)return;
-    const t=.46+Math.hypot(x,z-5.6)*.026;
+    const t=lob?(y< -1.3?1.78:1.52):.46+Math.hypot(x,z-5.6)*.026;
     if(tool===3){
       if(!held)return;
       held.fixed=false;
@@ -221,9 +351,9 @@ Studio.start(({scene,camera,random})=>{
     const id='shot'+ ++shots;
     const active=[...world.bodies.keys()].filter(k=>k.startsWith('shot'));
     if(active.length>=12)world.remove(active[0]);
-    const b=world.add({id,x:0,y:.72,z:5.6,radius:.32,material:tool?'iron':'rubber',
+    const b=world.add({id,x:0,y:.72,z:5.6,radius:.32,strength:tool?260:120,material:tool?'iron':'rubber',
       velocity:[x/t,(y-.72)/t+9*t,(z-5.6)/t]});
-    b.tool=tool;b.birth=world.tick;
+    b.tool=tool;
     views.set(id,mesh(scene,ball,colors[tool],0,.72,5.6,.32,.32,.32));
   }
   function fragments(p,color){
@@ -233,32 +363,54 @@ Studio.start(({scene,camera,random})=>{
         m=mesh(scene,rock,color,0,0,0,.12,.12,.12);pool.push(m);
       }
       if(!m)return;
-      m.visible=true;m.material=palette.get(color);m.position.copy(p);
+      m.visible=true;m.material=palette.get(color)??foam;m.position.copy(p);
       m.userData={vx:random()*7-3.5,vy:random()*5+2,vz:random()*7-3.5,life:42};
     }
   }
   function update(){
+    updateTrees();
     const events=world.step();
     for(const ev of events){
       if(ev.type==='fall')fallen++;
+      if(ev.type==='hit'&&ev.other!==null){
+        for(const id of [ev.id,ev.other]){
+          const g=views.get(id);
+          if(g?.userData.kind==='tree')g.userData.sway=24;
+        }
+      }
       if(ev.type==='break'){
         if(held?.id===ev.id)held=null;
         broken++;
-        if(views.has(ev.id))fragments(views.get(ev.id).position,0xb6682b);
-        hint.textContent='Support lost · watch what falls';
+        const g=views.get(ev.id);
+        if(g){
+          fragments(g.position,g.userData.color??0xb6682b);
+          g.userData.uprooted=false;
+          const kind=g.userData.kind;
+          if(kind==='pad')loaded.visible=false;
+          if(kind==='tree'){
+            views.delete(ev.id);
+            topple(g);
+          }
+          hint.textContent=({tree:'Tree snapped · use Lift on the log',rock:'Rock shattered',
+            pad:'Pad broken · you can still throw'})[kind]??'Impact · watch what falls';
+        }
       }
       if(ev.type==='hit'&&ev.other===null){
         const b=world.bodies.get(ev.id);
-        if(b?.tool===2&&Math.max(Math.abs(ev.x),Math.abs(ev.z))<6.8){
+        if(!field.sample(ev.x,ev.z)){
+          splash(ev);
+          world.remove(ev.id);
+        }else if(b?.tool===2){
           const changed=field.stamp(ev.x,ev.z,{radius:1.25,amount:1});
           if(changed){
             craters++;
             field.sync();tint();
             // Losing soil under the centre of a footing releases its entire stack.
             for(const base of world.bodies.values()){
-              if(base.fixed&&base.id.startsWith('pier')&&base.id.endsWith('0')&&ground(base.x,base.z)<-.2){
+              const rooted=views.get(base.id)?.userData.kind||/^pier\d0$/.test(base.id);
+              if(rooted&&base.fixed&&ground(base.x,base.z)<-.2){
+                views.get(base.id).userData.uprooted=true;
                 world.damage(base.id,base.hp);
-
               }
             }
             fragments(ev,0xc4784b);
@@ -270,9 +422,23 @@ Studio.start(({scene,camera,random})=>{
     }
     for(const [id,m] of views){
       const b=world.bodies.get(id);
-      if(!b||b.y< -1.5||world.tick-b.birth>420){
+      if(m.userData.sway>0){
+        const n=--m.userData.sway;
+        m.children[0].rotation.z=.28*Math.sin(n*.4)*n/24;
+      }
+      if(b&&b.y-b.half[1]<=-1.7&&!field.sample(b.x,b.z)){
+        splash(b);
+        world.remove(id);
+      }
+      if(!b&&m.userData.uprooted)continue;
+      if(!world.bodies.has(id)){
+        if(id==='pad')loaded.visible=false;
         world.remove(id);m.removeFromParent();views.delete(id);
       }else m.position.copy(b);
+    }
+    for(const ring of ripples)if(ring.visible){
+      ring.scale.multiplyScalar(1.075);
+      if(ring.scale.x>1.7)ring.visible=false;
     }
     for(const m of pool)if(m.visible){
       const p=m.userData;
@@ -299,7 +465,7 @@ Studio.start(({scene,camera,random})=>{
             held=b;b.fixed=true;b.x=0;b.y=1.4;b.z=5.6;
             b.velocity.fill(0);
             hint.textContent='Tap anywhere on the island to throw';
-          }else hint.textContent='Choose a loose crate on the sand';
+          }else hint.textContent='Choose a loose crate or log';
         }
         if(action==='throw')launch(...args.map(Number));
         if(action==='reset')reset();
@@ -316,6 +482,10 @@ Studio.start(({scene,camera,random})=>{
     if(!paused)update();
     const status=(paused?'Paused  ·  ':'')+shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters');
     if(output.textContent!==status)output.textContent=status;
-    Object.assign(output.dataset,{tick:world.tick,broken,bodies:world.bodies.size});
+    Object.assign(output.dataset,{tick:world.tick,broken,bodies:world.bodies.size,splashes,
+      ballHeight:world.bodies.get('shot'+shots)?.y??'',
+      logs:[...views.keys()].filter(k=>k.startsWith('looseLog')).length,
+      trees:trees.filter((_,i)=>views.has('tree'+i)).length,
+      rocks:stones.filter((_,i)=>views.has('rock'+i)).length,pad:views.has('pad')});
   };
 },{orthographic:true,shadows:true,controls:{touch:false,actions:()=>commands.slice(0,1)}});

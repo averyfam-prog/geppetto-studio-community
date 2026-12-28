@@ -86,6 +86,29 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
       if(b)damage(b.id,impulse);
     }
   }
+  // Estimate the tangent plane at a sphere's footprint. A normal impulse
+  // cancels only inward motion, leaving gravity's downhill component intact.
+  function terrainContact(b){
+    const {x,y,z,radius:r}=b;
+    const height=ground(x,z);
+    if(y-height>=b.half[1]*2)return;
+    const n=[0,1,0];
+    if(r){
+      const d=r*.4;
+      n[0]=(ground(x-d,z)-ground(x+d,z))/(2*d);
+      n[2]=(ground(x,z-d)-ground(x,z+d))/(2*d);
+      const len=Math.hypot(...n);
+      // A discontinuity is a ledge, not a ramp.
+      if(len>3){n[0]=n[2]=0;}
+      else for(let i=0;i<3;i++)n[i]/=len;
+    }
+    const depth=b.half[1]-(y-height)*n[1];
+    if(depth<=0)return;
+    resolve(b,null,n,depth);
+    const v=b.velocity;
+    const normalSpeed=v[0]*n[0]+v[1]*n[1]+v[2]*n[2];
+    for(let i=0;i<3;i++)v[i]-=.025*(v[i]-normalSpeed*n[i]);
+  }
   function step(){
     tick++;
     const list=[...bodies.values()];
@@ -95,12 +118,7 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
         if(b.fixed||!bodies.has(b.id))continue;
         b.velocity[1]-=gravity*dt;
         axes.forEach((k,i)=>b[k]+=b.velocity[i]*dt);
-        const depth=ground(b.x,b.z)+b.half[1]-b.y;
-        if(depth>0){
-          resolve(b,null,[0,1,0],depth);
-          b.velocity[0]*=.975;
-          b.velocity[2]*=.975;
-        }
+        terrainContact(b);
       }
       for(let i=0;i<list.length;i++){
         const a=list[i];
