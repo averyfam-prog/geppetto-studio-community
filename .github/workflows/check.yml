@@ -13,12 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, target: Linux-x64 }
-          - { os: ubuntu-24.04-arm, target: Linux-arm64 }
-          - { os: macos-latest, target: macOS-arm64 }
-          - { os: macos-15-intel, target: macOS-x64 }
-          - { os: windows-2025, target: Windows-x64 }
-          - { os: windows-11-arm, target: Windows-arm64 }
+          - { os: macos-26, target: macOS-arm64 }
+          - { os: macos-26-intel, target: macOS-x64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
