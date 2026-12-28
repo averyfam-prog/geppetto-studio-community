@@ -143,7 +143,7 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
   const rotated=b=>b.spin&&(!b.fixed||b.orientation[3]!==1);
   function step(){
     tick++;
-    const list=[...bodies.values()];
+    const list=[...bodies.values()].filter(b=>!b.carried);
     const dt=1/240;
     // Suppress accumulated contact drift in piles. Re-evaluate support on
     // every tick so lifting a lower block immediately wakes the upper one.

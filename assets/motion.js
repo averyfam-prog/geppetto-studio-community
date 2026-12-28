@@ -14,12 +14,17 @@ export function motion(group,height,{ground=flat,solids=[],radius=height*.16,ste
   range('gravity',gravity,.1,200);
   if(typeof ground!=='function'||!Array.isArray(solids))throw Error('Expected ground function and solids array');
   const grade=Math.tan(maxSlope*Math.PI/180);
-  const boxes=solids.map(({x,z,w,d,bottom=0,top})=>{
+  function box({x,z,w,d,bottom=0,top}){
     for(const [name,n] of Object.entries({x,z,bottom,top}))range(name,n,-1e6,1e6);
     range('w',w,.001,1e6); range('d',d,.001,1e6);
     if(top<=bottom)throw Error('top must exceed bottom');
     return {x,z,w,d,bottom,top};
-  });
+  }
+  let boxes=solids.map(box);
+  function setSolids(next){
+    if(!Array.isArray(next))throw Error('Expected solids array');
+    boxes=next.map(box);
+  }
   const pos=group.position;
   const state={grounded:true,vy:0,crouched:false,floor:0};
   const terrain=(x,z)=>range('ground height',ground(x,z),-1e6,1e6);
@@ -119,5 +124,5 @@ export function motion(group,height,{ground=flat,solids=[],radius=height*.16,ste
     camera.position.set(x+dx*reach,y+lift*reach,z+dz*reach);
     camera.lookAt(x,y,z);
   }
-  return {state,low,reset,step,foot,follow};
+  return {state,low,reset,step,setSolids,foot,follow};
 }

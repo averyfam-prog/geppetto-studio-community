@@ -28,6 +28,7 @@ export function passages(file,text){
 }
 
 const topics=[
+  ['pickup carry carrying throw throwing playground','Use the playground template to see',"action:{name:'pickup'",'Read leftHand','player.setSolids(boxes)'],
   ['player third','const player = Studio.player(', 'Player axes range', "preset:'player'"],
   ['character characters rig rigs animation biped bipeds','Studio.character({skeleton','local velocities in metres',"skeleton:'biped'"],
   ['quadruped quadrupeds animal animals gallop trot fox wolf dog cat horse',"skeleton:'quadruped', style:",'Pick Body','local velocities in metres'],

@@ -238,7 +238,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   if(adventure)outfit({literal,stick,joints,part,paint,width,shoulders,waist,hips,length,reach,extras,d,accent,color});
   else if(details||animal)dressRig({details:animal?{...d,spots:undefined,smile:false,eyes:undefined,mane:d.mane||(horse&&!d.antlers?accent:undefined)}:d,animal,sculpted,joints,part,paint,width,back,quad,robot,neck,length,extras});
   let phase,time,crouch,forward,right,fast,gallop,air,landing;
-  function pose(foot){
+  function pose(foot,action){
     const speed=Math.hypot(forward,right);
     const moving=smooth(speed/.35);
     const bob=Math.sin(tau*phase*2);
@@ -255,6 +255,33 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
       arm.rotation.x=side*.65*moving*Math.cos(tau*phase)*forward/(speed||1)-.2*crouch;
       arm.rotation.z=side*(.09+.65*air+.25*Math.abs(right)/(speed||1)*moving);
       elbow.rotation.x=.21+.88*fast+.4*crouch;
+    }
+    // Blend two-handed actions on top of the current gait before skinning.
+    if(action){
+      if(quad)throw Error('Carry actions require a biped');
+      const {name,progress=0}=action;
+      range('action progress',progress,0,1);
+      let weight=1,lean=0,shoulder=2.68,elbow=.54;
+      if(name==='pickup'){
+        weight=smooth(progress*3);
+        const lift=smooth((progress-.36)/.64);
+        lean=-.9*(1-lift)*weight;
+        shoulder=1.32+1.36*lift;
+        elbow=.25+.29*lift;
+      }else if(name==='throw'){
+        const load=smooth(progress/.4),swing=smooth((progress-.4)/.35);
+        weight=1-smooth((progress-.75)/.25);
+        lean=(.28*load-.75*swing)*weight;
+        shoulder+=.55*load-2*swing;
+        elbow+=.21*load-.63*swing;
+      }else if(name!=='carry')throw Error('Unknown biped action');
+      spine.rotation.x+=lean;
+      head.rotation.x-=lean*.6;
+      for(const {arm,elbow:joint,side} of arms){
+        arm.rotation.x+=(shoulder-arm.rotation.x)*weight;
+        arm.rotation.z+=(side*.06-arm.rotation.z)*weight;
+        joint.rotation.x+=(elbow-joint.rotation.x)*weight;
+      }
     }
     const duty=.62-.23*fast-.09*gallop;
     // Widen the stance and shorten lateral strides to keep feet apart.
@@ -293,7 +320,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     phase=time=crouch=forward=right=fast=gallop=air=landing=0;
     pose();
   }
-  function step(dt,{forward:f=0,right:r=0,crouch:c=false}={},contact){
+  function step(dt,{forward:f=0,right:r=0,crouch:c=false,action}={},contact){
     range('dt',dt,0,.25);
     range('forward',f,-100,100);
     range('right',r,-100,100);
@@ -309,7 +336,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     time+=dt;
     air+=((contact?.airborne?1:0)-air)*blend;
     landing=contact?.landed?1:landing*(1-blend);
-    const hz=pose(contact?.foot);
+    const hz=pose(contact?.foot,action);
     phase=(phase+dt*hz)%1;
   }
   function dispose(){
@@ -342,7 +369,7 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
     heading.dx=0;
     heading.dz=-1;
   }
-  function step(dt,{forward=0,right=0,steer=0,sprint=false,crouch=false,jump=false}={}){
+  function step(dt,{forward=0,right=0,steer=0,sprint=false,crouch=false,jump=false,action}={}){
     range('dt',dt,0,.25);
     for(const [name,value] of Object.entries({forward,right,steer})) range(name,value,-1,1);
     if(typeof jump!=='boolean'||typeof sprint!=='boolean'||typeof crouch!=='boolean') throw Error('Expected boolean sprint, crouch and jump');
@@ -357,10 +384,10 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
     const vx=(group.position.x-x)/dt,vz=(group.position.z-z)/dt;
     const limit=n=>Math.max(-100,Math.min(100,n));
     rig.step(dt,{forward:limit(vx*heading.dx+vz*heading.dz),
-      right:limit(-vx*heading.dz+vz*heading.dx),crouch:state.crouched},
+      right:limit(-vx*heading.dz+vz*heading.dx),crouch:state.crouched,action},
       {airborne:!state.grounded,landed:!wasGrounded&&state.grounded,foot:state.grounded?body.foot:null});
     return state;
   }
   reset();
-  return {group,joints:rig.joints,heading,state,follow:body.follow,step,reset,dispose:rig.dispose};
+  return {group,joints:rig.joints,heading,state,setSolids:body.setSolids,follow:body.follow,step,reset,dispose:rig.dispose};
 }

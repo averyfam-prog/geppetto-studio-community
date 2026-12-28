@@ -208,6 +208,22 @@ while the pose eases into changes. Use the returned player.state for grounded,
 vertical velocity (vy), floor height and crouched status. Jump triggers on press.
 Release before the next jump. A low ceiling keeps the player crouched until clear.
 
+### Picking up, carrying and throwing
+
+Use the playground template to see a two-handed pickup, overhead carry and throw. Pass action to player.step or rig.step for a biped. Progress goes from 0 to 1. Advance it on simulation ticks. The pose blends with the walking gait. Omit action to resume ordinary movement.
+
+~~~js
+player.step(dt,{crouch:progress<.43,action:{name:'pickup',progress}});
+// During transport, advance the same player with this action on each tick.
+player.step(dt,{forward:1,action:{name:'carry'}});
+// During release, animate the windup and follow-through.
+player.step(dt,{action:{name:'throw',progress}});
+~~~
+
+Use one step per tick. In the example the pickup takes 46 ticks and the throw takes 38. Read leftHand and rightHand world positions after stepping. Set body.carried while held to suspend contact, then clear carried and fixed and set velocity at tick 24 of the throw. Keep the same object ID. The pose is designed for a two-handed overhead lift. Unusually large or irregular objects can overlap the avatar.
+
+Call player.setSolids(boxes) to replace collision boxes after a moving obstacle changes position. Copy full widths and depths and absolute top and bottom heights. Pass an empty array to clear obstacles. The example uses conservative world-aligned bounds for rotated debris.
+
 ### Terrain, collisions and camera
 
 Supply these options to Studio.player. The examples/characters.js woodland course
