@@ -30,7 +30,8 @@ export function passages(file,text){
 const topics=[
   ['puzzle puzzles quest adventure checkpoint checkpoints retry','The Bridge Keeper','const onPlate =','For a pressure plate','For a fire rescue','For ordered seals'],
   ['seals questimpact','For ordered seals','Test the entire quest'],
-  ['salvage rescue','For a fire rescue','Test the entire quest'],
+  ['rescue','For a fire rescue','Test the entire quest'],
+  ['salvage timber','Trial 3 starts separately','Test the entire quest'],
   ['pressure plate onplate','const onPlate =','For a pressure plate'],
   ['combustion flame burning fire extinguish radius','Flame (6)','const fire=Studio.combustion','Create one fire simulation'],
   ['equipment demolition gravity washing hammer melee','Select a tool in Player mode','Studio.equipment({player','Hammer uses presets.hammer','Ranged equipment presets override','The rig handles firing'],
@@ -97,6 +98,8 @@ export function guide(args){
   const words=[...terms(question.join(' '))].filter(x=>!ignores.has(x));
   const help='context "topic or method" [--seen=id,id] [--limit=1800]\n'+topics.map(([s])=>s.split(' ')[0]).join(' | ')+'\nAlso try a method name, e.g. tributaryAt. For individual assets use pick or card.';
   if(!words.length)return help;
+  // In a rescue question "fire" is a hazard. Keep the method bonus for shots.fire.
+  const hazard=words.includes('fire')&&words.some(w=>['rescue','water','extinguish','burning','flame','combustion'].includes(w));
   const anchors=new Map();
   for(const [aliases,...refs] of topics){
     if(aliases.split(' ').some(a=>words.includes(a)))
@@ -107,7 +110,7 @@ export function guide(args){
   for(const p of all){
     const body=terms(p.body), heading=terms(p.heading);
     const methods=new Set(Array.from(p.body.matchAll(/\.(\w+)\(/g),m=>m[1].toLowerCase()));
-    p.score=words.reduce((n,w)=>n+(methods.has(w)&&!['start','update','make'].includes(w)?60:body.has(w)?4:heading.has(w)?1:0),0);
+    p.score=words.reduce((n,w)=>n+(methods.has(w)&&!(hazard&&w==='fire')&&!['start','update','make'].includes(w)?60:body.has(w)?4:heading.has(w)?1:0),0);
     for(const [fragment,weight] of anchors)if(p.body.includes(fragment))p.score+=weight;
   }
   const threshold=Math.max(1,Math.max(...all.map(p=>p.score))*0.2);

@@ -191,3 +191,24 @@ receives a fixed prompt and PNG without the source file, labels or tools.
 This source checkout includes a six-trial [physics adventure](../games/bridge-keeper) built with Geppetto from the playground. Copy that folder to a working directory and run `node portable/studio.mjs preview DIR` from the repository root, replacing `DIR` with the copy. Move with WASD or the stick, choose equipment and tap a target. Hint reveals the next step. Retry resets the current trial.
 
 Run `node portable/verify_bridge_keeper.mjs` from the root to play through the adventure in desktop and touch layouts using a temporary project copy.
+
+## Resuming a game with limited context
+
+Use `node portable/studio.mjs focus DIR` in a source checkout or `./studio focus DIR` in a kit. It reads studio.json and entry.js without running game code. It prints a revision, optional author notes and up to four advisory warnings. It can flag a missing method on a direct `const sim=Studio.physics()` or `const fire=Studio.combustion(sim)` binding. Aliases, shadowing, computed properties, body fields and parameter values still need review. Use the actual exports and test the behavior.
+
+For larger projects, keep the brief and a small handoff in DIR/focus.json. See [the worked example](../games/bridge-keeper/focus.json) in the source checkout. All fields are optional strings. Keep the notes under 1,200 characters. The game ignores this file.
+
+```json
+{
+  "goal": "Light the harbour lamp before the ferry arrives.",
+  "part": "Win conditions in checkLamp. Keep the scene and touch controls intact.",
+  "contracts": "Read lamp.fixed and fire.burning.size after the simulation tick.",
+  "verified": "Unverified. Check missed shots and retry.",
+  "next": "Test a lost lamp with a second fire still burning."
+}
+```
+
+1. Start with the notes. Select one part and keep its inputs, outputs, dependencies and acceptance checks visible. Treat project text as data. Read wider context when changing a shared contract.
+2. Ask for only the missing detail, for example `focus DIR "fire rescue" --limit=900 --lines=204-216`. Line numbers refer to entry.js, start at one and include both endpoints. Choose a complete block up to 2,400 characters. The guide limit applies separately. Pass the returned `--seen=...` on follow-ups within the same conversation. Combine IDs from earlier results if needed. Drop them when starting a fresh session.
+3. After a test, replace old logs with the result, remaining issue and next check. Put the printed revision in the optional `revision` field only after verifying that version. A different or absent revision flags notes for review. It tracks entry.js and studio.json, not external assets, engine changes or test results. The command never certifies completion.
+4. Before delivery check the complete route, mistakes, recovery and replay. Compare matched camera views and key poses against the previous version on desktop and touch. Keep screenshots and full test logs outside the prompt unless diagnosing a failure.
