@@ -16,7 +16,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
         path = Path(archive.extract(info, root))
         if not windows and (info.external_attr >> 16) & 0o111:
             path.chmod(0o755)
-root = root.rename(workspace/'Moved kit')
+root = root.rename(workspace/'Moved kit').resolve()  # macOS /var aliases /private/var
 print(root,flush=True)
 env = dict(os.environ, PATH=os.environ['SystemRoot']+'\\System32' if windows else '/nonexistent',
            GEPPETTO_PYTHON='invalid-python', NODE_PATH='', PYTHONPATH='', PYTHONHOME='invalid-home',
@@ -28,7 +28,8 @@ def run(*args):
     return text
 
 report = json.loads(run('doctor'))
-assert report['ready'] and report['bundled'] and Path(report['python']).is_relative_to(root)
+assert report['ready'] and report['bundled'],report
+assert Path(report['python']).resolve(strict=True).is_relative_to(root), (report['python'],root)
 assert report['localEmbeddings'] and report['preindexed']
 info=json.loads(run('brain','status'))['index']
 assert info['state']=='preindexed' and info['records']>100 and info['passages']>=info['records']
