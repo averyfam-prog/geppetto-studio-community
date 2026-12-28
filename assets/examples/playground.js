@@ -1,5 +1,6 @@
 ﻿// Studio component study. Pointer actions are recorded as world coordinates.
 // Impact radii in world units. Use 1 for close, 2 for medium or 4 for wide.
+const looseHits=3;
 const presets={flame:{radius:2},water:{radius:2.75}};
 const commands=[];
 let village=true,walking=true,axesInput='',paintInput='';
@@ -306,7 +307,7 @@ Studio.start(({scene,camera,random})=>{
     ring.scale.setScalar(.1);
   }
   const loaded=mesh(scene,ball,colors[0],0,.68,5.6,.43,.43,.43);
-  let nextSpray=0;
+  let nextSpray=0,cleared=0;
   let splashes,held,world,fire,shots,broken,fallen,craters,tool=0,paused=false,last=0;
   function select(i){
     tool=i;
@@ -322,6 +323,7 @@ Studio.start(({scene,camera,random})=>{
   }
   function block(id,x,y,z,w,h,d,color,supports=[],material='wood',{tilt=0,glass=false,strength}={}){
     world.add({id,x,y,z,size:[w,h,d],fixed:!id.startsWith('loose'),material,supports,
+      looseHits:glass?undefined:looseHits,
       detach:!glass&&!id.startsWith('loose'),spin:glass||id.startsWith('loose')?undefined:[0,0,0],tilt,
       // Heavy timber piers retain the original bridge's mass and rebound.
       bounce:id.startsWith('pier')?.08:undefined,
@@ -430,7 +432,7 @@ Studio.start(({scene,camera,random})=>{
     field.reset();
     tint();world=Studio.physics({ground});
     fire=Studio.combustion(world);nextSpray=0;drawFire();
-    shots=broken=fallen=craters=splashes=0;
+    cleared=shots=broken=fallen=craters=splashes=0;
     for(const ring of ripples)ring.visible=false;
     populate();
     hud.querySelector('strong').textContent=village?'Village':'Bridge';
@@ -513,9 +515,9 @@ Studio.start(({scene,camera,random})=>{
     if(!lifted||spec.name!=='gravity')return false;
     const b=lifted,x=target.x-b.x,z=target.z-b.z;
     const time=clamp(Math.hypot(x,z)/spec.force,.27,1.3);
-    b.velocity=[x/time,(target.y+b.extent[1]-b.y)/time+9*time,z/time];
-    if(b.spin)b.spin=[-6,2,3];
     drop();
+    world.launch(b.id,[x/time,(target.y+b.extent[1]-b.y)/time+9*time,z/time]);
+    if(b.spin)b.spin=[-6,2,3];
     return true;
   }
   function hitBody(hit){
@@ -539,7 +541,7 @@ Studio.start(({scene,camera,random})=>{
       const b=hitBody(hit);
       if(!b||b.carried)return;
       if(b.fixed)world.damage(b.id,spec.force);
-      else{
+      else if(world.strike(b.id)!==0){
         const {dx,dz}=hero.heading;
         const push=Math.min(13,spec.force/Math.sqrt(b.mass)*.32);
         b.velocity=[dx*push,.52*push,dz*push];
@@ -556,6 +558,9 @@ Studio.start(({scene,camera,random})=>{
     }
     if(spec.name!=='demolition')return;
     if(hit.object===sea){splash(p);return;}
+    // A single blast can free an entire stack. Newly freed members get
+    // the impulse but start with their full loose-object lifetime.
+    const loose=new Set([...world.bodies.values()].filter(b=>!b.fixed));
     for(const b of world.bodies.values()){
       if(b.carried)continue;
       const offset=[b.x-p.x,b.y-p.y,b.z-p.z];
@@ -564,6 +569,7 @@ Studio.start(({scene,camera,random})=>{
       if(power<=0)continue;
       if(b.fixed)world.damage(b.id,power);
       else{
+        if(loose.has(b)&&world.strike(b.id)===0)continue;
         const impulse=Math.min(10,power/6)/Math.max(1,Math.hypot(...offset));
         b.velocity=[offset[0]*impulse,Math.min(9,power/7),offset[2]*impulse];
         if(b.spin)b.spin=[4,2,-3];
@@ -683,7 +689,7 @@ Studio.start(({scene,camera,random})=>{
     if(active){
       loaded.visible=false;
       if(views.has('pad')&&!views.has('ironBall')){
-        world.add({id:'ironBall',radius:.42,material:'iron',x:0,y:.68,z:5.6,strength:300});
+        world.add({id:'ironBall',radius:.42,material:'iron',x:0,y:.68,z:5.6,strength:300,looseHits});
         views.set('ironBall',mesh(scene,ball,0x576d83,0,.68,5.6,.42,.42,.42));
       }
       centre.copy(pos);
@@ -791,7 +797,7 @@ Studio.start(({scene,camera,random})=>{
     const [x,y,z]=target,dx=x-held.x,dz=z-held.z;
     const time=.14+.025*Math.hypot(dx,dz);
     held.fixed=held.carried=false;
-    held.velocity=[dx/time,(y-held.y)/time+9*time,dz/time];
+    world.launch(held.id,[dx/time,(y-held.y)/time+9*time,dz/time]);
     if(held.spin)held.spin=[dz,1.6,-dx];
     held=null;shots++;
   }
@@ -974,7 +980,7 @@ Studio.start(({scene,camera,random})=>{
       if(!held)return;
       held.fixed=false;
       if(held.spin)held.spin=[-8,1.8,-x*.7];
-      held.velocity=[x/t,(y-held.y)/t+9*t,(z-5.6)/t];
+      world.launch(held.id,[x/t,(y-held.y)/t+9*t,(z-5.6)/t]);
       held=null;shots++;
       select(3);
       return;
@@ -983,8 +989,8 @@ Studio.start(({scene,camera,random})=>{
     const active=[...world.bodies.keys()].filter(k=>k.startsWith('shot'));
     if(active.length>=12)world.remove(active[0]);
     const start=launchHeight([.32,.32,.32],.72);
-    const b=world.add({id,x:0,y:start,z:5.6,radius:.32,strength:tool?260:120,material:tool?'iron':'rubber',
-      velocity:[x/t,(y-start)/t+9*t,(z-5.6)/t]});
+    const b=world.add({id,x:0,y:start,z:5.6,radius:.32,strength:tool?260:120,material:tool?'iron':'rubber',looseHits});
+    world.launch(id,[x/t,(y-start)/t+9*t,(z-5.6)/t]);
     b.tool=tool;
     views.set(id,mesh(scene,ball,colors[tool],0,start,5.6,.32,.32,.32));
   }
@@ -1078,6 +1084,7 @@ Studio.start(({scene,camera,random})=>{
         }
       }
       if(ev.type==='break'){
+        if(ev.worn)cleared++;
         if(held?.id===ev.id){held=null;action('idle');}
         if(lifted?.id===ev.id)drop();
         broken++;
@@ -1219,6 +1226,7 @@ Studio.start(({scene,camera,random})=>{
     let peak=0;
     for(const b of fire.burning)peak=Math.max(peak,fire.level(b));
     const fireStatus=fire.burning.size+' burning · '+(peak?'Peak '+peak+'/'+fire.maxLevel:fire.extinguished+' out');
+    output.dataset.cleared=cleared;
     output.dataset.site=village?'village':'bridge';
     output.dataset.level=peak;
     output.dataset.burning=fire.burning.size;
@@ -1234,11 +1242,15 @@ Studio.start(({scene,camera,random})=>{
         hammer:marker.state.swings+(marker.state.swings===1?' swing · ':' swings · ')+
         marker.state.strikes+(marker.state.strikes===1?' hit':' hits'),
         paint:marker.state.shots+' fired  ·  '+marker.state.hits+' hits',water:fire.burning.size||fire.extinguished?fireStatus:marker.state.washed+' marks washed',
-        demolition:fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'),gravity:lifted?'Gravity · locked':'Gravity · ready'})[marker.state.name]:
+        demolition:fallen+' fallen  ·  '+(cleared?cleared+' cleared':craters+(craters===1?' crater':' craters')),gravity:lifted?'Gravity · locked':'Gravity · ready'})[marker.state.name]:
       shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'));
     if(output.textContent!==status)output.textContent=status;
     if(location.search.includes('inspect')){
       output.dataset.structure=JSON.stringify([...views].filter(([,g])=>g.userData.building).map(([id])=>id).filter(id=>world.bodies.get(id)?.fixed));
+      output.dataset.wear=JSON.stringify([...world.bodies.values()].filter(b=>b.hitsLeft!==undefined&&!b.fixed).map(b=>{
+        const p=new T.Vector3().copy(b).project(camera);
+        return [b.id,b.hitsLeft,Math.round((1+p.x)*innerWidth/2),Math.round((1-p.y)*innerHeight/2)];
+      }));
       output.dataset.faded=[...views.values()].filter(g=>g.userData.faded).length;
       output.dataset.hero=JSON.stringify([pos.x,pos.y,pos.z,phase,held?.x,held?.y,held?.z]);
       output.dataset.pieces=JSON.stringify([...world.bodies.values()].filter(b=>b.spin&&!b.fixed).map(b=>{

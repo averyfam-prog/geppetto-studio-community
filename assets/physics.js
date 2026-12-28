@@ -29,10 +29,10 @@ function contact(a,b){
 
 export function physics({gravity=18,ground=()=>0,materials={}}={}){
   number(gravity,0,100);
-  const bodies=new Map(),events=[];
+  const bodies=new Map(),events=[],thrown=new WeakSet();
   let tick=0;
   function add({id,x=0,y=0,z=0,size=[1,1,1],radius=0,material='wood',
-    mass,bounce,strength,velocity=[0,0,0],fixed=false,supports=[],detach=false,spin,tilt=0}){
+    mass,bounce,strength,velocity=[0,0,0],fixed=false,supports=[],detach=false,spin,tilt=0,looseHits}){
     if(typeof id!=='string'||!id||bodies.has(id))throw Error('Expected unique body id');
     if(!Array.isArray(supports)||!supports.every(k=>bodies.get(k)?.fixed))throw Error('Add fixed supports first');
     if(!Object.hasOwn(presets,material)&&!Object.hasOwn(materials,material))throw Error('Unknown material '+material);
@@ -46,6 +46,10 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
       velocity:velocity.map(v=>number(v)),mass:number(mass??m.mass,.001),
       bounce:number(bounce??m.bounce,0,1),hp:hp===Infinity?hp:number(hp,.001),
       detach,fixed:fixed||supports.length>0,supports:[...supports]};
+    if(looseHits!==undefined){
+      if(!Number.isSafeInteger(looseHits)||looseHits<1)throw RangeError('Invalid loose hit count');
+      body.hitsLeft=looseHits;
+    }
     number(tilt,-Math.PI,Math.PI);
     if(spin!==undefined||tilt){
       rotatingBox(body,spin??[0,0,0]);
@@ -76,6 +80,24 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
   }
   function remove(id){
     if(bodies.delete(id))checkSupports();
+  }
+  // Optional wear for reusable debris. Only explicit strikes and the first
+  // hard impact of a throw count. Support failure and bouncing cost nothing.
+  function strike(id){
+    const b=bodies.get(id);
+    if(!b||b.fixed||b.carried||b.hitsLeft===undefined)return;
+    if(--b.hitsLeft===0){
+      events.push({type:'break',id,worn:true});
+      remove(id);
+    }
+    return b.hitsLeft;
+  }
+  function launch(id,velocity){
+    const b=bodies.get(id);
+    if(!b||b.fixed||b.carried)throw Error('Launch requires a loose body');
+    if(!Array.isArray(velocity)||velocity.length!==3)throw Error('Expected three axes');
+    b.velocity=velocity.map(v=>number(v));
+    thrown.add(b);
   }
   function damage(id,amount){
     const b=bodies.get(id);
@@ -119,9 +141,16 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
     if(result.impulse>0){a.contactTick=tick;if(b)b.contactTick=tick;}
     const {speed,impulse}=result;
     if(speed>1)events.push({type:'hit',id:a.id,other:b?.id??null,speed,impulse,x:a.x,y:a.y,z:a.z});
+    const launched=thrown.has(a)||thrown.has(b);
+    if(launched&&speed>1){
+      thrown.delete(a);thrown.delete(b);
+    }
     if(speed>3){
-      damage(a.id,impulse);
-      if(b)damage(b.id,impulse);
+      for(const body of [a,b]){
+        if(!body)continue;
+        if(body.fixed||body.hitsLeft===undefined)damage(body.id,impulse);
+        else if(launched)strike(body.id);
+      }
     }
   }
   // Estimate the tangent plane at a sphere's footprint. A normal impulse
@@ -194,7 +223,7 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
     }
     return events.splice(0);
   }
-  return {add,remove,damage,step,bodies,get tick(){return tick;}};
+  return {add,remove,damage,strike,launch,step,bodies,get tick(){return tick;}};
 }
 
 // Optional arcade fire simulation. Keep fuel and wetness tied to each body,

@@ -59,6 +59,17 @@ try{
     assert.equal((await windowHit(45)).lifted,'');
     assert.equal((await press('Reset')).structure,villageStart.structure);
     await press('Demolition');
+    const door=r=>JSON.parse(r.wear).find(([id])=>id==='cottage-door');
+    let doorDamage=await windowHit(200);
+    for(const left of [3,2,1]){
+      const [,hits,x,y]=door(doorDamage);
+      assert.equal(hits,left);
+      doorDamage=await aim(x,y,95);
+    }
+    assert.equal(door(doorDamage),undefined);
+    assert.ok(+doorDamage.cleared>0);
+    assert.equal((await press('Reset')).cleared,'0');
+    await press('Demolition');
     const workshop=width===960?await aim(656,280,65):await aim(318,370,65);
     assert.ok(!fixed(workshop).includes('workshop-chimney'));
     assert.ok(fixed(workshop).includes('workshop-roof-1'));
@@ -205,7 +216,10 @@ try{
     assert.match(after.text,/1 thrown/);
     await press('Pick up');
     const again=await player(120);
-    assert.match(again.held,/^(span|pier|crate)/);
+    // The original crate now survives the throw and may be closest.
+    assert.equal(JSON.parse(after.wear).find(([id])=>id==='looseL')[1],2);
+    if(width===390)assert.equal(again.held,'looseL');
+    else assert.match(again.held,/^(span|pier|crate)/);
     assert.equal(again.phase,'carry');
     await press('Sandbox');
     assert.equal((await step(1)).held,'');

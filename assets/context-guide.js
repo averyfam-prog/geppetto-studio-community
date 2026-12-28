@@ -44,6 +44,7 @@ const topics=[
   ['room rooms shadows roof lighting interior cutaway','Studio.room('],
   ['spatial occlusion distance footsteps positional','audio.spatial('],
   ['weather particles rain dust spray snowfall wind','Studio.particles('],
+  ['durability lifetime loosehits strike debris','Loose objects can opt','Add fixed supports'],
   ['destructible buildings roof tilt debris','The playground opens in Village','For a pitched roof',"sim.add({id:'wall'",'Add fixed supports'],
   ['physics playground collapse destruction craters bounce','Studio.physics({gravity','Physics bodies use','Add fixed supports'],
   ['surface surfaces snow tracks grip relief terrain','Studio.surfaces(', 'Studio.relief('],

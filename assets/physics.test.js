@@ -108,6 +108,39 @@ test('wet wood keeps earlier damage and a burnt joint leaves reusable debris',()
   assert.equal(fire.burning.size,0);
 });
 
+test('loose hit limits start after release, survive settling and break once',()=>{
+  const w=physics();
+  const slab=w.add({id:'slab',fixed:true,y:3,detach:true,spin:[0,0,0],looseHits:3});
+  w.strike('slab');
+  w.damage('slab',30);
+  for(let i=0;i<160;i++)w.step();
+  assert.equal(slab.hitsLeft,3);
+  assert.equal(w.strike('slab'),2);
+  slab.carried=true;
+  w.strike('slab');
+  slab.carried=false;
+  assert.equal(w.strike('slab'),1);
+  assert.equal(w.strike('slab'),0);
+  assert.equal(w.bodies.has('slab'),false);
+  w.strike('slab');
+  assert.deepEqual(w.step(),[{type:'break',id:'slab',worn:true}]);
+  assert.throws(()=>w.add({id:'bad',looseHits:0}),RangeError);
+});
+
+test('one hard throw counts once for both loose bodies even through bounces',()=>{
+  const w=physics();
+  const ball=w.add({id:'ball',x:-2,y:1,radius:.45,material:'rubber',looseHits:3});
+  const box=w.add({id:'box',y:.5,looseHits:3});
+  w.launch('ball',[12,0,0]);
+  for(let i=0;i<180;i++)w.step();
+  assert.equal(box.hitsLeft,2);
+  assert.equal(ball.hitsLeft,2);
+  w.launch('ball',[0,9,0]);
+  for(let i=0;i<200;i++)w.step();
+  assert.equal(ball.hitsLeft,1);
+  assert.throws(()=>w.launch('ball',[1,NaN,0]),RangeError);
+});
+
 test('pitched roof retains its slope and collision bounds when the wall gives way',()=>{
   const sim=physics();
   sim.add({id:'wall',fixed:true,detach:true,y:.5});
