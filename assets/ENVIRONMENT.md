@@ -117,3 +117,24 @@ Add fixed supports first. Set detach:true on fixed members to treat strength as 
 For rotating boxes pass spin:[0,0,0] at creation. Set body.spin in world radians per second to impart a tumble. A zero vector still permits off-centre impacts to generate spin. Copy body.orientation (quaternion x,y,z,w) with mesh.quaternion.fromArray(body.orientation) each tick. Use body.extent for world axis-aligned half sizes. Keep body.half for the local dimensions. The solver uses box inertia, contact impulses and friction. Terrain uses corner contacts and edge contacts are approximate. Small residual motion is damped while supported. In the playground, each detached bridge piece can tumble, settle, be lifted at its resting angle and spin again when thrown.
 
 For pointer replay, return string commands from controls.actions in the standard preset. Include a sequence number and resolved world coordinates. Retain a command until the update reads it and ignore duplicates across batched ticks. See assets/examples/playground.js.
+
+## Physics puzzles and quest checkpoints
+
+The Bridge Keeper's Debt is a six-trial physics adventure. In the source checkout, read games/bridge-keeper/entry.js and portable/verify_bridge_keeper.mjs. For a new puzzle start with `init DIR playground`. Keep quest rules in entry.js. The example's enter, checkQuestStage, questImpact and retryQuest are game functions, not Studio APIs.
+
+For a pressure plate, test the object each unpaused tick. A carried crate above the mark or a player standing on it must not count. The first trial checks both crates in world.bodies. Use the body's centre and adjust height and radius for your terrain.
+
+```js
+const onPlate = ['looseL', 'looseR'].some(id => {
+  const b = world.bodies.get(id);
+  return b && !b.carried && b.y < 1.4 && Math.hypot(b.x, b.z - 2) < 1.25;
+});
+```
+
+For a fire rescue (trial 2), ignite the fixed door on entry and save fire.extinguished as a baseline. Require the door to remain fixed, fire.extinguished to increase and fire.burning.size to reach zero. Offer Retry if the door falls. Reset the baseline on retry. The rescue ends here.
+
+Trial 3 starts separately. Require a lifted log to be released onto the plate. For salvage in trial 4, require a breach, a recovered workshop fragment and a player near the ruins.
+
+For ordered seals (trial 5), call questImpact(spec,hit) from the actual impact handler. Compare spec.name and hitBody(hit)?.id against the next expected target. Count paint hits in order pier11, pier01, pier21. In trial 6, for the final flame hit on pier11, also require Math.hypot(pos.x,pos.z-2) < 1.25 at impact. These IDs and variables belong to the example.
+
+Test the entire quest with real controls. Check wrong targets, lost objectives, retry, victory and replay on desktop and touch layouts. Run `node portable/verify_bridge_keeper.mjs` from a source checkout to see a full route. A successful startup alone cannot verify puzzle rules.

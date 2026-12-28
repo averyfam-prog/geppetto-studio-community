@@ -1,6 +1,6 @@
 ---
 name: geppetto-studio
-description: Create, modify, test and export procedural WebGPU games with Geppetto Studio. Use for Studio projects, Character Workshop, third-person players, animated bipeds and quadrupeds, toolkit assets, ABrain guide lookups or the local game library.
+description: Create, modify, test and export procedural WebGPU games with Geppetto Studio. Use for Studio projects, Character Workshop, third-person players, animated bipeds and quadrupeds, physics puzzles, destructible environments, toolkit assets, ABrain guide lookups or the local game library.
 ---
 
 Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` in Windows PowerShell or `./studio` on macOS/Linux) for the commands below. Run `doctor` first. Do not install dependencies in a desktop ZIP. In a developer checkout use `node portable/studio.mjs` instead. If only MCP is available, use studio_info for capabilities. A file editor is required for authoring.
@@ -19,6 +19,7 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 - For a new Adventure body set `meshMode:'adventure'` with a biped explorer or a quadruped fox, wolf, cat, dog or horse. Robots stay segmented. Preserve the mesh mode of existing characters, including the Classic default when omitted.
 - Check the selected body in Motion and Try on trail. Export JSON from Library to transfer it. Preserve the full definition including appearance and drawing parameters. Embed it as data in the project and pass it to `Studio.player({character:spec})`.
 - Add `player.group` once. At 60 Hz pass axes from −1 to 1 and sprint, crouch and jump flags to `player.step`, then call `player.follow(camera,dt)`. Supply terrain and solids for collision. Use the player controls preset and test turning, jumping and crouching on touch.
+- For physics puzzles and multi-stage adventures use `assets context "physics puzzle"` and read ?Physics puzzles and quest checkpoints? in assets/ENVIRONMENT.md. Start from `init DIR playground`. In the source checkout study The Bridge Keeper's Debt in games/bridge-keeper/entry.js and run `node portable/verify_bridge_keeper.mjs`. Use the example's actual impact and body checks. Verify failure, retry and replay with controls on desktop and touch layouts.
 - For debris that disappears after repeated hits, see looseHits, sim.strike and sim.launch in assets/ENVIRONMENT.md. The playground appearance() helper shows damage with cached surface textures.
 - For destructible buildings see assets/ENVIRONMENT.md and building() in the playground. Build supports before dependents, use tilt for pitched roof boxes and keep trims attached to their physical member.
 - For wood fire and water see Studio.combustion in assets/CHARACTERS.md. Set presets.flame.radius and presets.water.radius for area effects. Use fire.level(body) for flame size. Water removes one level per hit. Step fire before physics and use the playground for mesh-to-body mapping.

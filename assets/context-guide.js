@@ -28,6 +28,10 @@ export function passages(file,text){
 }
 
 const topics=[
+  ['puzzle puzzles quest adventure checkpoint checkpoints retry','The Bridge Keeper','const onPlate =','For a pressure plate','For a fire rescue','For ordered seals'],
+  ['seals questimpact','For ordered seals','Test the entire quest'],
+  ['salvage rescue','For a fire rescue','Test the entire quest'],
+  ['pressure plate onplate','const onPlate =','For a pressure plate'],
   ['combustion flame burning fire extinguish radius','Flame (6)','const fire=Studio.combustion','Create one fire simulation'],
   ['equipment demolition gravity washing hammer melee','Select a tool in Player mode','Studio.equipment({player','Hammer uses presets.hammer','Ranged equipment presets override','The rig handles firing'],
   ['paintball marker splat splats','Select Paintball','Studio.paintball({player','Use a biped with a world-space'],
