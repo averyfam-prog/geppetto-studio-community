@@ -49,10 +49,16 @@ Studio.start(({scene,camera,random})=>{
     #lab .kit{display:grid;justify-items:end;gap:10px}
     #lab #equip{border-radius:22px;background:#12363e;color:white;padding:0 15px;box-shadow:0 3px #14313866}
     #lab #equip:disabled{opacity:.6}
-    #lab #equip:before{content:'';width:14px;height:14px;border-radius:50%;background:#ff2875;box-shadow:5px -3px #0ce1ff}
+    #lab:not(.armed) #equip,#lab .rack{display:none}
+    #lab.walking .rack{display:flex;background:#12363e;box-shadow:0 4px #14313855;border-radius:18px;padding:4px;gap:2px}
+    #lab .rack button:disabled{opacity:.5}
+    #lab .rack button:before{content:'';width:10px;height:10px;background:var(--dot);border-radius:50%;box-shadow:0 0 0 2px #fff6}
+    @media(max-width:740px),(max-height:500px){#lab .rack button{font-size:12px;gap:5px;padding:0 7px}}
+    @media(max-width:360px){#lab .rack button{padding:0 5px}#lab .rack button:before{display:none}}
+    @media(max-height:500px) and (min-width:540px){#lab.walking footer{margin-bottom:0!important}#lab.walking p{display:none}}
     #lab.armed #act{background:#fd276b;box-shadow:0 4px #a41a50;color:white}
     #lab.armed #act:before{content:'⊕';font-size:22px}
-    #lab.armed #equip:before{display:none}
+
     #lab #act:disabled{background:#ffdc85}
     #lab #act:active{transform:translateY(3px)}
     @media(max-width:740px){#lab.walking footer{margin-bottom:calc(6vh + 110px)}
@@ -64,10 +70,12 @@ Studio.start(({scene,camera,random})=>{
   const hud=document.createElement('div');
   hud.id='lab';
   hud.innerHTML=`<header><section><strong>Physics Playground</strong><output></output></section>
-    <div class="hands"><div id="stick" aria-label="Walk"><div></div></div><div class="kit"><button id="equip">Paintball</button><button id="act">Pick up</button></div></div>
+    <div class="hands"><div id="stick" aria-label="Walk"><div></div></div><div class="kit"><button id="equip">Hands</button><button id="act">Pick up</button></div></div>
     <aside><button id="mode">Sandbox</button><button aria-label="Pause" id="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pause</span></button>
     <button aria-label="Reset" id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6 M4 10a8.4 8.4 0 1 1 1 7"/></svg><span>Reset</span></button></aside></header>
-    <footer><p>Tap a target or the ground to throw</p><nav aria-label="Projectile">
+    <footer><p>Tap a target or the ground to throw</p><div class="rack" role="group" aria-label="Equipment">
+      <button style="--dot:#ff2875">Paintball</button><button style="--dot:#20cfff">Water</button>
+      <button style="--dot:#ff6611">Demolition</button><button style="--dot:#c47aff">Gravity</button></div><nav aria-label="Projectile">
     <button><i style="--ball:#ff6852"></i>Rubber</button>
     <button><i style="--ball:#92a8bf"></i>Iron</button>
     <button><i style="--ball:#b593fe"></i>Crater</button>
@@ -343,20 +351,95 @@ Studio.start(({scene,camera,random})=>{
   mode.onclick=()=>send('mode');
   const sight=document.createElement('div');
   sight.id='sight';sight.hidden=true;hud.append(sight);
-  const marker=Studio.paintball({player:hero,scene});
+  const marker=Studio.equipment({player:hero,scene,onImpact:impact,onFire:launchLifted});
+  let lifted=null;
+  const beam=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xd087ff}));
+  beam.visible=false;scene.add(beam);
+  function drop(){
+    if(lifted)lifted.carried=false;
+    lifted=null;beam.visible=false;
+  }
+  function hover(){
+    if(!lifted)return;
+    const b=lifted,{dx,dz}=hero.heading;
+    const reach=1.7+Math.max(b.extent[0],b.extent[2]);
+    b.x+=.18*(clamp(pos.x+dx*reach,-6.5,6.5)-b.x);
+    b.z+=.18*(clamp(pos.z+dz*reach,-6.5,6.5)-b.z);
+    b.y+=.18*(Math.max(pos.y+1.8,ground(b.x,b.z)+b.extent[1]+.5)-b.y);
+  }
+  function launchLifted(spec,target){
+    if(!lifted||spec.name!=='gravity')return false;
+    const b=lifted,x=target.x-b.x,z=target.z-b.z;
+    const time=clamp(Math.hypot(x,z)/spec.force,.27,1.3);
+    b.velocity=[x/time,(target.y+b.extent[1]-b.y)/time+9*time,z/time];
+    if(b.spin)b.spin=[-6,2,3];
+    drop();
+    return true;
+  }
+  function impact(spec,hit){
+    const p=hit.point;
+    if(spec.name==='gravity'&&armed&&marker.state.name==='gravity'&&!lifted){
+      let root=hit.object;
+      while(root.parent&&root.parent!==scene)root=root.parent;
+      const id=[...views].find(([,g])=>g===root)?.[0];
+      const b=world.bodies.get(id);
+      if(!portable(b))return;
+      lifted=b;b.carried=true;b.velocity.fill(0);b.spin?.fill(0);
+      if(id==='ironBall')b.used=true;
+    }
+    if(spec.name!=='demolition')return;
+    if(hit.object===sea){splash(p);return;}
+    for(const b of world.bodies.values()){
+      if(b.carried)continue;
+      const offset=[b.x-p.x,b.y-p.y,b.z-p.z];
+      const dist=Math.hypot(...offset.map((v,i)=>Math.max(0,Math.abs(v)-b.extent[i])));
+      const power=spec.force*(1-dist/spec.radius);
+      if(power<=0)continue;
+      if(b.fixed)world.damage(b.id,power);
+      else{
+        const impulse=Math.min(10,power/6)/Math.max(1,Math.hypot(...offset));
+        b.velocity=[offset[0]*impulse,Math.min(9,power/7),offset[2]*impulse];
+        if(b.spin)b.spin=[4,2,-3];
+      }
+    }
+    if(field.sample(p.x,p.z)&&p.y-ground(p.x,p.z)<spec.radius*.65)dig(p,spec.radius*.65);
+  }
+  function dig(ev,radius=1.25){
+    const changed=field.stamp(ev.x,ev.z,{radius,amount:1});
+    if(changed){
+      craters++;
+      field.sync();tint();
+      // Losing soil under the centre of a footing releases its entire stack.
+      for(const base of world.bodies.values()){
+        const rooted=views.get(base.id)?.userData.kind||/^pier\d0$/.test(base.id);
+        if(rooted&&base.fixed&&ground(base.x,base.z)<-.2){
+          if(!base.detach)views.get(base.id).userData.uprooted=true;
+          world.damage(base.id,base.hp);
+        }
+      }
+      fragments(ev,0xc4784b);
+      hint.textContent='Crater formed · try bouncing a ball into it';
+    }
+  }
   const equip=hud.querySelector('#equip');
   let armed=false,paintPointer=null,aimPoint=null,aimTicks=0,pending=false,continuous=false;
   function stopPaint(){
     paintPointer=null;paintInput='';
   }
-  function arm(on){
+  const rack=[...hud.querySelectorAll('.rack button')];
+  const names=['paint','water','demolition','gravity'];
+  rack.forEach((button,i)=>button.onclick=()=>send('gear '+names[i]));
+  function arm(on,name='paint'){
+    drop();
+    marker.select(name);
+    rack.forEach((button,i)=>button.setAttribute('aria-pressed',String(on&&names[i]===name)));
     armed=on;goal=null;sight.hidden=true;continuous=false;
     stopPaint();aimPoint=null;aimTicks=0;pending=false;
     marker.equip(on);
     if(on)act.setAttribute('aria-label','Fire');
     else act.removeAttribute('aria-label');
     hud.classList.toggle('armed',on);
-    equip.textContent=on?'Hands':'Paintball';
+    act.style.background=on?['#dc145a','#007da6','#bf460d','#8039bd'][names.indexOf(name)]:'';
     canvas.style.cursor=on?'crosshair':'default';
   }
   function pointAt(coords,fire){
@@ -405,10 +488,12 @@ Studio.start(({scene,camera,random})=>{
   }
   function playerUI(){
     equip.disabled=!!held||phase==='throw'||paused;
+    for(const button of rack)if(button.disabled!==equip.disabled)button.disabled=equip.disabled;
     if(armed){
       act.disabled=paused;
       if(act.textContent!=='Fire')act.textContent='Fire';
-      const tip='Tap to shoot · hold and drag to spray';
+      const tip=({paint:'Tap to shoot · hold and drag to spray',water:'Hold and drag to wash off paint',
+        demolition:'Tap sand to dig or a support to break it',gravity:lifted?'Tap to launch · Hands to drop':'Tap a loose crate, ball or fallen piece'})[marker.state.name];
       if(hint.textContent!==tip)hint.textContent=tip;
       return;
     }
@@ -491,6 +576,7 @@ Studio.start(({scene,camera,random})=>{
   }
   function playerCommand(verb,args){
     if(paused||phase==='pickup'||phase==='throw')return;
+    if(verb==='gear'){if(!held&&names.includes(args[0]))arm(true,args[0]);return;}
     if(verb==='equip'){if(!held)arm(!armed);return;}
     if(armed){
       if(verb==='paint')pointAt(args.map(Number),true);
@@ -523,7 +609,7 @@ Studio.start(({scene,camera,random})=>{
   function playerSolids(){
     const boxes=[];
     for(const b of world.bodies.values()){
-      if(b===held||b.radius)continue;
+      if(b===lifted||b===held||b.radius)continue;
       const [w,h,d]=b.extent;
       // Let the player step out if moving rubble overlaps their footprint.
       if(Math.abs(b.x-pos.x)<w+.3&&Math.abs(b.z-pos.z)<d+.3&&b.y+h>pos.y+.31&&b.y-h<pos.y+2)continue;
@@ -580,9 +666,11 @@ Studio.start(({scene,camera,random})=>{
         }
       }
       if(aimTicks>0)aimTicks--;
-      else if(!pending)aimPoint=null;
+      else if(!pending){
+        aimPoint=lifted?new T.Vector3().copy(lifted):null;
+      }
     }
-    if(armed&&aimPoint)face(aimPoint.x-pos.x,aimPoint.z-pos.z);
+    if(armed&&aimPoint&&(aimTicks||pending||!lifted))face(aimPoint.x-pos.x,aimPoint.z-pos.z);
     else if(phase==='pickup'){
       speed=0;face(origin.x-pos.x,origin.z-pos.z);
     }else if(phase==='throw'){
@@ -630,7 +718,7 @@ Studio.start(({scene,camera,random})=>{
     if(paused||e.type==='pointerdown'&&e.button!==0)return;
     ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
     const targets=[field.mesh,sea,shore,...edges.map(e=>e.wall)];
-    for(const [id,g] of views)if((walking||!id.startsWith('shot'))&&id!==held?.id&&!(walking&&g.userData.faded))targets.push(g);
+    for(const [id,g] of views)if((walking||!id.startsWith('shot'))&&id!==held?.id&&id!==lifted?.id&&!(walking&&g.userData.faded))targets.push(g);
     if(loaded.visible)targets.push(loaded);
     // A loose piece can land behind a standing pier or under the deck.
     const picking=!walking&&tool===3&&!held;
@@ -823,21 +911,7 @@ Studio.start(({scene,camera,random})=>{
           splash(ev);
           world.remove(ev.id);
         }else if(b?.tool===2){
-          const changed=field.stamp(ev.x,ev.z,{radius:1.25,amount:1});
-          if(changed){
-            craters++;
-            field.sync();tint();
-            // Losing soil under the centre of a footing releases its entire stack.
-            for(const base of world.bodies.values()){
-              const rooted=views.get(base.id)?.userData.kind||/^pier\d0$/.test(base.id);
-              if(rooted&&base.fixed&&ground(base.x,base.z)<-.2){
-                if(!base.detach)views.get(base.id).userData.uprooted=true;
-                world.damage(base.id,base.hp);
-              }
-            }
-            fragments(ev,0xc4784b);
-            hint.textContent='Crater formed · try bouncing a ball into it';
-          }
+          dig(ev);
           world.remove(ev.id);
         }
       }
@@ -906,6 +980,7 @@ Studio.start(({scene,camera,random})=>{
         if(key==='KeyR')reset();
         if(key==='KeyP')setPaused(!paused);
         if(key==='KeyG'&&walking)playerCommand('equip',[]);
+        if(walking&&/^Digit[1234]$/.test(key))playerCommand('gear',[names[+key.at(-1)-1]]);
         if(!walking&&/^Digit[1234]$/.test(key))select(+key.at(-1)-1);
         if(key==='Space'||(key==='KeyE'&&walking)){
           if(walking)playerCommand('action',[]);
@@ -916,12 +991,19 @@ Studio.start(({scene,camera,random})=>{
     previous=keys;
     if(!paused){
       if(walking)movePlayer(keys);
+      hover();
       update();
       const aligned=armed&&aimPoint&&Math.abs(Math.atan2(
         (aimPoint.x-pos.x)*hero.heading.dz-(aimPoint.z-pos.z)*hero.heading.dx,
         (aimPoint.x-pos.x)*hero.heading.dx+(aimPoint.z-pos.z)*hero.heading.dz))<.25;
       const oldCount=marker.state.shots;
-      marker.step(armed?aimPoint:null,(pending||continuous)&&aligned,[field.mesh,sea,shore,...edges.map(e=>e.wall),...views.values()]);
+      marker.step(armed?aimPoint:null,(pending||continuous&&marker.state.name!=='gravity')&&aligned,[field.mesh,sea,shore,...edges.map(e=>e.wall),...views.values()]);
+      if(lifted){
+        const tip=marker.gun.localToWorld(new T.Vector3(0,0,-.81));
+        const end=new T.Vector3().copy(lifted);
+        beam.visible=true;beam.position.lerpVectors(tip,end,.5);
+        beam.scale.set(.055,.055,tip.distanceTo(end));beam.lookAt(end);
+      }
       if(marker.state.shots!==oldCount)pending=false;
       if(armed){
         sight.hidden=!aimPoint;
@@ -935,10 +1017,14 @@ Studio.start(({scene,camera,random})=>{
         playerUI();
       }
     }
+    output.dataset.tool=armed?marker.state.name:'hands';
+    output.dataset.lifted=lifted?.id??'';
+    output.dataset.washed=marker.state.washed;
     output.dataset.paintShots=marker.state.shots;
     output.dataset.hits=marker.state.hits;
     const status=(paused?'Paused  ·  ':'')+(armed?
-      marker.state.shots+' fired  ·  '+marker.state.hits+(marker.state.hits===1?' splat':' splats'):
+      ({paint:marker.state.shots+' fired  ·  '+marker.state.hits+' hits',water:marker.state.washed+' marks washed',
+        demolition:fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'),gravity:lifted?'Gravity · locked':'Gravity · ready'})[marker.state.name]:
       shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'));
     if(output.textContent!==status)output.textContent=status;
     if(location.search.includes('inspect')){

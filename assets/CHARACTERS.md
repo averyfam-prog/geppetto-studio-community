@@ -208,6 +208,27 @@ while the pose eases into changes. Use the returned player.state for grounded,
 vertical velocity (vy), floor height and crouched status. Jump triggers on press.
 Release before the next jump. A low ceiling keeps the player crouched until clear.
 
+### Arcade equipment
+
+Select a tool in Player mode with the buttons or keys 1–4. Paintball marks surfaces. Water washes nearby paint off the struck mesh. Demolition knocks loose objects away, breaks supports and digs near the ground. With Gravity, tap a loose object to lift it, walk, then tap a target to launch it. Hands drops it.
+
+~~~js
+const gear=Studio.equipment({player,scene,
+  presets:{water:{interval:4,radius:1.5},demolition:{force:60}},
+  onImpact(spec,hit){
+    if(spec.name==='demolition')blast(hit.point,spec.radius,spec.force);
+  }
+});
+gear.select('water');
+gear.equip(true);
+// After player.step, once per 60 Hz tick
+gear.step(aimPoint,triggerHeld,surfaces);
+~~~
+
+Equipment presets override paint, water, demolition or gravity. Use interval (3–120 ticks), speed (0.05–32 world units per tick), size (0.01–0.5 visual radius) and color (numeric RGB). Water and demolition use radius (0.1–8). Demolition and gravity pass force (1–250) to game logic. Each shot keeps its settings in flight. Paint uses a rotating ink palette.
+
+The rig handles firing, impacts, paint and washing. Supply onImpact(spec,hit) for game rules such as blast damage or lifting a body. Optional onFire(spec,target) can return true to consume a shot, for example when launching a lifted body. The playground template implements both callbacks. Use a single trigger pulse for Gravity. Reset returns to paint and clears active effects. Call dispose when finished.
+
 ### Paintball marker
 
 Select Paintball or press G in the playground. Walk using the stick or WASD. Tap to fire, hold and drag for sustained fire, or use Fire to shoot ahead. Choose Hands to resume pickup. Reset clears the paint. The paint is cosmetic. A hit follows a moving mesh, but large marks may extend past sharp edges.

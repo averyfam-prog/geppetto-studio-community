@@ -1,4 +1,4 @@
-﻿// A two-handed arcade paint marker for Studio bipeds. All timing is in 60 Hz ticks.
+﻿// Two-handed arcade equipment for Studio bipeds. All timing is in 60 Hz ticks.
 import {Group,Mesh,MeshStandardMaterial,MeshBasicMaterial,Vector3,Quaternion,Matrix3,
   Matrix4,BoxGeometry,CylinderGeometry,SphereGeometry,Raycaster,Shape,ShapeGeometry,
   DoubleSide,MathUtils} from 'three/webgpu';
@@ -36,7 +36,27 @@ function blot(){
   return new ShapeGeometry(shape);
 }
 
-export function paintball({player,scene,interval=9,limit=80}){
+export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=()=>{},onFire=()=>false}){
+  const defaults={
+    paint:{interval,speed:.52,size:.095,color:0xff9520},
+    water:{interval:3,speed:.64,size:.08,color:0x20cfff,radius:1.1},
+    demolition:{interval:32,speed:.38,size:.19,color:0xff6611,radius:2,force:75},
+    gravity:{interval:12,speed:24,size:.11,color:0xc47aff,force:14}
+  };
+  const specs=new Map();
+  for(const key of Object.keys(presets))if(!Object.hasOwn(defaults,key))throw Error('Unknown equipment '+key);
+  for(const [name,base] of Object.entries(defaults)){
+    const spec={...base,...presets[name],name};
+    for(const [key,min,max] of [['interval',3,120],['speed',.05,32],['size',.01,.5],
+      ['color',0,0xffffff],['radius',.1,8],['force',1,250]]){
+      if(!(key in spec))continue;
+      const v=spec[key];
+      if(!Number.isFinite(v)||v<min||v>max||(['interval','color'].includes(key)&&!Number.isInteger(v)))
+        throw RangeError('Invalid '+name+' '+key);
+    }
+    specs.set(name,Object.freeze(spec));
+  }
+  let current=specs.get('paint');
   if(!player?.joints?.leftHand||!player.joints.rightHand)throw Error('Paintball requires a biped');
   if(!Number.isInteger(interval)||interval<3||interval>120||!Number.isInteger(limit)||limit<1||limit>256)
     throw RangeError('Use interval 3..120 and limit 1..256');
@@ -45,7 +65,7 @@ export function paintball({player,scene,interval=9,limit=80}){
   gun.visible=false;
   const cube=new BoxGeometry(),tube=new CylinderGeometry(1,1,1,12),round=new SphereGeometry(1,12,8);
   const ink=[0xff2077,0x04e4ff,0xc2fa20,0x902aff].map(color=>new MeshBasicMaterial({color,side:DoubleSide}));
-  const dark=new MeshStandardMaterial({color:0x182438}),shell=new MeshStandardMaterial({color:0xff9520});
+  const dark=new MeshStandardMaterial({color:0x182438}),shell=new MeshStandardMaterial({color:current.color});
   const trim=new MeshStandardMaterial({color:0xfff3c2});
   function part(geo,material,x,y,z,w,h,d){
     const m=new Mesh(geo,material);
@@ -60,7 +80,7 @@ export function paintball({player,scene,interval=9,limit=80}){
   part(cube,dark,0,-.115,-.21,.12,.14,.15);
   part(tube,dark,0,0,-.49,.064,.46,.064);
   part(tube,trim,0,0,-.58,.074,.07,.074);
-  part(tube,shell,0,0,-.73,.092,.14,.092);
+  const muzzle=part(tube,shell,0,0,-.73,.092,.14,.092);
   part(tube,dark,0,0,.28,.108,.23,.108);
   part(round,dark,0,.19,.02,.145,.126,.23);
   const hopper=part(round,ink[0],0,.232,.02,.148,.106,.227);
@@ -72,8 +92,18 @@ export function paintball({player,scene,interval=9,limit=80}){
   });
   const balls=[],marks=[],spray=[],shape=blot();
   const ray=new Raycaster(),normalMatrix=new Matrix3();
-  const state={shots:0,hits:0,aim:0,kick:0};
+  const accents=new Map([...specs].map(([k,s])=>[k,new MeshBasicMaterial({color:s.color})]));
+  const state={name:'paint',washed:0,shots:0,hits:0,aim:0,kick:0};
   let cooldown=0;
+  function select(name){
+    if(!specs.has(name))throw Error('Unknown equipment '+name);
+    current=specs.get(name);
+    state.name=name;
+    shell.color.setHex(current.color);
+    const width=Math.max(.092,current.size*.92);
+    muzzle.scale.set(width,name==='water'?.24:.14,width);
+    hopper.material=name==='paint'?ink[state.shots%ink.length]:accents.get(name);
+  }
   function equip(on){
     gun.visible=on;state.aim=state.kick=cooldown=0;
     // The normal locomotion pass owns X and Z angles.
@@ -88,12 +118,26 @@ export function paintball({player,scene,interval=9,limit=80}){
     m.material=material;m.visible=true;
     return m;
   }
-  function splat(hit,material){
+  function impact(hit,material,spec){
     state.hits++;
     const n=hit.face.normal.clone().applyNormalMatrix(normalMatrix.getNormalMatrix(hit.object.matrixWorld));
     const q=new Quaternion().setFromUnitVectors(front,n);
     q.multiply(new Quaternion().setFromAxisAngle(front,state.hits*2.4));
     const position=hit.point.clone().addScaledVector(n,.012);
+    onImpact(spec,hit);
+    if(spec.name==='paint')addMark(hit,material,position,q);
+    if(spec.name==='water'){
+      for(let i=marks.length-1;i>=0;i--){
+        const mark=marks[i],{surface,local}=mark.userData;
+        if(surface!==hit.object)continue;
+        const point=vec().setFromMatrixPosition(local).applyMatrix4(surface.matrixWorld);
+        if(point.distanceTo(position)>spec.radius)continue;
+        mark.removeFromParent();marks.splice(i,1);state.washed++;
+      }
+    }
+    burst(position,q,material,spec);
+  }
+  function addMark(hit,material,position,q){
     const mark=marks.length<limit?new Mesh(shape,material):marks.shift();
     // Keep the newest colour on top without coplanar depth flicker.
     mark.renderOrder=100+state.hits;
@@ -104,12 +148,19 @@ export function paintball({player,scene,interval=9,limit=80}){
     mark.userData.surface=hit.object;
     mark.userData.local=new Matrix4().copy(hit.object.matrixWorld).invert().multiply(mark.matrix);
     scene.add(mark);marks.push(mark);
-    for(let i=0;i<8;i++){
+  }
+  function burst(position,q,material,spec){
+    const blast=spec.name==='demolition';
+    for(let i=0;i<(blast?32:8);i++){
       const m=particle(spray,64,material);
       if(!m)break;
       m.position.copy(position);m.scale.setScalar(.04+(i%3)*.016);
       m.userData.v=vec(Math.sin(i*2.4)*.06,Math.cos(i*2.4)*.06,.046).applyQuaternion(q);
-      m.userData.life=12;
+      if(blast){
+        m.scale.multiplyScalar(2.8);
+        m.userData.v.multiplyScalar(spec.radius*(.36+i%5*.25));
+      }
+      m.userData.life=blast?22:12;
     }
   }
   function animate(target,trigger){
@@ -120,15 +171,16 @@ export function paintball({player,scene,interval=9,limit=80}){
     gun.position.set(.095,origin.y-.26+aim*.31,-.29);
     const slope=Math.atan2(point.y-gun.position.y,Math.max(.2,-point.z-gun.position.z));
     const fire=trigger&&target&&aim===1&&!cooldown;
-    if(fire){state.kick=1;cooldown=interval;}
+    if(fire){state.kick=1;cooldown=current.interval;}
     gun.rotation.set(-.49*(1-aim)+aim*clamp(slope,-1.2,1.1)+.15*state.kick,
       .42*(1-aim),-.16*(1-aim));
     gun.position.z+=state.kick*.085;
-    hopper.material=ink[state.shots%ink.length];
+    if(current.name==='paint')hopper.material=ink[state.shots%ink.length];
     sight.material=state.kick>.55?hopper.material:trim;
     grip(joints,1,gun.localToWorld(vec(0,-.14,.09)));
     grip(joints,-1,gun.localToWorld(vec(-.06,-.115,-.21)));
     if(fire){
+      if(onFire(current,target)){state.shots++;return;}
       const m=particle(balls,16,hopper.material);
       if(m){
         const tip=gun.localToWorld(vec(0,0,-.81));
@@ -136,7 +188,13 @@ export function paintball({player,scene,interval=9,limit=80}){
         m.position.copy(gun.getWorldPosition(vec()));
         m.userData.direction=target.clone().sub(m.position).normalize();
         m.userData.first=Math.min(.81,tip.distanceTo(m.position));
-        m.userData.life=44;m.scale.setScalar(.095);state.shots++;
+        m.userData.spec=current;
+        m.userData.life=Math.ceil(23/current.speed);
+        m.scale.setScalar(current.size);
+        if(current.name==='water'){
+          m.quaternion.setFromUnitVectors(front,m.userData.direction);
+          m.scale.z=current.speed*current.interval*.52;
+        }state.shots++;
       }
     }
   }
@@ -149,10 +207,10 @@ export function paintball({player,scene,interval=9,limit=80}){
     for(const m of balls)if(m.visible){
       const p=m.userData;
       ray.set(m.position,p.direction);
-      ray.far=.52+p.first;
+      ray.far=p.spec.speed+p.first;
       p.first=0;
       const hit=ray.intersectObjects(surfaces,true)[0];
-      if(hit){splat(hit,m.material);m.visible=false;}
+      if(hit){impact(hit,m.material,p.spec);m.visible=false;}
       else{
         m.position.addScaledVector(p.direction,ray.far);
         if(--p.life<=0)m.visible=false;
@@ -173,7 +231,7 @@ export function paintball({player,scene,interval=9,limit=80}){
     }
   }
   function reset(){
-    equip(false);
+    equip(false);select("paint");state.washed=0;
     for(const m of marks)m.removeFromParent();
     marks.length=0;state.shots=state.hits=0;
     for(const m of [...balls,...spray])m.visible=false;
@@ -183,7 +241,9 @@ export function paintball({player,scene,interval=9,limit=80}){
     reset();
     gun.removeFromParent();
     for(const m of [...balls,...spray])m.removeFromParent();
-    for(const resource of [cube,tube,round,shape,dark,shell,trim,...ink,...paint])resource.dispose();
+    for(const resource of [cube,tube,round,shape,dark,shell,trim,...ink,...paint,...accents.values()])resource.dispose();
   }
-  return {gun,state,equip,step,reset,dispose};
+  return {gun,state,select,equip,step,reset,dispose};
 }
+
+export const paintball=equipment;

@@ -2,7 +2,42 @@
 import assert from 'node:assert/strict';
 import {Scene,Mesh,MeshBasicMaterial,BoxGeometry,Vector3} from 'three/webgpu';
 import {player} from './character.js';
-import {paintball} from './paintball.js';
+import {equipment,paintball} from './paintball.js';
+
+test('equipment keeps in-flight settings and washes only nearby paint',()=>{
+  const {scene,hero,wall,marker,run}=range();
+  run(7,true,true);
+  marker.select('water');
+  run(15);
+  assert.equal(scene.children.filter(o=>o.userData.surface===wall).length,1);
+  run(1,true,true);
+  run(14);
+  assert.equal(marker.state.washed,1);
+  assert.equal(scene.children.filter(o=>o.userData.surface===wall).length,0);
+  assert.throws(()=>marker.select('missing'));
+  marker.reset();
+  assert.equal(marker.state.name,'paint');
+  assert.equal(marker.state.washed,0);
+  marker.dispose();hero.dispose();
+});
+
+test('custom equipment cadence and force reach the impact callback',()=>{
+  const {scene,hero,wall,marker}=range();
+  marker.dispose();
+  const opts={scene,player:hero};
+  assert.throws(()=>equipment({...opts,presets:{water:{speed:NaN}}}),RangeError);
+  assert.throws(()=>equipment({...opts,presets:{gravity:{interval:0}}}),RangeError);
+  const impacts=[];
+  const gear=equipment({...opts,presets:{demolition:{interval:8,force:35,speed:10}},
+    onImpact:(spec,hit)=>impacts.push([spec.force,hit.object===wall])});
+  gear.select('demolition');gear.equip(true);
+  for(let i=0;i<15;i++){
+    hero.step(1/60);
+    gear.step(new Vector3(0,1.4,-4),true,[wall]);
+  }
+  assert.deepEqual(impacts,[[35,true],[35,true]]);
+  gear.dispose();hero.dispose();
+});
 
 function range(){
   const scene=new Scene(),hero=player({character:{meshMode:'adventure',height:2,reach:1.12}});
