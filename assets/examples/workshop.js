@@ -161,7 +161,13 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       <small>Saved copies stay in this browser. Export the character to use it in another project.</small>
     </section>
     <section hidden id="create">
-      <div class="row"><button id="sketchMode">Draw</button><button id="promptMode">Describe</button><button id="testMode">Examples</button></div>
+      <div class="row"><button id="sketchMode">Draw</button><button id="promptMode">Describe</button><button id="testMode">Examples</button><button id="editMode">Edit</button></div>
+      <div class="column" id="editingTools" hidden>
+        <label>Edit current character<input id="editText" type="text" maxlength="240" placeholder="Add a red scarf" enterkeyhint="done"></label>
+        <div class="row"><button id="editActive" class="primary">Apply edit</button><button id="undoEdit" disabled>Undo edit</button></div>
+        <div class="row"><button data-edit="add a red scarf">Red scarf</button><button data-edit="make the hair longer">Longer hair</button><button data-edit="add glasses">Glasses</button></div>
+        <small>Try “give her blue eyes and a smile”, “add a green hat” or “remove the cape”. Edits run on this device.</small>
+      </div>
       <div class="column" id="words" hidden>
         <textarea id="brief" maxlength="360" placeholder="A stocky blue robot with gold trim and a big head"></textarea>
         <label><input type="checkbox" id="modify" style="width:18px;height:18px;vertical-align:middle"> Keep my current proportions</label>
@@ -194,7 +200,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       </div>
       <div class="column" id="results" hidden></div>
       <small id="drawingHint">Draw one full figure with separate feet on plain paper. People face forward, animals face sideways. Fit sketch runs on this device. Crop to one pose from a sheet.</small>
-      <small>Offline pattern matching estimates proportions and fits an existing rig. It does not trace clothing or identify a species.</small>
+      <small>Fit sketch estimates proportions. Use Edit to change the current character.</small>
     </section>
   </aside>`;
   document.body.classList.add('workshop','editing');
@@ -397,6 +403,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       if(typeof value[k]!=='string'||!/^#[0-9a-f]{6}$/i.test(value[k]))throw Error('Invalid color.');
       spec[k]=value[k];
     }
+    if(value.details!==undefined)spec.details=tools.details(value.details);
     return spec;
   }
   function notice(message){$('#notice').textContent=message;}
@@ -485,8 +492,8 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     const h=body.height;
     const fit=Math.max(pane.clientHeight<240?1.4:1,ratio*9/16,(animal()?1.55:.82)/ratio);
     const span=(animal()?1.38:1.62)+h*.68+(names().indexOf(action)===6 ? .44:0);
-    const d=span*fit/zoom;
-    const y=h*(names().indexOf(action)===6 ? .67:.48);
+    const d=span*fit*(body.details?.antlers?1.22:body.details?.hat?1.09:1)/zoom;
+    const y=h*(names().indexOf(action)===6 ? .67:body.details?.antlers ? .59:.48);
     camera.position.set(d*Math.cos(tilt)*Math.sin(angle),y+d*Math.sin(tilt),-d*Math.cos(tilt)*Math.cos(angle));
     camera.lookAt(0,y,0);
   }

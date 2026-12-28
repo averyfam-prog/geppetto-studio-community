@@ -128,7 +128,11 @@ Studio.start(({scene,camera,random})=>{
   floor.visible=false;
   const bench=new T.Group();
   scene.add(bench,floor);
-  let active,shade,selection=0;
+  let active,shade,selection=0,framing=1;
+  function follow(dt,snap){
+    const scale=1+(framing-1)*(window.innerWidth<window.innerHeight?1:.52);
+    active.follow(camera,dt,{snap,distance:3.6*scale,lift:1.15*scale});
+  }
   const walker=Studio.character(), runner=Studio.character({skeleton:'quadruped'});
   for(const [rig,x] of [[walker,-1],[runner,1]]){
     const base=new T.Mesh(new T.CylinderGeometry(1,1,.1,48),
@@ -153,7 +157,9 @@ Studio.start(({scene,camera,random})=>{
         ...(next===2?{walk:.85,run:4.1}:{})});
       shade=shadow(active,next===2);
       scene.add(active.group);
-      active.follow(camera,0,{snap:true,lift:1.15});
+      // Reserve room for wide silhouettes on portrait displays.
+      framing=spec?Math.max(1,spec.height*(spec.details?.wings?1.14:spec.details?.cape?1:.78)):1;
+      follow(0,true);
     }else{
       active=null;
       camera.position.set(0,1.65,-4.2);
@@ -183,7 +189,7 @@ Studio.start(({scene,camera,random})=>{
       const pos=active.group.position;
       shade.position.y=.012+active.state.floor-pos.y;
       shade.visible=Math.abs(ground(pos.x,pos.z+.35)-ground(pos.x,pos.z-.35))<.03;
-      active.follow(camera,dt,{snap:changed||keys.has('KeyR'),lift:1.15});
+      follow(dt,changed||keys.has('KeyR'));
       const compact=window.innerHeight<430||matchMedia('(pointer:coarse)').matches;
       const message=pos.z>-2.2?(compact?'Drag to turn · Push stick fully to run':'WASD move · Q/E turn · Shift run · Space jump · C duck'):
         pos.z>-4.5?'Jump over the log':pos.z>-10?'Follow the trail uphill':

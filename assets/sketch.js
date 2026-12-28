@@ -19,6 +19,64 @@ export function sketchTools(){
     teal:'#16786f',blue:'#336ed0',navy:'#293e64',purple:'#9059cd',violet:'#7854ca',pink:'#dc7097',
     black:'#252434',white:'#f9f4e6',cream:'#ffe7c5',silver:'#a8b2bf',gray:'#727782',grey:'#727782',
     brown:'#86543d',cyan:'#4adbe0',turquoise:'#26bbac',mint:'#71dbc2',tan:'#c99c6c',rust:'#b94b2c'};
+  const items='hair hat scarf glasses mask cape wings backpack dress boots vest beard eyes antenna antlers mane helmet spots star pole belt pants coat'.split(' ');
+  function details(input){
+    if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Check character details.');
+    const out={};
+    for(const [key,value] of Object.entries(input)){
+      if(items.includes(key)&&typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value))out[key]=value;
+      else if(['smile','fluffy','longNeck'].includes(key)&&value===true)out[key]=true;
+      else if(key==='hairLength'&&[1,2,3].includes(value))out[key]=value;
+      else throw Error('Check character details.');
+    }
+    return out;
+  }
+  function edit(text,source){
+    const original=source.details??(source.style==='explorer'?{scarf:source.accent,backpack:'#754233'}:
+      source.style==='horse'?{mane:source.accent}:{});
+    const body={...source},d={...original},traits=[];
+    const defaults={hair:'#543225',eyes:'#286d91',scarf:'#d4383d',hat:'#aa7042',beard:'#543225',
+      glasses:'#241c28',boots:'#643624',mask:'#aa283c',cape:'#c53144',wings:'#72ccbf',mane:'#502d20',
+      backpack:'#855234',star:'#ffcb30',helmet:'#d4e6f2',antlers:'#76472c',pole:'#9a6637'};
+    const animal=body.skeleton==='quadruped';
+    const aliases={spectacles:'glasses',antennae:'antenna',shoes:'boots',shirt:'coat',fur:'coat',jacket:'coat',
+      trousers:'pants',smiling:'smile',smilingface:'smile',pack:'backpack',moustache:'beard',cap:'hat',eye:'eyes'};
+    for(const phrase of text.toLowerCase().replace(/walking (stick|staff)/g,'pole').split(/[,;.]|\band\b|\bthen\b/)){
+      const words=phrase.match(/#[a-f0-9]{6}\b|[a-z]+/g)||[];
+      const keys=words.map(w=>Object.hasOwn(aliases,w)?aliases[w]:w)
+        .filter(k=>items.includes(k)||k==='smile'||k==='fluffy');
+      if(!keys.length)continue;
+      const remove=/\b(remove|delete|without|no|take off|lose)\b/.test(phrase);
+      const color=words.find(w=>w.startsWith('#')||Object.hasOwn(palette,w));
+      const hex=palette[color]||color;
+      for(let k of new Set(keys)){
+        if(k==='hair'&&animal)k='mane';
+        if(animal&&['dress','pants','star','vest','pole','belt'].includes(k))continue;
+        if(!animal&&['spots','mane','fluffy'].includes(k))continue;
+        if(remove){
+          if(k==='coat')continue;
+          delete d[k];
+          if(k==='mane')delete d.hair;
+          if(k==='hair'||k==='mane')delete d.hairLength;
+          traits.push('removed '+k);continue;
+        }
+        if(k==='hair'||k==='mane'){
+          const n=d.hairLength||1;
+          d.hairLength=/\blonger\b/.test(phrase)?Math.min(3,n+1):/\bshorter\b/.test(phrase)?Math.max(1,n-1):
+            /\blong\b/.test(phrase)?3:/\bshort\b/.test(phrase)?1:n;
+        }
+        if(k==='coat'){
+          if(!hex)continue;
+          body.color=hex;
+        }
+        if(k==='smile'||k==='fluffy')d[k]=true;
+        else d[k]=hex||d[k]||defaults[k]||body.accent;
+        traits.push(k==='hair'?['','short hair','shoulder-length hair','long hair'][d.hairLength]:k);
+      }
+    }
+    if(traits.length)body.details=d;
+    return {body,traits};
+  }
   function describe(text,source){
     const s=text.trim().toLowerCase().replace(/[-–]/g,' ').replace(/long legged/g,'long legs').replace(/short legged/g,'short legs');
     const traits=[];
@@ -59,6 +117,11 @@ export function sketchTools(){
     const colors=s.match(/#[a-f0-9]{6}\b|\b[a-z]+\b/g)?.filter(c=>c.startsWith('#')||Object.hasOwn(palette,c))??[];
     if(colors.length){body.color=palette[colors[0]]??colors[0];traits.push(colors[0]);}
     if(colors[1]){body.accent=palette[colors[1]]??colors[1];traits.push(colors[1]);}
+    const extras=edit(text,body);
+    if(extras.traits.length){
+      body.details=extras.body.details;
+      traits.push(...extras.traits);
+    }
     return {body,traits};
   }
 
@@ -189,5 +252,5 @@ export function sketchTools(){
       legFraction:clip(legFraction,0,1),bounds:{x0,x1,y0,y1},split:y0+Math.floor(split*H),
       feet:legRow.map(([l,r])=>[(l+r)/2,y0+rows.indexOf(legRow)])};
   }
-  return {read,describe,styles,preset};
+  return {read,describe,styles,preset,edit,details};
 }

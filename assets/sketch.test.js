@@ -65,3 +65,47 @@ test('leg fit depends on pixel geometry and supports an explicit correction',()=
   assert.ok(read(raster([[10,30,133,30]])).error);
   assert.throws(()=>read({width:40,height:30,data:[]}));
 });
+
+test('edits compose without changing the starting player, paint or proportions',()=>{
+  const {edit,details}=sketchTools();
+  const start={...preset('explorer'),width:1.17,details:{hair:'#885533',cape:'#aa4455'}};
+  const first=edit('add a red scarf',start).body;
+  const second=edit('make the hair longer and add blue eyes',first).body;
+  assert.equal(first.details.scarf,'#c7443c');
+  assert.equal(first.details.hairLength,undefined);
+  assert.equal(start.details.scarf,undefined);
+  assert.equal(second.details.hairLength,2);
+  assert.equal(second.details.hair,start.details.hair);
+  assert.equal(second.details.eyes,'#336ed0');
+  assert.equal(second.color,start.color);
+  assert.equal(second.width,start.width);
+  const third=edit('remove the cape',second).body;
+  assert.equal(third.details.cape,undefined);
+  assert.equal(third.details.scarf,first.details.scarf);
+  assert.deepEqual(details(JSON.parse(JSON.stringify(third.details))),third.details);
+  assert.throws(()=>details({hat:'red'}));
+  assert.throws(()=>details({hairLength:78}));
+  assert.throws(()=>details({geometry:'mesh'}));
+  assert.equal(edit('a red scarf',preset('dog')).body.skeleton,'quadruped');
+});
+
+test('contoured limbs deform and decorative geometry is released on disposal',()=>{
+  const {edit}=sketchTools();
+  for(const style of Object.keys(styles)){
+    const spec=edit('add a red scarf, blue eyes, brown hair, a smile, green wings and a gold star',preset(style)).body;
+    const p=player({character:spec});
+    const geometries=new Set(),released=new Set();
+    p.group.traverse(node=>{
+      if(node.isMesh)geometries.add(node.geometry);
+    });
+    for(const geometry of geometries)geometry.addEventListener('dispose',()=>released.add(geometry));
+    const skin=p.joints.leftShoulder??p.joints.leftRearHip;
+    const surface=skin.children.find(n=>n.isMesh).geometry.attributes.position;
+    const rest=surface.array.slice();
+    for(let i=0;i<22;i++)p.step(1/60,{forward:1,sprint:true});
+    if(style!=='robot')assert.notDeepEqual(surface.array,rest);
+    for(const geometry of geometries)assert.ok(geometry.attributes.normal.array.every(Number.isFinite));
+    p.dispose();
+    assert.equal(released.size,geometries.size);
+  }
+});

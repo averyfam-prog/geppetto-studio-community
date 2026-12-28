@@ -2,7 +2,8 @@
 
 Use `Studio.player` for third-person movement over terrain. Use
 `Studio.character` directly for a pose preview or an NPC driven by existing logic.
-Both create a hierarchy of rigid three.js groups with articulated limbs. They
+Both use three.js joints. Organic limbs share a continuous surface across each
+elbow or knee with blended rotations near the bend. Both rigs
 generate their own joints from proportions. The workshop can estimate these
 proportions from sketches and short descriptions. Mesh import is unsupported.
 
@@ -39,7 +40,8 @@ initializing the project. Existing game entries stay independent.
 Open **Create** in a fresh workshop. Previously initialized projects keep their
 own source. Input is processed in the browser. No model, upload or external API
 is required. Fit produces an editable character definition using a supported
-rig. The input pose, clothing, equipment and facial details are not reconstructed.
+rig. The Workshop approximates details with a set of modeled parts. It does not
+copy the exact pose or generate arbitrary clothing meshes.
 
 - **Draw** a single whole figure with space between its feet. Use a front view
   for two legs or a side view for four. Expand gives a bigger pad, ink colors
@@ -51,7 +53,7 @@ rig. The input pose, clothing, equipment and facial details are not reconstructe
 - **Ask Geppetto** appears only in a vision-enabled HTTPS preview. Tapping
   sends the current 320 by 240 canvas, including any visible photo background,
   to the library and its LAN vision model. Crop first. The suggested style sets
-  the rig family. Local measurements supply the proportions. Fit sketch and
+  the rig family. The model can also suggest visible details and colors. Local measurements supply the proportions. Fit sketch and
   Run tests always use the offline reader. Try on trail plays the current fit.
 - **Review** the leg count. Choose 2 legs or 4 legs if automatic fitting fails.
   Slide Hip line to change leg length. Choose a compatible style, then refine
@@ -68,6 +70,15 @@ rig. The input pose, clothing, equipment and facial details are not reconstructe
   Run tests compares the proposed family with the expected family. A question
   mark indicates mixed evidence. This is a heuristic warning, not a probability.
   Edit drawing copies a sample to the pad. Test labels are only used for scoring.
+- **Edit** changes the active body in place. Try “add a red scarf”, “make the
+  hair longer”, “add blue eyes and a smile”, “give her a green hat”, “add a
+  mask and cape” or “remove the wings”. Use commas or “and” for separate
+  edits. Undo steps back through edits in this session. The offline parser
+  supports named colors and six-digit hex. Available parts include glasses,
+  beard, backpack, vest, belt, boots, pants, dress, helmet, antenna, walking
+  stick, star, antlers, mane, spots and a fluffy tail. Some are body-specific.
+  Edits are stored under details on the character. Accessories follow joints
+  and can intersect in extreme poses. Select a new example to start over.
 - **Save** stores the rig parameters. The source drawing, reference image and
   text are not stored with the rig. Keep a separate copy if needed.
 

@@ -215,7 +215,8 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
     say(msg+' · '+legs+' legs'+compare+'. '+guess.count+' separate marks in the lower band. Orange line = hip estimate.',!manual&&(miss||guess.uncertain));
   }
   const cached=typeof workshopVision==='function'?workshopVision():{};
-  function applyVision(style,pixels,local,source){
+  function applyVision(fit,pixels,local,source){
+    const {style,details={}}=typeof fit==='string'?{style:fit}:fit;
     const preset=tools.preset(style);
     const guess=tools.read(pixels,preset.skeleton);
     if(guess.error){say(guess.error,true);return;}
@@ -229,6 +230,8 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
       body.color=example&&style==='explorer'?swatches[index%swatches.length]:preset.color;
     }
     Object.assign(body,{style,height:preset.height,accent:preset.accent});
+    body.details=tools.details(details);
+    if(details.coat)body.color=details.coat;
     $('#force').value='auto';
     result=guess;
     $('#hip').value=Math.round((1-guess.legFraction)*100);
@@ -256,10 +259,10 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
         const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/octet-stream'},
           body:pixels.data,redirect:'error',signal:AbortSignal.timeout(35000)});
         if(!response.ok)throw Error();
-        const {style}=await response.json();
+        const fit=await response.json();
         if(!current())return;
-        if(!Object.hasOwn(tools.styles,style)){say('No clear character. Try cropping to one figure.',true);return;}
-        applyVision(style,pixels,local,'Vision');
+        if(!Object.hasOwn(tools.styles,fit.style)){say('No clear character. Try cropping to one figure.',true);return;}
+        applyVision(fit,pixels,local,'Vision');
       }catch{
         if(current())say('Vision unavailable. Fit sketch still works offline.',true);
       }finally{
@@ -298,7 +301,7 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
       if(token!==revision)return;
       paintExample(pen,index,img);
       const style=cached[gallery.options[index].text];
-      if(!Object.hasOwn(tools.styles,style)){fit();return;}
+      if(!Object.hasOwn(tools.styles,style?.style??style)){fit();return;}
       invalidate();
       const pixels=snapshot();
       applyVision(style,pixels,tools.read(pixels),'Saved vision fit');
@@ -349,13 +352,39 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
   let idea=0;
   $('#brief').value=ideas[0];
   function describe(){
+    const request=$('#brief').value.trim();
+    if(/^(?:please )?(?:add|give|remove|take off|make|change|put|delete)\b/i.test(request)&&tools.edit(request,getBody()).traits.length){
+      change('Edit');editBox.value=request;editActive();return;
+    }
     const {body,traits}=tools.describe($('#brief').value,$('#modify').checked?getBody():null);
     if(!traits.length){say('Try a supported character, size or color.',true);return;}
     result=null;use(body);say('Matched · '+traits.join(' · '));
   }
   $('#makeText').onclick=describe;
   $('#idea').onclick=()=>{idea=(idea+1)%ideas.length;$('#brief').value=ideas[idea];describe();};
-  const modes={Draw:$('#sketchMode'),Describe:$('#promptMode'),Examples:$('#testMode')};
+  const editBox=$('#editText'),history=[];
+  function editActive(){
+    const current=getBody(),name=$('#name').value;
+    const {body,traits}=tools.edit(editBox.value,current);
+    if(!traits.length){say('Try “add a red scarf”, “make the hair longer” or “remove the hat”.',true);return;}
+    history.push({body:{...current},name});
+    if(history.length>20)history.shift();
+    invalidate();apply(body,name);
+    $('#undoEdit').disabled=false;
+    say('Updated '+name+' · '+traits.join(' · '));
+    editBox.value='';editBox.blur();
+  }
+  $('#editActive').onclick=editActive;
+  editBox.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)editActive();};
+  $('#undoEdit').onclick=()=>{
+    const last=history.pop();
+    if(last){invalidate();apply(last.body,last.name);say('Undid last edit.');}
+    $('#undoEdit').disabled=!history.length;
+  };
+  for(const button of document.querySelectorAll('[data-edit]'))button.onclick=()=>{
+    editBox.value=button.dataset.edit;editActive();
+  };
+  const modes={Edit:$('#editMode'),Draw:$('#sketchMode'),Describe:$('#promptMode'),Examples:$('#testMode')};
   let own;
   function change(next){
     if(mode==='Draw')own=snapshot();
@@ -363,7 +392,9 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
     cropMode(false);$('#force').value='auto';
     for(const [key,el] of Object.entries(modes))el.setAttribute('aria-pressed',String(key===mode));
     $('#words').hidden=next!=='Describe';
-    $('#drawing').hidden=next==='Describe';
+    $('#editingTools').hidden=next!=='Edit';
+    $('#drawing').hidden=next==='Describe'||next==='Edit';
+    if(next!=='Edit'){history.length=0;$('#undoEdit').disabled=true;}
     $('#galleryRow').hidden=$('#trialTools').hidden=next!=='Examples';
     if(next!=='Examples'){$('#results').hidden=true;$('#runTrials').textContent='Run tests';}
     $('#drawTools').hidden=$('#drawingHint').hidden=next!=='Draw';

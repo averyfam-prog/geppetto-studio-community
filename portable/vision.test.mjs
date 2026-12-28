@@ -7,6 +7,8 @@ const origin='https://127.0.0.1:8443';
 
 test('vision output is limited to supported styles and a finite estimate',()=>{
   assert.deepEqual(parseFit('{"style":"cat","hipPercent":61.8,"extra":"text"}'),{style:'cat',hipPercent:62});
+  assert.deepEqual(parseFit('{"style":"explorer","hipPercent":52,"details":{"smile":true,"scarf":"#ff2233","hat":"invalid","other":2}}'),
+    {style:'explorer',hipPercent:52,details:{smile:true,scarf:'#ff2233'}});
   assert.deepEqual(parseFit('{"style":"unknown"}'),{style:'unknown'});
   for(const value of ['null','invalid','{"style":"wolf"}','{"style":"constructor","hipPercent":50}',
     '{"style":"robot","hipPercent":120}'])assert.throws(()=>parseFit(value));
