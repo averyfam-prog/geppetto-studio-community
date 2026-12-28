@@ -1,0 +1,17 @@
+name: Verify draft access
+on:
+  push:
+    branches: ['verify-desktop/v0.26.0-probe*']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check unreleased checksum manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/releases/501484129 --jq '[.draft,.tag_name]'
+          gh release download v0.26.0 -R "$GITHUB_REPOSITORY" -p SHA256SUMS.txt
+          wc -l SHA256SUMS.txt
