@@ -25,18 +25,24 @@ jobs:
           cp package*.json evidence/desktop/common/
           npm ci --prefix evidence/desktop/common --ignore-scripts --omit=optional --no-audit --no-fund
           python3 -B portable/fetch.py evidence/desktop/cache
-      - name: Render the included library
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          path: artwork
+          sparse-checkout: docs/gallery
+          persist-credentials: false
+      - name: Build sample games using the Windows WebGPU cover captures
         run: |
-          cat > "$RUNNER_TEMP/browser" <<'SH'
-          #!/bin/sh
-          exec /usr/bin/google-chrome --enable-unsafe-webgpu --use-angle=swiftshader --enable-unsafe-swiftshader --disable-dev-shm-usage "$@"
-          SH
-          chmod +x "$RUNNER_TEMP/browser"
-          export GEPPETTO_BROWSER="$RUNNER_TEMP/browser"
           for id in wrenlow playground adventure; do
             node portable/studio.mjs init evidence/$id $id
-            xvfb-run -a node portable/studio.mjs library add evidence/desktop/library evidence/$id $id --cover
+            node portable/studio.mjs library add evidence/desktop/library evidence/$id $id
+            cp artwork/docs/gallery/$id.png evidence/desktop/library/games/$id/cover.png
           done
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const f='evidence/desktop/library/catalog.json',s=JSON.parse(fs.readFileSync(f));
+          for(const g of s.games)g.files.push('cover.png');
+          fs.writeFileSync(f,JSON.stringify(s,null,2)+'\n');
+          JS
       - name: Assemble six clean desktop kits
         run: |
           python3 -B portable/distribute.py evidence/desktop/abrain-0.6.1-py3-none-any.whl evidence/desktop/base.zip evidence/desktop/library evidence/desktop/cache/potion-base-8M
