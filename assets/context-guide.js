@@ -14,7 +14,10 @@ export function passages(file,text){
     if(line.startsWith('~~~')||line.startsWith('\x60\x60\x60')){
       while(i<lines.length&&lines[i++].trim()!==line.slice(0,3)){}
       if(lines[i-1].trim()!==line.slice(0,3))throw Error('Unclosed example in '+file);
-    }else if(!/^[-*] /.test(line)){
+    }else if(/^[-*] /.test(line)){
+      // Keep indented instructions with their list item.
+      while(i<lines.length&&/^\s+\S/.test(lines[i]))i++;
+    }else{
       while(i<lines.length&&lines[i].trim()&&!/^(?:#|[-*] |\x60\x60\x60|~~~)/.test(lines[i]))i++;
     }
     const body=lines.slice(start,i).join('\n');
@@ -25,6 +28,10 @@ export function passages(file,text){
 }
 
 const topics=[
+  ['player third','const player = Studio.player(', 'Player axes range', "preset:'player'"],
+  ['character characters rig rigs animation biped bipeds','Studio.character({skeleton','local velocities in metres',"skeleton:'biped'"],
+  ['quadruped quadrupeds animal animals gallop trot fox wolf dog cat horse',"skeleton:'quadruped', style:",'Pick Body','local velocities in metres'],
+  ['workshop sketch sketches drawing drawings literal','Create a fresh workshop','**Concept ↔ Literal**','**Ask Geppetto**','**Save** opens Library'],
   ['village settlement explorer villages','Studio.village(', 'v.move(p,','v.step(dt,p)'],
   ['cottage buildings building house doorway','Studio.building(','v.move(p,'],
   ['villager villagers townsfolk','Studio.villager(','v.step(dt,p)'],
@@ -84,7 +91,7 @@ export function guide(args){
     if(aliases.split(' ').some(a=>words.includes(a)))
       refs.forEach((ref,i)=>anchors.set(ref,30-i*6));
   }
-  const all=['VILLAGE.md','ENVIRONMENT.md','WORLDS.md','WATER.md','DRIVE.md','AUDIO.md'].flatMap(file=>
+  const all=['VILLAGE.md','ENVIRONMENT.md','WORLDS.md','WATER.md','DRIVE.md','AUDIO.md','CHARACTERS.md'].flatMap(file=>
     passages(file,readFileSync(new URL(file,import.meta.url),'utf8')));
   for(const p of all){
     const body=terms(p.body), heading=terms(p.heading);

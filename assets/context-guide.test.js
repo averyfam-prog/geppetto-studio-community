@@ -2,6 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {guide,passages} from './context-guide.js';
 const pairs=[
+  ['third person player','player.step(dt','player.follow(camera'],
+  ['Studio.character','local velocities in metres'],
+  ['quadruped gallop',"skeleton:'quadruped'",'trotting'],
+  ['workshop sketch','init my-rigs workshop','Concept ↔ Literal','320'],
+  ['character workshop export JSON','Studio.player({character:spec})'],
   ['mouse click in isometric strategy','w.pick(', 'w.mapView('],
   ['flying over high ridges','w.profile(', 'minClearance'],
   ['docking at piers','w.landing('],
