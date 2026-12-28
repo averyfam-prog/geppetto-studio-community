@@ -6,7 +6,7 @@ import {zipSync} from 'fflate';
 import {root,version,browser} from './config.mjs';
 import {pack,catalog,select} from '../assets/library.js';
 
-export const templates={characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
+export const templates={playground:'assets/examples/playground.js',characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
   world:'assets/examples/world.js',wrenlow:'games/wrenlow-in-the-vale/entry.js'};
 export function init(folder,template='village'){
   if(!Object.hasOwn(templates,template))throw Error('Choose '+Object.keys(templates).join(', '));

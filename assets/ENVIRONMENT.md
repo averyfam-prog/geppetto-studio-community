@@ -86,3 +86,34 @@ agent.restore(saved);
 ~~~
 
 step accepts up to 1/30 second and returns live state, including mode, waypoint index, speed and yaw. reset() restores spawn. Save snapshots with configuration and replay inputs. Speed .01..500 m/s, accel .01..1000 m/s², turn .01..100 rad/s, arrive .001..10000 m, spacing 0..10000 m, sense 0..1e6 m, fov 0..2π, memory 0..3600 s. Choose arrival tolerance and turn rate for your speed. Large crowds need a spatial query for neighbors.
+## Arcade physics and support loss
+
+Use the playground template for a small throw and collapse study. Start in Player mode. Walk with the stick, WASD, arrows or by tapping sand. Tap a loose item to approach it or press Pick up for the nearest one. Carry it with movement controls. Tap a target to aim or use Throw to send it forward. Space or E performs the button action. Choose Sandbox for the original overview. Click or tap the island to throw. Keys 1–4 choose Rubber, Iron, Crater or Lift. Lift a fallen bridge section, pier block, crate or log on the sand and tap again to throw it. Space aims at the centre target. P pauses and R resets. Reset restores the starting terrain and bodies. Use Iron on trees, rocks and the launch pad. Throw into the sea for a splash. Crater cuts into the shoreline too. Aim Iron inside a crater to lob toward its floor. The newest twelve projectiles remain until broken, submerged or replaced.
+
+~~~js
+const sim = Studio.physics({gravity:18, ground:(x,z)=>0});
+sim.add({id:'post',material:'brick',fixed:true,x:0,y:1,z:0,size:[1,2,1]});
+sim.add({id:'beam',y:2.25,size:[3,.5,1],supports:['post']});
+sim.add({id:'ball',radius:.32,material:'iron',y:1,z:3,velocity:[0,2,-10]});
+// Call once per Studio update. Copy positions from sim.bodies to your meshes.
+const events = sim.step();
+~~~
+
+The playground opens in Village. Switching between Village and Bridge resets the layout. Player and Sandbox share the current scene. Try Demolition on a window, Gravity on the loose roof, or Flame on the timber cottage. The workshop has brick walls and a wooden roof. Windows shatter when hit hard enough or when their sills fall. Decorative trim travels with its parent piece. See building() in the playground template for the support order and independent roof halves.
+
+For a pitched roof, give a physics box an initial tilt in radians about Z (−π to π). Nonzero tilt enables a rotating box, even with no initial spin. Apply the resulting body.orientation quaternion to the visual group each tick. Support and damage rules are the same as for a level panel.
+
+~~~js
+sim.add({id:'wall',fixed:true,detach:true,size:[.3,2,3],y:1});
+sim.add({id:'roof',supports:['wall'],detach:true,size:[2,.2,3],tilt:.4,x:.8,y:2.5});
+~~~
+
+Physics bodies use string IDs, Y-up centre positions, full box size or a positive sphere radius, and XYZ velocity per second. Choose wood, brick, rubber or iron. Override mass (>0), bounce (0..1) or strength (>0, Infinity for unbreakable) on a body or via materials in Studio.physics. Start with rubber for rebound and iron for breaking supports. For craters, pass a ground function sampling the same Studio.relief patch you stamp and sync.
+
+Loose objects can opt into a hit limit with looseHits:3 in sim.add. Call sim.strike(id) for one damaging hit or sim.launch(id,[vx,vy,vz]) for a throw. The first hard collision of a throw counts once against each participating loose object. Further bounces and ordinary falls do not count. Read body.hitsLeft for remaining hits. At zero the body disappears and emits a break event with worn:true. Omit looseHits for ordinary impulse damage. Joint strength still controls initial collapse. The playground sets looseHits near the top of its template. Its appearance() helper uses hitsLeft to show a split after the first hit and branching cracks and chips on the last remaining hit. These surface textures move with the object and leave its collider unchanged. Structural damage can leave smaller cracks before release.
+
+Add fixed supports first. Set detach:true on fixed members to treat strength as joint strength. When the joint breaks or the last support fails, the original body becomes mobile and emits fall once. After release its joint takes no more damage. Optional looseHits still apply. In the playground, Lift highlights loose pieces and the shoreline keeps bridge debris available until reset. Losing the last listed support releases a body and its dependents. Call sim.damage(id, amount) to reduce strength or sim.remove(id) to remove a body. Each sim.step() advances 1/60 second and returns hit, break and fall events since the previous step. A hit has id, other (null for terrain), speed, impulse and the first body's centre. Above 3 units/s both bodies take impulse damage. Axis-aligned boxes use a vertical contact at the centre of the footprint. Spheres estimate the local slope with four height samples, project out along the normal and retain downhill motion under gravity. This approximates rolling without angular momentum. Four substeps reduce tunnelling but do not guarantee fast or thin collisions. Use small groups of boxes and spheres. There is no structural load distribution or automatic conversion of existing assets.
+
+For rotating boxes pass spin:[0,0,0] at creation. Set body.spin in world radians per second to impart a tumble. A zero vector still permits off-centre impacts to generate spin. Copy body.orientation (quaternion x,y,z,w) with mesh.quaternion.fromArray(body.orientation) each tick. Use body.extent for world axis-aligned half sizes. Keep body.half for the local dimensions. The solver uses box inertia, contact impulses and friction. Terrain uses corner contacts and edge contacts are approximate. Small residual motion is damped while supported. In the playground, each detached bridge piece can tumble, settle, be lifted at its resting angle and spin again when thrown.
+
+For pointer replay, return string commands from controls.actions in the standard preset. Include a sequence number and resolved world coordinates. Retain a command until the update reads it and ignore duplicates across batched ticks. See assets/examples/playground.js.

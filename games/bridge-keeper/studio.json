@@ -1,0 +1,10 @@
+{
+  "version": "v0.25.0",
+  "template": "playground",
+  "mode": "world",
+  "assets": [],
+  "music": null,
+  "name": "The Bridge Keeper's Debt",
+  "description": "Solve six island puzzles and relight the beacon.",
+  "controls": "Move with WASD or the stick. Select a tool and tap a target. Retry restarts the current trial."
+}

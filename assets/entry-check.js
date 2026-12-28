@@ -40,7 +40,7 @@ import {publishedTypes} from './api-types.js';
 export function worldWarnings(source){
   const code=source.replace(/\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60/g,
     s=>s.replace(/[^\n]/g,' '));
-  const known=new Set([...publishedTypes(),'MeshBasicNodeMaterial']);
+  const known=new Set([...publishedTypes(),'Raycaster','MeshBasicNodeMaterial']);
   const names=['Studio.THREE'];
   for(const alias of code.matchAll(/\bconst\s+(\w+)\s*=\s*Studio\.THREE\b(?!\s*\.)/g)) names.push(alias[1]);
   const hints=[];

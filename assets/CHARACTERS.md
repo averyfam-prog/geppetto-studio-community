@@ -208,6 +208,74 @@ while the pose eases into changes. Use the returned player.state for grounded,
 vertical velocity (vy), floor height and crouched status. Jump triggers on press.
 Release before the next jump. A low ceiling keeps the player crouched until clear.
 
+### Arcade equipment
+
+Select a tool in Player mode with the buttons or keys 1–6. Paintball marks surfaces. Water washes nearby paint off the struck mesh. Demolition knocks loose objects away, breaks supports and digs near the ground. With Gravity, tap a loose object to lift it, walk, then tap a target to launch it. Hands drops it. Hammer (5) swings toward a tap or straight ahead with Swing. Hold to repeat. Walk within reach to knock crates away, break supports or dent soil.
+
+~~~js
+const gear=Studio.equipment({player,scene,
+  presets:{flame:{radius:2},water:{interval:4,radius:2.75},demolition:{force:60}},
+  onImpact(spec,hit){
+    if(spec.name==='demolition')blast(hit.point,spec.radius,spec.force);
+  }
+});
+gear.select('water');
+gear.equip(true);
+// After player.step, once per 60 Hz tick
+gear.step(aimPoint,triggerHeld,surfaces);
+~~~
+
+Hammer uses presets.hammer with reach (0.6–2.5 from the grip), force (1–250), color and interval (24–120 ticks). Call gear.select('hammer') and face the player toward the aim point. The swing checks the shaft and leading edge during the downswing. It calls onImpact at most once per swing. The game decides how to apply force. Switching tools cancels the swing. Contact is approximate near corners.
+
+Ranged equipment presets override paint, water, demolition, gravity or flame. Use interval (3–120 ticks), speed (0.05–32 world units per tick), size (0.01–0.5 visual radius) and color (numeric RGB). Flame, water and demolition use radius (0.1–8). Demolition and gravity pass force (1–250) to game logic. Each shot keeps its settings in flight. Paint uses a rotating ink palette.
+
+The rig handles firing, impacts, paint and washing. Supply onImpact(spec,hit) for game rules such as blast damage or lifting a body. Optional onFire(spec,target) can return true to consume a shot, for example when launching a lifted body. The playground template implements both callbacks. Use a single trigger pulse for Gravity. Reset returns to paint and clears active effects. Call dispose when finished.
+
+### Fire and water
+
+Flame (6) ignites wood within 2 world units of impact by default. Each Water shot lowers every fire within 2.75 units by one level. The last hit puts it out and temporarily protects the wood. Aim at flames or the burning object. Set presets.flame.radius and presets.water.radius independently in Studio.equipment (0.1–8). Try 1 for close, 2 for medium or 4 for wide. Radius uses the nearest point on each bounding box and includes a direct hit. The gap setting separately controls later spread. Fire spreads between nearby bounding boxes, including moving objects. Brick footings, rocks and iron are immune. This is a proximity rule without airflow or occlusion.
+
+~~~js
+const fire=Studio.combustion(world,{burnTicks:300,spreadTicks:108,wetTicks:210,gap:.24,maxLevel:3,growthTicks:60});
+// In the equipment impact callback, map the hit mesh to its physics body.
+if(spec.name==='flame')fire.igniteAt(hit.point,spec.radius,body);
+if(spec.name==='water')fire.wetAt(hit.point,spec.radius,body);
+// Each unpaused 60 Hz update
+fire.step();
+const events=world.step();
+~~~
+
+Create one fire simulation per Studio.physics world. Only wood burns. Timing values are integers from 1 to 36000 ticks. Gap is 0–5 world units. Fire starts at level 1 and grows every growthTicks up to maxLevel (1–10). Read fire.level(body) for intensity, or zero when out. A partial hit halves burn speed and pauses spread for twice growthTicks, then the fire grows back one level. Water preserves prior damage and fuel loss. A fully burnt joint releases its body as debris. Ordinary finite-strength objects break. Read fire.burning (a Set of bodies) for visual effects and fire.extinguished for the count of fires put out.
+
+### Paintball marker
+
+Select Paintball or press G in the playground. Walk using the stick or WASD. Tap to fire, hold and drag for sustained fire, or use Fire to shoot ahead. Choose Hands to resume pickup. Reset clears the paint. The paint is cosmetic. A hit follows a moving mesh, but large marks may extend past sharp edges.
+
+~~~js
+const marker=Studio.paintball({player,scene,interval:9,limit:80});
+marker.equip(true);
+// In each fixed update after player.step and obstacle movement
+marker.step(aimPoint,triggerHeld,paintableObjects);
+~~~
+
+Use a biped with a world-space Vector3 aimPoint or null for low carry. Pass only the target meshes or groups as paintableObjects. Turn the player toward the aim point. The marker poses both arms, takes seven ticks to raise, and sweeps each shot to the first surface. Interval is 3 to 120 ticks between shots. Limit is 1 to 256 retained marks. Call marker.equip(false) to lower and hide it. Keep stepping until any balls in flight finish. Call marker.reset() to clear it or marker.dispose() to release resources.
+
+### Picking up, carrying and throwing
+
+Use the playground template to see a two-handed pickup, overhead carry and throw. Pass action to player.step or rig.step for a biped. Progress goes from 0 to 1. Advance it on simulation ticks. The pose blends with the walking gait. Omit action to resume ordinary movement.
+
+~~~js
+player.step(dt,{crouch:progress<.43,action:{name:'pickup',progress}});
+// During transport, advance the same player with this action on each tick.
+player.step(dt,{forward:1,action:{name:'carry'}});
+// During release, animate the windup and follow-through.
+player.step(dt,{action:{name:'throw',progress}});
+~~~
+
+Use one step per tick. In the example the pickup takes 46 ticks and the throw takes 38. Read leftHand and rightHand world positions after stepping. Set body.carried while held to suspend contact, then clear carried and fixed and set velocity at tick 24 of the throw. Keep the same object ID. The pose is designed for a two-handed overhead lift. Unusually large or irregular objects can overlap the avatar.
+
+Call player.setSolids(boxes) to replace collision boxes after a moving obstacle changes position. Copy full widths and depths and absolute top and bottom heights. Pass an empty array to clear obstacles. The example uses conservative world-aligned bounds for rotated debris.
+
 ### Terrain, collisions and camera
 
 Supply these options to Studio.player. The examples/characters.js woodland course

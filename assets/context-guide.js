@@ -28,6 +28,10 @@ export function passages(file,text){
 }
 
 const topics=[
+  ['combustion flame burning fire extinguish radius','Flame (6)','const fire=Studio.combustion','Create one fire simulation'],
+  ['equipment demolition gravity washing hammer melee','Select a tool in Player mode','Studio.equipment({player','Hammer uses presets.hammer','Ranged equipment presets override','The rig handles firing'],
+  ['paintball marker splat splats','Select Paintball','Studio.paintball({player','Use a biped with a world-space'],
+  ['pickup carry carrying throw throwing playground','Use the playground template to see',"action:{name:'pickup'",'Read leftHand','player.setSolids(boxes)'],
   ['player third','const player = Studio.player(', 'Player axes range', "preset:'player'"],
   ['character characters rig rigs animation biped bipeds','Studio.character({skeleton','local velocities in metres',"skeleton:'biped'"],
   ['quadruped quadrupeds animal animals gallop trot fox wolf dog cat horse',"skeleton:'quadruped', style:",'Pick Body','local velocities in metres'],
@@ -40,6 +44,9 @@ const topics=[
   ['room rooms shadows roof lighting interior cutaway','Studio.room('],
   ['spatial occlusion distance footsteps positional','audio.spatial('],
   ['weather particles rain dust spray snowfall wind','Studio.particles('],
+  ['durability lifetime loosehits strike debris','Loose objects can opt','Add fixed supports'],
+  ['destructible buildings roof tilt debris','The playground opens in Village','For a pitched roof',"sim.add({id:'wall'",'Add fixed supports'],
+  ['physics playground collapse destruction craters bounce','Studio.physics({gravity','Physics bodies use','Add fixed supports'],
   ['surface surfaces snow tracks grip relief terrain','Studio.surfaces(', 'Studio.relief('],
   ['controls bindings touch keyboard', 'Studio.start options', 'Flight preset', 'Boat preset'],
   ['audio music soundtrack score', 'Add --music=racing', 'Assets.sound.intensity(', 'Assets.sound.mix('],
