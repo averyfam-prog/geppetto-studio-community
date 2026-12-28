@@ -185,3 +185,9 @@ submit a frame. The model hop uses plain HTTP, so use loopback or a trusted
 private network and check the model server's logging policy. The library
 accepts one fixed-size frame at a time and keeps no sketch history. The model
 receives a fixed prompt and PNG without the source file, labels or tools.
+
+## The Bridge Keeper's Debt
+
+This source checkout includes a six-trial [physics adventure](../games/bridge-keeper) built with Geppetto from the playground. Copy that folder to a working directory and run `node portable/studio.mjs preview DIR` from the repository root, replacing `DIR` with the copy. Move with WASD or the stick, choose equipment and tap a target. Hint reveals the next step. Retry resets the current trial.
+
+Run `node portable/verify_bridge_keeper.mjs` from the root to play through the adventure in desktop and touch layouts using a temporary project copy.
