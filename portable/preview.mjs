@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {readFileSync,statSync,copyFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
 import {basename,resolve,join} from 'node:path';
 import {zipSync} from 'fflate';
-import {listen,readGame} from './server.mjs';
+import {listen,readGame,zoneFiles} from './server.mjs';
 import {build} from './project.mjs';
 import {root} from './config.mjs';
 
@@ -55,7 +55,7 @@ export async function preview({folders,port=0,watch=true}){
       project.history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:result.warnings??[]});
       if(project.history.length>6){
         const old=project.history.pop();
-        for(const name of [...Object.keys(files),'offline.zip'])routes.delete(prefix+old.id+'/'+name);
+        for(const route of routes.keys())if(route.startsWith(prefix+old.id+'/'))routes.delete(route);
       }
       project.error='';
     }catch(error){
@@ -65,8 +65,10 @@ export async function preview({folders,port=0,watch=true}){
     publish();
   }
   function stamp(folder){
-    return ['entry.js','studio.json'].map(name=>{
-      try{const s=statSync(join(folder,name));return s.mtimeMs+':'+s.size;}
+    let zones;
+    try{zones=zoneFiles(folder);}catch{return 'missing';}
+    return ['entry.js','studio.json','campaign.json',...zones].map(name=>{
+      try{const s=statSync(join(folder,name));return name+':'+s.mtimeMs+':'+s.size;}
       catch{return 'missing';}
     }).join('/');
   }

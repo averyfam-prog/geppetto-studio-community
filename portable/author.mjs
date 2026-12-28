@@ -33,13 +33,15 @@ export function lookup(kind,term=''){
   throw Error('No matching recipe. Try '+list.map(x=>x.id).join(', '));
 }
 
+import {campaignFiles} from './campaign.mjs';
+
 export function validate(folder){
   const entry=readFileSync(join(folder,'entry.js'),'utf8');
   const config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
   const errors=[];
   if(config.version!==version)errors.push('Use the pinned toolkit '+config.version);
   if(!['world','drive'].includes(config.mode)||!Array.isArray(config.assets))errors.push('Check studio.json mode and assets');
-  try{new Script(entry,{filename:'entry.js'});}catch(e){errors.push(e.message);}
+  try{new Script(entry,{filename:'entry.js'});if(config.template==='campaign')campaignFiles(folder);}catch(e){errors.push(e.message);}
   const warnings=[...methodHints(entry),...worldWarnings(entry)];
   return {valid:errors.length===0,errors,warnings:warnings.slice(0,8),omitted:Math.max(0,warnings.length-8),coverage:'Static checks only. Build and exercise actual controls.'};
 }

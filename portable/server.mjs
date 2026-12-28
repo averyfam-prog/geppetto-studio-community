@@ -1,4 +1,4 @@
-import {readFileSync,lstatSync} from 'node:fs';
+import {readdirSync,readFileSync,lstatSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {createServer} from 'node:http';
 import {fileURLToPath} from 'node:url';
@@ -10,8 +10,14 @@ const regular=path=>{
   if(!lstatSync(path).isFile())throw Error('Expected regular file');
   return readFileSync(path);
 };
+export function zoneFiles(directory){
+  return readdirSync(directory).filter(name=>/^zone-[a-z][a-z0-9-]{0,47}\.js$/.test(name)).sort();
+}
+export function gameFiles(directory){
+  return [...files,...zoneFiles(directory)];
+}
 export function readGame(directory){
-  return Object.fromEntries(files.map(name=>{
+  return Object.fromEntries(gameFiles(directory).map(name=>{
     const file=join(directory,name);
     if(!lstatSync(file).isFile())throw Error('Expected regular file '+name);
     return [name,readFileSync(file)];
