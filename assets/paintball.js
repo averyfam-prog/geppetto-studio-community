@@ -1,0 +1,189 @@
+﻿// A two-handed arcade paint marker for Studio bipeds. All timing is in 60 Hz ticks.
+import {Group,Mesh,MeshStandardMaterial,MeshBasicMaterial,Vector3,Quaternion,Matrix3,
+  Matrix4,BoxGeometry,CylinderGeometry,SphereGeometry,Raycaster,Shape,ShapeGeometry,
+  DoubleSide,MathUtils} from 'three/webgpu';
+
+const down=new Vector3(0,-1,0),front=new Vector3(0,0,1);
+const clamp=MathUtils.clamp;
+const vec=(...xyz)=>new Vector3(...xyz);
+
+// Solve in the shoulder parent's space. Bias both elbows down and out.
+function grip(joints,side,point){
+  const name=side>0?'right':'left';
+  const arm=joints[name+'Shoulder'],elbow=joints[name+'Elbow'],hand=joints[name+'Hand'];
+  const dir=arm.parent.worldToLocal(point.clone()).sub(arm.position);
+  const a=elbow.position.length()*arm.scale.y,b=hand.position.length()*arm.scale.y;
+  const d=clamp(dir.length(),Math.abs(a-b)+.001,a+b-.001);
+  dir.normalize();
+  const along=(a*a+d*d-b*b)/(2*d);
+  const pole=vec(.6*side,-1,.1);
+  pole.addScaledVector(dir,-dir.dot(pole)).normalize();
+  const joint=dir.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
+  arm.quaternion.setFromUnitVectors(down,joint.clone().normalize());
+  const lower=dir.multiplyScalar(d).sub(joint).normalize().applyQuaternion(arm.quaternion.clone().invert());
+  elbow.quaternion.setFromUnitVectors(down,lower);
+}
+
+function blot(){
+  const shape=new Shape();
+  for(let i=0;i<64;i++){
+    const a=i*Math.PI/32;
+    const r=.21+.025*Math.sin(5*a)+.14*Math.max(0,Math.cos(9*a))**5;
+    const x=r*Math.cos(a),y=r*Math.sin(a);
+    if(i)shape.lineTo(x,y);else shape.moveTo(x,y);
+  }
+  shape.closePath();
+  return new ShapeGeometry(shape);
+}
+
+export function paintball({player,scene,interval=9,limit=80}){
+  if(!player?.joints?.leftHand||!player.joints.rightHand)throw Error('Paintball requires a biped');
+  if(!Number.isInteger(interval)||interval<3||interval>120||!Number.isInteger(limit)||limit<1||limit>256)
+    throw RangeError('Use interval 3..120 and limit 1..256');
+  const gun=new Group();
+  player.group.add(gun);
+  gun.visible=false;
+  const cube=new BoxGeometry(),tube=new CylinderGeometry(1,1,1,12),round=new SphereGeometry(1,12,8);
+  const ink=[0xff2077,0x04e4ff,0xc2fa20,0x902aff].map(color=>new MeshBasicMaterial({color,side:DoubleSide}));
+  const dark=new MeshStandardMaterial({color:0x182438}),shell=new MeshStandardMaterial({color:0xff9520});
+  const trim=new MeshStandardMaterial({color:0xfff3c2});
+  function part(geo,material,x,y,z,w,h,d){
+    const m=new Mesh(geo,material);
+    m.position.set(x,y,z);m.scale.set(w,h,d);
+    if(geo===tube)m.rotation.x=Math.PI/2;
+    m.castShadow=true;gun.add(m);
+    return m;
+  }
+  // Local -Z is the firing direction. The hand grips are below the body.
+  part(cube,shell,0,0,-.03,.17,.17,.54);
+  part(cube,dark,0,-.14,.09,.11,.23,.12);
+  part(cube,dark,0,-.115,-.21,.12,.14,.15);
+  part(tube,dark,0,0,-.49,.064,.46,.064);
+  part(tube,trim,0,0,-.58,.074,.07,.074);
+  part(tube,shell,0,0,-.73,.092,.14,.092);
+  part(tube,dark,0,0,.28,.108,.23,.108);
+  part(round,dark,0,.19,.02,.145,.126,.23);
+  const hopper=part(round,ink[0],0,.232,.02,.148,.106,.227);
+  const sight=part(cube,trim,0,.105,-.24,.045,.07,.054);
+  const paint=ink.map(m=>{
+    const layer=m.clone();
+    layer.depthWrite=false;layer.transparent=true;
+    return layer;
+  });
+  const balls=[],marks=[],spray=[],shape=blot();
+  const ray=new Raycaster(),normalMatrix=new Matrix3();
+  const state={shots:0,hits:0,aim:0,kick:0};
+  let cooldown=0;
+  function equip(on){
+    gun.visible=on;state.aim=state.kick=cooldown=0;
+    // The normal locomotion pass owns X and Z angles.
+    for(const side of ['left','right'])for(const joint of ['Shoulder','Elbow'])
+      player.joints[side+joint].rotation.y=0;
+    for(const side of ['left','right'])player.joints[side+'Elbow'].rotation.z=0;
+  }
+  function particle(pool,cap,material){
+    const m=pool.find(v=>!v.visible)??(pool.length<cap?new Mesh(round,material):null);
+    if(!m)return;
+    if(!m.parent){scene.add(m);pool.push(m);}
+    m.material=material;m.visible=true;
+    return m;
+  }
+  function splat(hit,material){
+    state.hits++;
+    const n=hit.face.normal.clone().applyNormalMatrix(normalMatrix.getNormalMatrix(hit.object.matrixWorld));
+    const q=new Quaternion().setFromUnitVectors(front,n);
+    q.multiply(new Quaternion().setFromAxisAngle(front,state.hits*2.4));
+    const position=hit.point.clone().addScaledVector(n,.012);
+    const mark=marks.length<limit?new Mesh(shape,material):marks.shift();
+    // Keep the newest colour on top without coplanar depth flicker.
+    mark.renderOrder=100+state.hits;
+    mark.material=paint[ink.indexOf(material)];
+    mark.matrixAutoUpdate=false;
+    mark.matrix.compose(position,q,vec(1,1,1));
+    // Keep paint in surface-local space, even when a crate is picked up and rotated.
+    mark.userData.surface=hit.object;
+    mark.userData.local=new Matrix4().copy(hit.object.matrixWorld).invert().multiply(mark.matrix);
+    scene.add(mark);marks.push(mark);
+    for(let i=0;i<8;i++){
+      const m=particle(spray,64,material);
+      if(!m)break;
+      m.position.copy(position);m.scale.setScalar(.04+(i%3)*.016);
+      m.userData.v=vec(Math.sin(i*2.4)*.06,Math.cos(i*2.4)*.06,.046).applyQuaternion(q);
+      m.userData.life=12;
+    }
+  }
+  function animate(target,trigger){
+    const {group,joints}=player;
+    const aim=state.aim=clamp(state.aim+(target ? .16 : -.09),0,1);
+    const point=target?group.worldToLocal(target.clone()):vec(0,1,-5);
+    const origin=group.worldToLocal(joints.rightShoulder.getWorldPosition(vec()));
+    gun.position.set(.095,origin.y-.26+aim*.31,-.29);
+    const slope=Math.atan2(point.y-gun.position.y,Math.max(.2,-point.z-gun.position.z));
+    const fire=trigger&&target&&aim===1&&!cooldown;
+    if(fire){state.kick=1;cooldown=interval;}
+    gun.rotation.set(-.49*(1-aim)+aim*clamp(slope,-1.2,1.1)+.15*state.kick,
+      .42*(1-aim),-.16*(1-aim));
+    gun.position.z+=state.kick*.085;
+    hopper.material=ink[state.shots%ink.length];
+    sight.material=state.kick>.55?hopper.material:trim;
+    grip(joints,1,gun.localToWorld(vec(0,-.14,.09)));
+    grip(joints,-1,gun.localToWorld(vec(-.06,-.115,-.21)));
+    if(fire){
+      const m=particle(balls,16,hopper.material);
+      if(m){
+        const tip=gun.localToWorld(vec(0,0,-.81));
+        // Sweep from the grip through the muzzle so nearby cover also catches paint.
+        m.position.copy(gun.getWorldPosition(vec()));
+        m.userData.direction=target.clone().sub(m.position).normalize();
+        m.userData.first=Math.min(.81,tip.distanceTo(m.position));
+        m.userData.life=44;m.scale.setScalar(.095);state.shots++;
+      }
+    }
+  }
+  function step(target,trigger,surfaces){
+    if(cooldown)cooldown--;
+    state.kick=Math.max(0,state.kick-.17);
+    if(gun.visible)animate(target,trigger);
+    const moving=balls.some(m=>m.visible);
+    if(moving)for(const root of surfaces)root.updateMatrixWorld(true);
+    for(const m of balls)if(m.visible){
+      const p=m.userData;
+      ray.set(m.position,p.direction);
+      ray.far=.52+p.first;
+      p.first=0;
+      const hit=ray.intersectObjects(surfaces,true)[0];
+      if(hit){splat(hit,m.material);m.visible=false;}
+      else{
+        m.position.addScaledVector(p.direction,ray.far);
+        if(--p.life<=0)m.visible=false;
+      }
+    }
+    for(const m of spray)if(m.visible){
+      m.position.add(m.userData.v);m.userData.v.y-=.005;
+      if(--m.userData.life<=0)m.visible=false;
+    }
+    for(let i=marks.length-1;i>=0;i--){
+      const mark=marks[i],{surface,local}=mark.userData;
+      let root=surface;
+      while(root.parent)root=root.parent;
+      if(root!==scene){mark.removeFromParent();marks.splice(i,1);continue;}
+      surface.updateWorldMatrix(true,false);
+      mark.matrix.multiplyMatrices(surface.matrixWorld,local);
+      mark.matrixWorldNeedsUpdate=true;
+    }
+  }
+  function reset(){
+    equip(false);
+    for(const m of marks)m.removeFromParent();
+    marks.length=0;state.shots=state.hits=0;
+    for(const m of [...balls,...spray])m.visible=false;
+    hopper.material=ink[0];
+  }
+  function dispose(){
+    reset();
+    gun.removeFromParent();
+    for(const m of [...balls,...spray])m.removeFromParent();
+    for(const resource of [cube,tube,round,shape,dark,shell,trim,...ink,...paint])resource.dispose();
+  }
+  return {gun,state,equip,step,reset,dispose};
+}

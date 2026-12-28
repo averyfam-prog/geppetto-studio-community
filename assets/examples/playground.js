@@ -1,6 +1,6 @@
 ﻿// Studio component study. Pointer actions are recorded as world coordinates.
 const commands=[];
-let walking=true,axesInput='';
+let walking=true,axesInput='',paintInput='';
 let serial=0;
 function send(action){commands.push('play:'+ ++serial+':'+action);}
 Studio.start(({scene,camera,random})=>{
@@ -43,6 +43,16 @@ Studio.start(({scene,camera,random})=>{
     #lab #stick div{width:43%;aspect-ratio:1;border-radius:50%;background:#fff7de;box-shadow:0 3px 6px #0003}
     #lab #act{background:#ffce57;color:#12363e;font-weight:800;min-width:94px;justify-content:center;
       min-height:60px;border-radius:30px;box-shadow:0 4px #c98d24}
+    #lab #sight{position:fixed;transform:translate(-50%,-50%);width:28px;height:28px;
+      border:2px solid white;box-shadow:0 0 0 1px #163740aa,inset 0 0 0 1px #163740aa;border-radius:50%}
+    #lab #sight:after{content:'';position:absolute;inset:43%;background:white;border-radius:50%;box-shadow:0 0 2px #163740}
+    #lab .kit{display:grid;justify-items:end;gap:10px}
+    #lab #equip{border-radius:22px;background:#12363e;color:white;padding:0 15px;box-shadow:0 3px #14313866}
+    #lab #equip:disabled{opacity:.6}
+    #lab #equip:before{content:'';width:14px;height:14px;border-radius:50%;background:#ff2875;box-shadow:5px -3px #0ce1ff}
+    #lab.armed #act{background:#fd276b;box-shadow:0 4px #a41a50;color:white}
+    #lab.armed #act:before{content:'⊕';font-size:22px}
+    #lab.armed #equip:before{display:none}
     #lab #act:disabled{background:#ffdc85}
     #lab #act:active{transform:translateY(3px)}
     @media(max-width:740px){#lab.walking footer{margin-bottom:calc(6vh + 110px)}
@@ -54,7 +64,7 @@ Studio.start(({scene,camera,random})=>{
   const hud=document.createElement('div');
   hud.id='lab';
   hud.innerHTML=`<header><section><strong>Physics Playground</strong><output></output></section>
-    <div class="hands"><div id="stick" aria-label="Walk"><div></div></div><button id="act">Pick up</button></div>
+    <div class="hands"><div id="stick" aria-label="Walk"><div></div></div><div class="kit"><button id="equip">Paintball</button><button id="act">Pick up</button></div></div>
     <aside><button id="mode">Sandbox</button><button aria-label="Pause" id="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pause</span></button>
     <button aria-label="Reset" id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6 M4 10a8.4 8.4 0 1 1 1 7"/></svg><span>Reset</span></button></aside></header>
     <footer><p>Tap a target or the ground to throw</p><nav aria-label="Projectile">
@@ -331,7 +341,44 @@ Studio.start(({scene,camera,random})=>{
   const clamp=T.MathUtils.clamp;
   let goal,phase,age,target,origin,stalled,stickId;
   mode.onclick=()=>send('mode');
-  act.onclick=()=>send('action');
+  const sight=document.createElement('div');
+  sight.id='sight';sight.hidden=true;hud.append(sight);
+  const marker=Studio.paintball({player:hero,scene});
+  const equip=hud.querySelector('#equip');
+  let armed=false,paintPointer=null,aimPoint=null,aimTicks=0,pending=false,continuous=false;
+  function stopPaint(){
+    paintPointer=null;paintInput='';
+  }
+  function arm(on){
+    armed=on;goal=null;sight.hidden=true;continuous=false;
+    stopPaint();aimPoint=null;aimTicks=0;pending=false;
+    marker.equip(on);
+    if(on)act.setAttribute('aria-label','Fire');
+    else act.removeAttribute('aria-label');
+    hud.classList.toggle('armed',on);
+    equip.textContent=on?'Hands':'Paintball';
+    canvas.style.cursor=on?'crosshair':'default';
+  }
+  function pointAt(coords,fire){
+    aimPoint=coords?new T.Vector3(...coords):new T.Vector3(
+      pos.x+hero.heading.dx*12,pos.y+1.5,pos.z+hero.heading.dz*12);
+    aimTicks=40;
+    if(fire)pending=true;
+  }
+  equip.onclick=()=>send('equip');
+  act.onclick=e=>{if(!armed||!e.detail)send('action');};
+  act.onpointerdown=e=>{
+    if(!armed||paused||e.button!==0)return;
+    paintPointer=e.pointerId;act.setPointerCapture(e.pointerId);
+    paintInput='fire';send('fire');
+  };
+  function endPaint(e){if(e.pointerId===paintPointer)stopPaint();}
+  for(const el of [act,canvas]){
+    el.addEventListener('pointerup',endPaint);
+    el.addEventListener('pointercancel',endPaint);
+    el.addEventListener('lostpointercapture',endPaint);
+  }
+  addEventListener('blur',stopPaint);
   function joystick(e){
     if(e.pointerId!==stickId)return;
     const r=stick.getBoundingClientRect();
@@ -357,6 +404,14 @@ Studio.start(({scene,camera,random})=>{
     output.dataset.action=phase;
   }
   function playerUI(){
+    equip.disabled=!!held||phase==='throw'||paused;
+    if(armed){
+      act.disabled=paused;
+      if(act.textContent!=='Fire')act.textContent='Fire';
+      const tip='Tap to shoot · hold and drag to spray';
+      if(hint.textContent!==tip)hint.textContent=tip;
+      return;
+    }
     const text=phase==='pickup'?'Lifting…':phase==='throw'?'Throwing…':held?'Throw':'Pick up';
     if(act.textContent!==text)act.textContent=text;
     act.disabled=phase==='pickup'||phase==='throw';
@@ -366,6 +421,7 @@ Studio.start(({scene,camera,random})=>{
   }
   function viewMode(active){
     if(held){held.fixed=false;held.carried=false;held=null;}
+    arm(false);
     walking=active;
     stopStick();goal=null;action('idle');
     hero.group.visible=active;
@@ -421,6 +477,7 @@ Studio.start(({scene,camera,random})=>{
     camera.lookAt(x,.75,z);
   }
   function restartPlayer(){
+    marker.reset();
     hero.setSolids([]);hero.reset();
     pos.set(-2.55,0,3.5);
     hero.group.rotation.y=.8;
@@ -434,6 +491,12 @@ Studio.start(({scene,camera,random})=>{
   }
   function playerCommand(verb,args){
     if(paused||phase==='pickup'||phase==='throw')return;
+    if(verb==='equip'){if(!held)arm(!armed);return;}
+    if(armed){
+      if(verb==='paint')pointAt(args.map(Number),true);
+      if(verb==='action'||verb==='fire')pointAt(null,true);
+      return;
+    }
     if(held){
       if(verb==='action'){
         const {dx,dz}=hero.heading;
@@ -501,7 +564,26 @@ Studio.start(({scene,camera,random})=>{
         }else speed=Math.min(1,d*4);
       }
     }
-    if(phase==='pickup'){
+    continuous=false;
+    if(armed){
+      for(const key of keys){
+        if(key.startsWith('spray ')||key.startsWith('sight ')){
+          continuous=key.startsWith('spray ');
+          pointAt(key.split(' ').slice(1).map(Number),false);
+        }
+        if(key==='fire'||key==='Space'){
+          continuous=true;
+          if(speed){
+            const len=Math.hypot(x,z);
+            pointAt([pos.x+12*x/len,pos.y+1.5,pos.z+12*z/len],false);
+          }else pointAt(null,false);
+        }
+      }
+      if(aimTicks>0)aimTicks--;
+      else if(!pending)aimPoint=null;
+    }
+    if(armed&&aimPoint)face(aimPoint.x-pos.x,aimPoint.z-pos.z);
+    else if(phase==='pickup'){
       speed=0;face(origin.x-pos.x,origin.z-pos.z);
     }else if(phase==='throw'){
       speed=0;face(target[0]-pos.x,target[2]-pos.z);
@@ -511,7 +593,13 @@ Studio.start(({scene,camera,random})=>{
     const pose=pickup||throwing?{name:phase,progress}:held?{name:'carry'}:undefined;
     const oldX=pos.x,oldZ=pos.z;
     playerSolids();
-    hero.step(1/60,{forward:speed*(held ? .68 : 1),crouch:pickup&&age<20,action:pose});
+    let forward=speed*(held ? .68 : 1),right=0;
+    if(armed&&aimPoint&&speed){
+      const yaw=hero.group.rotation.y;
+      forward=clamp(-x*Math.sin(yaw)-z*Math.cos(yaw),-1,1);
+      right=clamp(x*Math.cos(yaw)-z*Math.sin(yaw),-1,1);
+    }
+    hero.step(1/60,{forward,right,crouch:pickup&&age<20,action:pose});
     pos.x=clamp(pos.x,-6.55,6.55);pos.z=clamp(pos.z,-6.55,6.55);
     if(goal){
       stalled=Math.hypot(pos.x-oldX,pos.z-oldZ)<.001?stalled+1:0;
@@ -539,7 +627,7 @@ Studio.start(({scene,camera,random})=>{
 
   reset();
   function aim(e){
-    if(paused||e.button!==0)return;
+    if(paused||e.type==='pointerdown'&&e.button!==0)return;
     ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
     const targets=[field.mesh,sea,shore,...edges.map(e=>e.wall)];
     for(const [id,g] of views)if((walking||!id.startsWith('shot'))&&id!==held?.id&&!(walking&&g.userData.faded))targets.push(g);
@@ -555,6 +643,15 @@ Studio.start(({scene,camera,random})=>{
     const pair=[...views].find(([,g])=>g===root);
     if(walking){
       const p=hit.point;
+      if(armed){
+        const coords=p.toArray().map(n=>n.toFixed(3)).join(' ');
+        if(e.type==='pointerdown'){
+          paintPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);
+          send('paint '+coords);
+        }
+        paintInput=(paintPointer===e.pointerId?'spray ':'sight ')+coords;
+        return;
+      }
       if(held)send('aim '+p.toArray().map(n=>n.toFixed(3)).join(' '));
       else if(pair&&portable(world.bodies.get(pair[0])))send('take '+pair[0]);
       else if(root===field.mesh)send('walk '+p.x.toFixed(3)+' '+p.z.toFixed(3));
@@ -593,6 +690,10 @@ Studio.start(({scene,camera,random})=>{
     send('throw '+p.toArray().map(v=>v.toFixed(3)).join(' ')+' '+lob);
   }
   canvas.addEventListener('pointerdown',aim);
+  canvas.addEventListener('pointermove',e=>{
+    if(armed&&(paintPointer===e.pointerId||e.pointerType==='mouse'&&paintPointer===null))aim(e);
+  });
+  canvas.addEventListener('pointerleave',()=>{if(paintPointer===null)paintInput='';});
   // Launch above any wreckage resting on the pad.
   function launchHeight(half,min){
     let y=min;
@@ -804,6 +905,7 @@ Studio.start(({scene,camera,random})=>{
       }else if(!previous.has(key)){
         if(key==='KeyR')reset();
         if(key==='KeyP')setPaused(!paused);
+        if(key==='KeyG'&&walking)playerCommand('equip',[]);
         if(!walking&&/^Digit[1234]$/.test(key))select(+key.at(-1)-1);
         if(key==='Space'||(key==='KeyE'&&walking)){
           if(walking)playerCommand('action',[]);
@@ -815,8 +917,29 @@ Studio.start(({scene,camera,random})=>{
     if(!paused){
       if(walking)movePlayer(keys);
       update();
+      const aligned=armed&&aimPoint&&Math.abs(Math.atan2(
+        (aimPoint.x-pos.x)*hero.heading.dz-(aimPoint.z-pos.z)*hero.heading.dx,
+        (aimPoint.x-pos.x)*hero.heading.dx+(aimPoint.z-pos.z)*hero.heading.dz))<.25;
+      const oldCount=marker.state.shots;
+      marker.step(armed?aimPoint:null,(pending||continuous)&&aligned,[field.mesh,sea,shore,...edges.map(e=>e.wall),...views.values()]);
+      if(marker.state.shots!==oldCount)pending=false;
+      if(armed){
+        sight.hidden=!aimPoint;
+        if(aimPoint){
+          camera.updateMatrixWorld();
+          const screen=aimPoint.clone().project(camera);
+          sight.style.left=(screen.x+1)*50+'%';
+          sight.style.top=(1-screen.y)*50+'%';
+        }
+        output.dataset.action=marker.state.kick>0?'fire':aimPoint?'aim':'hold';
+        playerUI();
+      }
     }
-    const status=(paused?'Paused  ·  ':'')+shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters');
+    output.dataset.paintShots=marker.state.shots;
+    output.dataset.hits=marker.state.hits;
+    const status=(paused?'Paused  ·  ':'')+(armed?
+      marker.state.shots+' fired  ·  '+marker.state.hits+(marker.state.hits===1?' splat':' splats'):
+      shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'));
     if(output.textContent!==status)output.textContent=status;
     if(location.search.includes('inspect')){
       output.dataset.faded=[...views.values()].filter(g=>g.userData.faded).length;
@@ -833,4 +956,4 @@ Studio.start(({scene,camera,random})=>{
       trees:trees.filter((_,i)=>views.has('tree'+i)).length,
       rocks:stones.filter((_,i)=>views.has('rock'+i)).length,pad:views.has('pad')});
   };
-},{orthographic:true,shadows:true,controls:{touch:false,actions:()=>[...commands.slice(0,1),...(axesInput?[axesInput]:[])]}});
+},{orthographic:true,shadows:true,controls:{touch:false,actions:()=>[...commands.slice(0,1),...(axesInput?[axesInput]:[]),...(paintInput?[paintInput]:[])]}});

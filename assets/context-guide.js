@@ -28,6 +28,7 @@ export function passages(file,text){
 }
 
 const topics=[
+  ['paintball marker splat splats','Select Paintball','Studio.paintball({player','Use a biped with a world-space'],
   ['pickup carry carrying throw throwing playground','Use the playground template to see',"action:{name:'pickup'",'Read leftHand','player.setSolids(boxes)'],
   ['player third','const player = Studio.player(', 'Player axes range', "preset:'player'"],
   ['character characters rig rigs animation biped bipeds','Studio.character({skeleton','local velocities in metres',"skeleton:'biped'"],

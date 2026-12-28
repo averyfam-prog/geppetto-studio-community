@@ -208,6 +208,19 @@ while the pose eases into changes. Use the returned player.state for grounded,
 vertical velocity (vy), floor height and crouched status. Jump triggers on press.
 Release before the next jump. A low ceiling keeps the player crouched until clear.
 
+### Paintball marker
+
+Select Paintball or press G in the playground. Walk using the stick or WASD. Tap to fire, hold and drag for sustained fire, or use Fire to shoot ahead. Choose Hands to resume pickup. Reset clears the paint. The paint is cosmetic. A hit follows a moving mesh, but large marks may extend past sharp edges.
+
+~~~js
+const marker=Studio.paintball({player,scene,interval:9,limit:80});
+marker.equip(true);
+// In each fixed update after player.step and obstacle movement
+marker.step(aimPoint,triggerHeld,paintableObjects);
+~~~
+
+Use a biped with a world-space Vector3 aimPoint or null for low carry. Pass only the target meshes or groups as paintableObjects. Turn the player toward the aim point. The marker poses both arms, takes seven ticks to raise, and sweeps each shot to the first surface. Interval is 3 to 120 ticks between shots. Limit is 1 to 256 retained marks. Call marker.equip(false) to lower and hide it. Keep stepping until any balls in flight finish. Call marker.reset() to clear it or marker.dispose() to release resources.
+
 ### Picking up, carrying and throwing
 
 Use the playground template to see a two-handed pickup, overhead carry and throw. Pass action to player.step or rig.step for a biped. Progress goes from 0 to 1. Advance it on simulation ticks. The pose blends with the walking gait. Omit action to resume ordinary movement.
