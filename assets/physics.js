@@ -32,7 +32,7 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
   const bodies=new Map(),events=[];
   let tick=0;
   function add({id,x=0,y=0,z=0,size=[1,1,1],radius=0,material='wood',
-    mass,bounce,strength,velocity=[0,0,0],fixed=false,supports=[],detach=false,spin}){
+    mass,bounce,strength,velocity=[0,0,0],fixed=false,supports=[],detach=false,spin,tilt=0}){
     if(typeof id!=='string'||!id||bodies.has(id))throw Error('Expected unique body id');
     if(!Array.isArray(supports)||!supports.every(k=>bodies.get(k)?.fixed))throw Error('Add fixed supports first');
     if(!Object.hasOwn(presets,material)&&!Object.hasOwn(materials,material))throw Error('Unknown material '+material);
@@ -46,7 +46,14 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
       velocity:velocity.map(v=>number(v)),mass:number(mass??m.mass,.001),
       bounce:number(bounce??m.bounce,0,1),hp:hp===Infinity?hp:number(hp,.001),
       detach,fixed:fixed||supports.length>0,supports:[...supports]};
-    if(spin!==undefined)rotatingBox(body,spin);
+    number(tilt,-Math.PI,Math.PI);
+    if(spin!==undefined||tilt){
+      rotatingBox(body,spin??[0,0,0]);
+      if(tilt){
+        body.orientation=[0,0,Math.sin(tilt/2),Math.cos(tilt/2)];
+        integrate(body,0);
+      }
+    }
     else body.extent=half;
     bodies.set(id,body);
     return body;

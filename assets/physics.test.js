@@ -108,6 +108,22 @@ test('wet wood keeps earlier damage and a burnt joint leaves reusable debris',()
   assert.equal(fire.burning.size,0);
 });
 
+test('pitched roof retains its slope and collision bounds when the wall gives way',()=>{
+  const sim=physics();
+  sim.add({id:'wall',fixed:true,detach:true,y:.5});
+  const angle=Math.PI/6;
+  const roof=sim.add({id:'roof',size:[2,.2,1],y:2,tilt:angle,detach:true,supports:['wall']});
+  const halfHeight=Math.sin(angle)+.1*Math.cos(angle);
+  assert.ok(Math.abs(roof.extent[1]-halfHeight)<1e-8);
+  const initial=roof.orientation.slice();
+  sim.damage('wall',50);
+  assert.equal(roof.fixed,false);
+  assert.deepEqual(roof.orientation,initial);
+  sim.step();
+  assert.ok(roof.y<2);
+  assert.throws(()=>sim.add({id:'invalid',tilt:NaN}),RangeError);
+});
+
 test('two supports, cascading collapse and reset by reconstruction',()=>{
   const w=physics();
   for(const id of ['a','b'])w.add({id,fixed:true,x:id==='a'?1:-1});

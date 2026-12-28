@@ -2,7 +2,7 @@
 // Impact radii in world units. Use 1 for close, 2 for medium or 4 for wide.
 const presets={flame:{radius:2},water:{radius:2.75}};
 const commands=[];
-let walking=true,axesInput='',paintInput='';
+let village=true,walking=true,axesInput='',paintInput='';
 let serial=0;
 function send(action){commands.push('play:'+ ++serial+':'+action);}
 Studio.start(({scene,camera,random})=>{
@@ -37,6 +37,9 @@ Studio.start(({scene,camera,random})=>{
     }
     @media(max-height:460px){#lab p{display:none}#lab section{padding:6px 10px}#lab{padding:6px}}
     #lab #mode{background:#26545e}
+    #lab #site{background:#ffce57;color:#12363e}
+    @media(max-width:390px){#lab header section{max-width:34vw}#lab header strong{font-size:13px}
+      #lab header output{font-size:9px}#lab aside #site{font-size:12px}}
     #lab .hands{display:none}
     #lab.walking .hands{display:flex;position:fixed;bottom:5%;left:5%;right:5%;justify-content:space-between;align-items:center}
     #lab.walking nav{display:none}
@@ -76,9 +79,9 @@ Studio.start(({scene,camera,random})=>{
   document.head.append(style);
   const hud=document.createElement('div');
   hud.id='lab';
-  hud.innerHTML=`<header><section><strong>Physics Playground</strong><output></output></section>
+  hud.innerHTML=`<header><section><strong>Village</strong><output></output></section>
     <div class="hands"><div id="stick" aria-label="Walk"><div></div></div><div class="kit"><button id="equip">Hands</button><button id="act">Pick up</button></div></div>
-    <aside><button id="mode">Sandbox</button><button aria-label="Pause" id="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pause</span></button>
+    <aside><button id="site" title="Switch layout and reset">Bridge</button><button id="mode">Sandbox</button><button aria-label="Pause" id="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pause</span></button>
     <button aria-label="Reset" id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6 M4 10a8.4 8.4 0 1 1 1 7"/></svg><span>Reset</span></button></aside></header>
     <footer><p>Tap a target or the ground to throw</p><div class="rack" role="group" aria-label="Equipment">
       <button style="--dot:#ff2875">Paintball</button><button style="--dot:#20cfff">Water</button>
@@ -95,6 +98,8 @@ Studio.start(({scene,camera,random})=>{
   tools.forEach((b,i)=>b.onclick=()=>send('tool '+i));
   hud.querySelector('#reset').onclick=()=>send('reset');
   pause.onclick=()=>send('pause');
+  const site=hud.querySelector('#site');
+  site.onclick=()=>send('site');
   const sun=new T.DirectionalLight(0xffecc8,2.5);
   sun.position.set(-8,15,6);
   sun.castShadow=true;
@@ -108,7 +113,7 @@ Studio.start(({scene,camera,random})=>{
   camera.lookAt(0,1,0);
   function fit(){
     const aspect=innerWidth/innerHeight;
-    const h=walking?Math.max(10,10/aspect):Math.max(18/aspect,16,14+1200/innerHeight);
+    const h=walking?(village?Math.max(13.75,12.6/aspect):Math.max(10,10/aspect)):Math.max(18/aspect,16,14+1200/innerHeight);
     camera.top=h/2;camera.bottom=-h/2;
     camera.right=h*aspect/2;camera.left=-camera.right;
     camera.updateProjectionMatrix();
@@ -313,21 +318,100 @@ Studio.start(({scene,camera,random})=>{
     tools.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
     if(i!==3&&!palette.has(colors[i]))palette.set(colors[i],new T.MeshStandardMaterial({color:colors[i]}));
     if(i!==3)loaded.material=palette.get(colors[i]);
-    hint.textContent=['Tap a tree or the bridge to bounce a ball','Break trees, rocks, the pad or the bridge','Tap the sand to dig a crater','Lift fallen bridge pieces, crates or logs'][i];
+    hint.textContent=['Tap a tree or wall to bounce a ball','Aim at a support to break it','Tap the sand to dig a crater','Lift fallen pieces, crates or logs'][i];
   }
-  function block(id,x,y,z,w,h,d,color,supports=[],material='wood'){
+  function block(id,x,y,z,w,h,d,color,supports=[],material='wood',{tilt=0,glass=false,strength}={}){
     world.add({id,x,y,z,size:[w,h,d],fixed:!id.startsWith('loose'),material,supports,
-      detach:!id.startsWith('loose'),spin:id.startsWith('loose')?undefined:[0,0,0],
+      detach:!glass&&!id.startsWith('loose'),spin:glass||id.startsWith('loose')?undefined:[0,0,0],tilt,
       // Heavy timber piers retain the original bridge's mass and rebound.
       bounce:id.startsWith('pier')?.08:undefined,
       mass:id.startsWith('pier')?4:undefined,
-      strength:id.startsWith('span')?48:id.startsWith('pier')?19:undefined});
+      strength:strength??(id.startsWith('span')?48:id.startsWith('pier')?19:undefined)});
     const group=new T.Group();
     scene.add(group);
     mesh(group,box,color,0,0,0,w,h,d);
     views.set(id,group);
     group.position.set(x,y,z);
     return group;
+  }
+  // Build in support order. Every wall, pane, door and roof section has
+  // its own body. Decorative detail rides with the corresponding member.
+  function building(name,x,brick){
+    const wall=brick?0xc76043:0xffd88c,beam=brick?0x653342:0x82422b;
+    const trim=0xfff0c9,paint=brick?0xffb43c:0x158f89;
+    const masonry=brick?'brick':'wood';
+    function part(label,dx,y,z,w,h,d,color,supports=[],material='wood',tilt=0){
+      const id=name+'-'+label,glass=label.startsWith('glass');
+      const g=block(id,x+dx,y,z,w,h,d,color,supports,material,
+        {tilt,glass,strength:glass?4:material==='brick'?32:22});
+      g.userData={building:name,side:Math.sign(dx),label,color,rooted:y<=h/2+.01};
+      return g;
+    }
+    function detail(g,color,x,y,z,w,h,d){
+      return mesh(g,box,color,x,y,z,w,h,d);
+    }
+    for(const s of [-1,1]){
+      const key=label=>name+'-'+label+s;
+      const side=part('wall'+s,1.93*s,1.28,-1.52,.28,2.56,2.72,wall,[],masonry);
+      const back=part('back'+s,1.03*s,1.28,-3.04,2.05,2.56,.28,wall,[],masonry);
+      for(let i=0;i<4;i++){
+        detail(side,beam,.14*s,i*.61-.94,0,.035,.055,2.7);
+        detail(back,beam,0,i*.61-.94,-.14,2.04,.055,.035);
+      }
+      const post=part('post'+s,1.93*s,1.28,0,.28,2.56,.3,beam,[],masonry);
+      detail(post,trim,0,-1.1,0,.32,.33,.36);
+      part('jamb'+s,.74*s,1.08,0,.22,2.16,.28,beam,[],masonry);
+      const sill=part('sill'+s,1.32*s,.42,0,.93,.84,.27,wall,[],masonry);
+      detail(sill,trim,0,.36,.05,1,.13,.38);
+      for(let j=0;j<2;j++)detail(sill,beam,0,-.3+j*.28,.14,.92,.035,.02);
+      const pane=part('glass'+s,1.32*s,1.4,0,.92,1.1,.12,0x58c5dc,[key('sill')],'brick');
+      detail(pane,0xa9eff7,-.21,.25,.065,.36,.42,.02);
+      detail(pane,trim,0,0,.08,.065,1.1,.075);
+      detail(pane,trim,0,0,.08,.91,.065,.075);
+      part('lintel'+s,1.32*s,2.06,0,.93,.19,.3,wall,[key('post'),key('jamb')],masonry);
+    }
+    const door=part('door',0,1.07,.01,1.22,2.13,.22,paint,[name+'-jamb-1']);
+    for(let i=0;i<4;i++)detail(door,brick?0xd97e2c:0x126663,(i-1.5)*.29,0,.115,.025,2.1,.02);
+    for(const y of [-.78,.78])detail(door,beam,0,y,.14,1.2,.11,.08);
+    mesh(door,ball,0xffda48,.38,-.08,.2,.085,.085,.085);
+    const header=part('beam',0,2.36,0,3.56,.39,.31,beam,[name+'-post-1',name+'-post1']);
+    detail(header,trim,0,0,.17,3.55,.08,.055);
+    if(brick){
+      for(let j=-3;j<=3;j++){
+        const stripe=j%2?0xffbc42:trim;
+        detail(header,stripe,.28*j,.035,.41,.28,.09,.65).rotation.x=.21;
+        detail(header,stripe,.28*j,-.08,.72,.28,.15,.055);
+      }
+    }else{
+      for(let j=0;j<6;j++)detail(header,wall,0,.26+j*.13,0,3.67-j*.59,.135,.26);
+      mesh(header,disc,paint,0,.54,.15,.21,.08,.21).rotation.x=Math.PI/2;
+    }
+    for(const s of [-1,1]){
+      const roof=part('roof'+s,s*(brick?1.08:1.13),brick?2.73:3.15,-1.51,
+        brick?2.15:2.36,.31,3.62,brick?0x23455a:0x9e382b,[name+'-wall'+s],'wood',brick?0:-s*.41);
+      if(brick){
+        detail(roof,0x38687a,0,.17,0,2.14,.08,3.58);
+        for(const z of [-1.1,-.4,.3,1])detail(roof,0x2a5161,0,.213,z,2.1,.02,.045);
+        if(s<0){
+          detail(roof,0x18384c,.1,.24,-.17,1.3,.14,1.56);
+          for(const dx of [-.19,.39])for(const z of [-.53,.19])
+            detail(roof,0x8edce7,dx,.32,z,.52,.05,.65);
+        }
+        for(let i=0;i<4;i++)detail(roof,trim,(i-1.5)*.53,.28,1.63,.32,.27,.29);
+        detail(roof,trim,s*.97,.26,0,.21,.22,3.52);
+      }else{
+        detail(roof,0x993523,-s*1.15,.17,0,.17,.16,3.65);
+        for(let i=0;i<5;i++){
+          detail(roof,i%2?0xdf4b34:0xf06939,(i-2)*.47,.18,0,.46,.09,3.6);
+        }
+        detail(roof,trim,0,0,1.81,2.36,.16,.06);
+      }
+    }
+    if(brick){
+      const stack=part('chimney',1.55,3.54,-2.44,.56,1.26,.56,wall,[name+'-roof1'],'brick');
+      detail(stack,beam,0,.53,0,.7,.2,.7);
+      detail(stack,0x2a3340,0,.64,0,.4,.025,.4);
+    }
   }
   function setPaused(value){
     paused=value;
@@ -349,8 +433,13 @@ Studio.start(({scene,camera,random})=>{
     shots=broken=fallen=craters=splashes=0;
     for(const ring of ripples)ring.visible=false;
     populate();
+    hud.querySelector('strong').textContent=village?'Village':'Bridge';
+    site.textContent=village?'Bridge':'Village';
     setPaused(false);select(0);
-    for(let i=0;i<3;i++){
+    if(village){
+      building('cottage',-2.62,false);
+      building('workshop',2.62,true);
+    }else for(let i=0;i<3;i++){
       const x=(i-1)*3.8;
       for(let j=0;j<3;j++){
         const g=block('pier'+i+j,x,.51+j*1.02,-1.55,1.36,1.02,1.55,
@@ -489,7 +578,7 @@ Studio.start(({scene,camera,random})=>{
       field.sync();tint();
       // Losing soil under the centre of a footing releases its entire stack.
       for(const base of world.bodies.values()){
-        const rooted=views.get(base.id)?.userData.kind||/^pier\d0$/.test(base.id);
+        const rooted=views.get(base.id)?.userData.rooted||views.get(base.id)?.userData.kind||/^pier\d0$/.test(base.id);
         if(rooted&&base.fixed&&ground(base.x,base.z)<-.2){
           if(!base.detach)views.get(base.id).userData.uprooted=true;
           world.damage(base.id,base.hp);
@@ -580,7 +669,7 @@ Studio.start(({scene,camera,random})=>{
     if(act.textContent!==text)act.textContent=text;
     act.disabled=phase==='pickup'||phase==='throw';
     const tip=phase==='pickup'?'Lifting…':phase==='throw'?'Throwing…':held?'Walk to carry · tap a target to throw':
-      goal?.id?'Walking to object…':'Tap a crate, ball or fallen piece to pick it up';
+      goal?.id?'Walking to object…':village?'Try Demolition on a wall or Flame on wood':'Tap a crate, ball or fallen piece to pick it up';
     if(hint.textContent!==tip)hint.textContent=tip;
   }
   function viewMode(active){
@@ -617,8 +706,9 @@ Studio.start(({scene,camera,random})=>{
     if(b.radius)return;
     const [w,h,d]=b.extent;
     const line=pos.y+1+(b.z-pos.z)*16/19;
-    const fade=walking&&b!==held&&b.z>pos.z&&Math.abs(b.x-pos.x)<w+.32&&
-      Math.abs(b.y-line)<h+d*16/19+.82;
+    const overhead=group.userData.building&&b.y>pos.y+1.9&&Math.abs(b.z-pos.z)<d+.3;
+    const fade=walking&&b!==held&&Math.abs(b.x-pos.x)<w+.32&&
+      (overhead||b.z>pos.z&&Math.abs(b.y-line)<h+d*16/19+.82);
     if(fade===!!group.userData.faded)return;
     group.userData.faded=fade;
     group.traverse(m=>{
@@ -636,15 +726,16 @@ Studio.start(({scene,camera,random})=>{
   }
   function track(snap){
     centre.lerp(pos,snap?1:.105);
-    const x=centre.x,z=centre.z-.9;
+    const x=centre.x,z=centre.z-(village?(innerWidth>innerHeight?3.92:2.35):.9);
     camera.position.set(x,16,z+19);
     camera.lookAt(x,.75,z);
   }
   function restartPlayer(){
     marker.reset();
     hero.setSolids([]);hero.reset();
-    pos.set(-2.55,0,3.5);
-    hero.group.rotation.y=.8;
+    if(village)pos.set(0,0,4.25);
+    else pos.set(-2.55,0,3.5);
+    hero.group.rotation.y=village?0:.8;
     viewMode(walking);
   }
   function portable(b){
@@ -935,6 +1026,20 @@ Studio.start(({scene,camera,random})=>{
   function collapse(id){
     fallen++;
     const b=world.bodies.get(id);
+    const part=views.get(id)?.userData;
+    if(part?.building&&b){
+      if(!b.detach){
+        fragments(b,part.color);world.remove(id);broken++;
+        return;
+      }
+      const side=part.side;
+      const roof=part.label.startsWith('roof');
+      const front=b.z>-.4;
+      b.velocity=[side*(roof?2.5:.8),.55,front?3.2:roof?1.1:-1.6];
+      b.spin=front?[-4,.65,side*.65]:[1.3,.45,-side*2.5];
+      hint.textContent='Building damaged · use Lift to throw debris';
+      return;
+    }
     if(!b?.detach)return;
     // A small arcade impulse scatters adjacent pieces instead of leaving
     // a perfectly aligned stack of unfastened boxes in the air.
@@ -952,7 +1057,7 @@ Studio.start(({scene,camera,random})=>{
     hint.textContent='Bridge collapsed · use Lift to throw the pieces';
   }
   function keepOnIsland(b){
-    // Reserve the shoreline as a soft boundary for reusable bridge pieces.
+    // Keep structural debris in reach at the shoreline.
     for(const axis of [0,2]){
       const key=axis===0?'x':'z',edge=7-b.extent[axis];
       if(Math.abs(b[key])<=edge)continue;
@@ -1048,6 +1153,7 @@ Studio.start(({scene,camera,random})=>{
         last=+id;
         if(commands[0]===key)commands.shift();
         const [action,...args]=command.split(' ');
+        if(action==='site'){village=!village;reset();continue;}
         if(action==='mode'){viewMode(!walking);continue;}
         if(walking&&action!=='pause'&&action!=='reset'){playerCommand(action,args);continue;}
         if(action==='lift'&&!paused&&!held){
@@ -1113,6 +1219,7 @@ Studio.start(({scene,camera,random})=>{
     let peak=0;
     for(const b of fire.burning)peak=Math.max(peak,fire.level(b));
     const fireStatus=fire.burning.size+' burning · '+(peak?'Peak '+peak+'/'+fire.maxLevel:fire.extinguished+' out');
+    output.dataset.site=village?'village':'bridge';
     output.dataset.level=peak;
     output.dataset.burning=fire.burning.size;
     output.dataset.doused=fire.extinguished;
@@ -1131,6 +1238,7 @@ Studio.start(({scene,camera,random})=>{
       shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'));
     if(output.textContent!==status)output.textContent=status;
     if(location.search.includes('inspect')){
+      output.dataset.structure=JSON.stringify([...views].filter(([,g])=>g.userData.building).map(([id])=>id).filter(id=>world.bodies.get(id)?.fixed));
       output.dataset.faded=[...views.values()].filter(g=>g.userData.faded).length;
       output.dataset.hero=JSON.stringify([pos.x,pos.y,pos.z,phase,held?.x,held?.y,held?.z]);
       output.dataset.pieces=JSON.stringify([...world.bodies.values()].filter(b=>b.spin&&!b.fixed).map(b=>{

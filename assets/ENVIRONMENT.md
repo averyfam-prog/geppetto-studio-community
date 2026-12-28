@@ -99,6 +99,15 @@ sim.add({id:'ball',radius:.32,material:'iron',y:1,z:3,velocity:[0,2,-10]});
 const events = sim.step();
 ~~~
 
+The playground opens in Village. Switching between Village and Bridge resets the layout. Player and Sandbox share the current scene. Try Demolition on a window, Gravity on the loose roof, or Flame on the timber cottage. The workshop has brick walls and a wooden roof. Windows shatter when hit hard enough or when their sills fall. Decorative trim travels with its parent piece. See building() in the playground template for the support order and independent roof halves.
+
+For a pitched roof, give a physics box an initial tilt in radians about Z (−π to π). Nonzero tilt enables a rotating box, even with no initial spin. Apply the resulting body.orientation quaternion to the visual group each tick. Support and damage rules are the same as for a level panel.
+
+~~~js
+sim.add({id:'wall',fixed:true,detach:true,size:[.3,2,3],y:1});
+sim.add({id:'roof',supports:['wall'],detach:true,size:[2,.2,3],tilt:.4,x:.8,y:2.5});
+~~~
+
 Physics bodies use string IDs, Y-up centre positions, full box size or a positive sphere radius, and XYZ velocity per second. Choose wood, brick, rubber or iron. Override mass (>0), bounce (0..1) or strength (>0, Infinity for unbreakable) on a body or via materials in Studio.physics. Start with rubber for rebound and iron for breaking supports. For craters, pass a ground function sampling the same Studio.relief patch you stamp and sync.
 
 Add fixed supports first. Set detach:true on fixed members to treat strength as joint strength. When the joint breaks or the last support fails, the original body becomes mobile and emits fall once. It no longer takes impact damage. In the playground, Lift highlights loose pieces and the shoreline keeps bridge debris available until reset. Losing the last listed support releases a body and its dependents. Call sim.damage(id, amount) to reduce strength or sim.remove(id) to remove a body. Each sim.step() advances 1/60 second and returns hit, break and fall events since the previous step. A hit has id, other (null for terrain), speed, impulse and the first body's centre. Above 3 units/s both bodies take impulse damage. Axis-aligned boxes use a vertical contact at the centre of the footprint. Spheres estimate the local slope with four height samples, project out along the normal and retain downhill motion under gravity. This approximates rolling without angular momentum. Four substeps reduce tunnelling but do not guarantee fast or thin collisions. Use small groups of boxes and spheres. There is no structural load distribution or automatic conversion of existing assets.
