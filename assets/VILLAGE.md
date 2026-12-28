@@ -4,6 +4,8 @@ Build an offline component study with `node assets/cli.js world assets/examples/
 
 ## A complete settlement
 
+For a hamlet or small town, use the village generator. Choose a meeting place, orient doorways toward the paths and reserve a clear arrival route.
+
 Studio.village({seed,rows:3,lane:12,spacing:14,residents:10,kinds,architecture,season:'summer',relief:1,trees:440}) is available in a world or drive pack. Use it instead of mounting a second world. Add v.group, set scene.fog=v.fog, use Studio.start with {shadows:true}. The village includes lights, sky, terrain, paths, seven open furnished buildings by default and moving people. Use the origin with Y up and yaw zero facing -Z. Keep the group untransformed. The sky needs camera.far >= 900.
 
 ~~~js

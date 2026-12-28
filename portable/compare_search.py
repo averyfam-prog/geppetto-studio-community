@@ -28,11 +28,12 @@ trials = [
  ('KeyR',['controls-1','worlds-2'])]
 for mode in ('lexical','local'):
  os.environ['ABRAIN_EMBEDDINGS']=mode
- success=0
+ success=first=0
  for q,expected in trials:
   result=brain.query('explain',q)
   ids=[h['citation']['record_id'] for h in result['hits'][:3]]
   match=bool(set(ids)&set(expected))
   success+=match
+  first+=bool(ids and ids[0] in expected)
   print(mode,q,match,ids)
- print(mode,success,'/',len(trials))
+ print(mode,'first',first,'top three',success,'/',len(trials))

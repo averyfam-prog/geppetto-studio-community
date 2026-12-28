@@ -72,6 +72,8 @@ Use one sun per active area. Pass {shadows:true} as Studio.start options and add
 
 ## v0.12 | NPC movement and perception
 
+Give pedestrians, villagers or patrolling guards a route with room to pass. Use a small group first and test nearby obstacles before scaling up to crowds.
+
 Studio.npc({x,z,yaw,route,loop:true,speed:4,accel:8,turn:4,arrive:.35,spacing:1,sense:20,fov:Math.PI*2,memory:1,reaction:'follow'}) steers independent actors in the XZ plane. Use only for NPCs and pre-game demos. No player input or route assistance is attached. route accepts up to 65536 {x,z} points. Omit it for idle behavior. reaction is follow, flee or ignore. Perception uses distance, field of view and optional visible(observer,target). After losing sight it uses the last seen position until memory expires. Supply nearby positions with optional radius for soft separation. Use last tick snapshots for order-independent groups. Supply your own collision and path planning for solid obstacles.
 
 ~~~js
