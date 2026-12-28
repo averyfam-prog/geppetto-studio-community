@@ -1,17 +1,84 @@
-name: Verify draft access
+name: Clean desktop installations
 on:
   push:
-    branches: ['verify-desktop/v0.26.0-probe*']
+    branches: ['verify-desktop/v0.26.0-native*']
 permissions:
   contents: read
 jobs:
-  check:
+  package:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - name: Check unreleased checksum manifest
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: 3e309c32a552f302ddc73f2629c2a3329fd2ae53
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build from pinned public sources
         run: |
-          gh api repos/$GITHUB_REPOSITORY/releases/501484129 --jq '[.draft,.tag_name]'
-          gh release download v0.26.0 -R "$GITHUB_REPOSITORY" -p SHA256SUMS.txt
-          wc -l SHA256SUMS.txt
+          mkdir -p evidence/desktop/common
+          python3 -m pip wheel --no-deps -w evidence/desktop ./abrain
+          npm ci --no-audit --no-fund
+          cp package*.json evidence/desktop/common/
+          npm ci --prefix evidence/desktop/common --ignore-scripts --omit=optional --no-audit --no-fund
+          python3 -B portable/fetch.py evidence/desktop/cache
+      - name: Render the included library
+        run: |
+          cat > "$RUNNER_TEMP/browser" <<'SH'
+          #!/bin/sh
+          exec /usr/bin/google-chrome --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan --use-vulkan=swiftshader --disable-vulkan-surface "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/browser"
+          export GEPPETTO_BROWSER="$RUNNER_TEMP/browser"
+          for id in wrenlow playground adventure; do
+            node portable/studio.mjs init evidence/$id $id
+            xvfb-run -a node portable/studio.mjs library add evidence/desktop/library evidence/$id $id --cover
+          done
+      - name: Assemble six clean desktop kits
+        run: |
+          python3 -B portable/distribute.py evidence/desktop/abrain-0.6.1-py3-none-any.whl evidence/desktop/base.zip evidence/desktop/library evidence/desktop/cache/potion-base-8M
+          python3 -B portable/bundle.py evidence/desktop
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-kits
+          path: evidence/desktop/Geppetto-Studio-*.zip
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+  installed:
+    needs: package
+    name: Clean install ${{ matrix.target }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: Linux-x64 }
+          - { os: ubuntu-24.04-arm, target: Linux-arm64 }
+          - { os: macos-15, target: macOS-arm64 }
+          - { os: macos-15-intel, target: macOS-x64 }
+          - { os: windows-2025, target: Windows-x64 }
+          - { os: windows-11-arm, target: Windows-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: 3e309c32a552f302ddc73f2629c2a3329fd2ae53
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: desktop-kits
+      - name: Test relocated CLI, MCP, preindexed search, projects, library and ZIP
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then py=python; else py=python3; fi
+          "$py" -u portable/verify_bundle.py Geppetto-Studio-v0.26.0-${{ matrix.target }}.zip | tee native.log
+          "$py" - <<'PY'
+          import os,subprocess,pathlib
+          root=pathlib.Path(open('native.log',encoding='utf8').readline().strip())
+          py=root/'runtime/python'/('python.exe' if os.name=='nt' else 'bin/python3.14')
+          subprocess.run([str(py),'-I','-B','portable/verify_index.py',str(root)],check=True)
+          PY
