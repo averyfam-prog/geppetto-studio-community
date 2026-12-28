@@ -101,7 +101,7 @@ Use a new folder for each project.
 ./studio export valley valley.zip
 ```
 
-Use a fresh folder and ZIP name. Replace wrenlow with village, world or drive for a component study. Edit valley/entry.js for game rules and interactions. Keep reusable assets in the toolkit. In valley/studio.json choose mode world or drive, add catalog IDs to assets, and choose music such as ambient or null. The version pins a project to this kit. Keep older kits with existing projects. To migrate, copy the project, review API changes, update the copy's version and retest.
+Use a fresh folder and ZIP name. Replace wrenlow with workshop to open the Character Workshop, or use village, world or drive for a component study. See assets/CHARACTERS.md for touch controls and character export. Edit valley/entry.js for game rules and interactions. Keep reusable assets in the toolkit. In valley/studio.json choose mode world or drive, add catalog IDs to assets, and choose music such as ambient or null. The version pins a project to this kit. Keep older kits with existing projects. To migrate, copy the project, review API changes, update the copy's version and retest.
 
 `build valley` writes a fresh builds/run-*/game folder and build.json. `test valley` also opens a temporary browser profile, checks WebGPU startup, steps 60 ticks and saves test.png beside the game. Use trusted code only. Inspect the picture, play and listen separately. Set GEPPETTO_BROWSER to an absolute Chrome or Edge executable if discovery fails. The doctor checks dependencies. Only a browser run checks the GPU.
 

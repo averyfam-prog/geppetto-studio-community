@@ -139,7 +139,7 @@ Studio.start(({scene,camera,random})=>{
     shadow(rig,rig===runner);
     bench.add(base,rig.group);
   }
-  function select(next){
+  function select(next,spec){
     active?.dispose();
     selection=next;
     tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===next)));
@@ -149,7 +149,8 @@ Studio.start(({scene,camera,random})=>{
     bench.visible=!next;
     floor.visible=!!next;
     if(next){
-      active=Studio.player({ground,solids,...(next===1?{}:{character:{skeleton:'quadruped'},walk:.85,run:4.1})});
+      active=Studio.player({ground,solids,character:spec??(next===1?{}:{skeleton:'quadruped'}),
+        ...(next===2?{walk:.85,run:4.1}:{})});
       shade=shadow(active,next===2);
       scene.add(active.group);
       active.follow(camera,0,{snap:true,lift:1.15});
@@ -160,9 +161,18 @@ Studio.start(({scene,camera,random})=>{
     }
   }
   // Prepare the trail before the first render, including paused inspections.
-  select(1);
+  const workshop=typeof characterWorkshop==='function'?characterWorkshop(scene,camera,
+    spec=>select(spec.skeleton==='quadruped'?2:1,spec),
+    ()=>{
+      active?.dispose();
+      active=null;
+      floor.visible=bench.visible=false;
+      document.body.classList.remove('playing');
+    }):null;
+  if(!workshop)select(1);
   return (dt,keys,tick)=>{
-    const next=keys.has('Digit1')?1:keys.has('Digit2')?2:keys.has('Digit0')?0:selection;
+    if(workshop?.())return;
+    const next=workshop?selection:keys.has('Digit1')?1:keys.has('Digit2')?2:keys.has('Digit0')?0:selection;
     const changed=selection!==next;
     if(changed)select(next);
     if(active){

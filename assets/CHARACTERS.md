@@ -6,6 +6,33 @@ Both create a hierarchy of rigid three.js groups with articulated limbs. They
 generate their own joints from proportions. They do not fit an imported mesh,
 infer anatomy from an image or interpret text.
 
+## Character Workshop
+
+Create a fresh workshop project with `node portable/studio.mjs init my-rigs workshop`.
+Run `node portable/studio.mjs preview my-rigs` and use Full screen for the editor.
+In an extracted kit replace `node portable/studio.mjs` with `./studio` or
+`.\studio.cmd`. The template combines the editor and woodland example when
+initializing the project. Existing game entries stay independent.
+
+- **Body** selects the Explorer or Fox. Choose colors and adjust height (.65 to
+  2.40 m), relative leg length and width. Drag to rotate, pinch to zoom or use
+  the zoom buttons. Center restores the viewing angle and scale.
+- **Motion** plays three-second samples. Pause, scrub or step a single tick.
+  Turn on Skeleton and select a joint to highlight it and read its height.
+  These are procedural motion previews. Changing the playback rate does not
+  change gameplay speed.
+- **Try on trail** runs the current body through the woodland example. Return
+  with Workshop. Taller bodies may need to go around the gate.
+- **Save** opens Library. Name the character and save a copy. Browser storage
+  is specific to the browser profile and origin. Export JSON before changing
+  devices, ports or clearing browser data. Import accepts a character definition
+  with skeleton, height, legs, width, color and accent. The file contains the
+  body only. Pass the parsed object as `Studio.player({character:spec})` or
+  `Studio.character(spec)`. It contains no mesh, keyframes or trail inputs.
+- Use the workshop timeline to review poses. The outer preview dashboard's
+  keyboard replay does not record editor changes.
+
+
 ## Try both rigs
 
 From a source checkout in PowerShell, use an unused project directory.
