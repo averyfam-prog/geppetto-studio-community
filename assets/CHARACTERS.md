@@ -210,7 +210,7 @@ Release before the next jump. A low ceiling keeps the player crouched until clea
 
 ### Arcade equipment
 
-Select a tool in Player mode with the buttons or keys 1–5. Paintball marks surfaces. Water washes nearby paint off the struck mesh. Demolition knocks loose objects away, breaks supports and digs near the ground. With Gravity, tap a loose object to lift it, walk, then tap a target to launch it. Hands drops it. Hammer (5) swings toward a tap or straight ahead with Swing. Hold to repeat. Walk within reach to knock crates away, break supports or dent soil.
+Select a tool in Player mode with the buttons or keys 1–6. Paintball marks surfaces. Water washes nearby paint off the struck mesh. Demolition knocks loose objects away, breaks supports and digs near the ground. With Gravity, tap a loose object to lift it, walk, then tap a target to launch it. Hands drops it. Hammer (5) swings toward a tap or straight ahead with Swing. Hold to repeat. Walk within reach to knock crates away, break supports or dent soil.
 
 ~~~js
 const gear=Studio.equipment({player,scene,
@@ -227,9 +227,25 @@ gear.step(aimPoint,triggerHeld,surfaces);
 
 Hammer uses presets.hammer with reach (0.6–2.5 from the grip), force (1–250), color and interval (24–120 ticks). Call gear.select('hammer') and face the player toward the aim point. The swing checks the shaft and leading edge during the downswing. It calls onImpact at most once per swing. The game decides how to apply force. Switching tools cancels the swing. Contact is approximate near corners.
 
-Ranged equipment presets override paint, water, demolition or gravity. Use interval (3–120 ticks), speed (0.05–32 world units per tick), size (0.01–0.5 visual radius) and color (numeric RGB). Water and demolition use radius (0.1–8). Demolition and gravity pass force (1–250) to game logic. Each shot keeps its settings in flight. Paint uses a rotating ink palette.
+Ranged equipment presets override paint, water, demolition, gravity or flame. Use interval (3–120 ticks), speed (0.05–32 world units per tick), size (0.01–0.5 visual radius) and color (numeric RGB). Water and demolition use radius (0.1–8). Demolition and gravity pass force (1–250) to game logic. Each shot keeps its settings in flight. Paint uses a rotating ink palette.
 
 The rig handles firing, impacts, paint and washing. Supply onImpact(spec,hit) for game rules such as blast damage or lifting a body. Optional onFire(spec,target) can return true to consume a shot, for example when launching a lifted body. The playground template implements both callbacks. Use a single trigger pulse for Gravity. Reset returns to paint and clears active effects. Call dispose when finished.
+
+### Fire and water
+
+Flame (6) ignites wooden bodies in the playground. Spray Water on wood to douse it or protect it briefly. Fire spreads between nearby bounding boxes, including moving objects. Brick footings, rocks and iron are immune. This is a proximity rule without airflow or occlusion.
+
+~~~js
+const fire=Studio.combustion(world,{burnTicks:300,spreadTicks:108,wetTicks:210,gap:.24});
+// In the equipment impact callback, map the hit mesh to its physics body.
+if(spec.name==='flame')fire.ignite(body);
+if(spec.name==='water')fire.wet(body);
+// Each unpaused 60 Hz update
+fire.step();
+const events=world.step();
+~~~
+
+Create one fire simulation per Studio.physics world. Only wood burns. Timing values are integers from 1 to 36000 ticks. Gap is 0–5 world units. Wetting stops burning without restoring strength or fuel. A fully burnt joint releases its body as debris. Ordinary finite-strength objects break. Read fire.burning (a Set of bodies) for visual effects and fire.extinguished for the count of fires put out.
 
 ### Paintball marker
 

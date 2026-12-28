@@ -54,9 +54,10 @@ Studio.start(({scene,camera,random})=>{
     #lab .rack button:disabled{opacity:.5}
     #lab .rack button:before{content:'';width:10px;height:10px;background:var(--dot);border-radius:50%;box-shadow:0 0 0 2px #fff6}
     @media(max-width:740px),(max-height:500px){#lab .rack button{font-size:12px;gap:5px;padding:0 7px}}
-    @media(max-width:840px){#lab .rack button{font-size:12px;gap:4px;padding:0 6px}}
-    @media(max-width:400px){#lab .rack button{padding:0 6px;border-bottom:3px solid var(--dot)}#lab .rack button:before{display:none}}
-    @media(max-width:355px){#lab .rack button{padding:0 4px;font-size:11px}}
+    @media(max-width:960px){#lab .rack button{font-size:12px;gap:4px;padding:0 6px}}
+    @media(max-width:465px){#lab .rack button{padding:0 6px;border-bottom:3px solid var(--dot)}#lab .rack button:before{display:none}}
+    @media(max-width:380px){#lab .rack button{padding:0 4px;font-size:11px}}
+    @media(max-width:330px){#lab .rack button{padding:0 3px;font-size:10px}}
     @media(max-height:500px) and (min-width:540px){#lab.walking footer{margin-bottom:0!important}#lab.walking p{display:none}}
     #lab.armed #act{background:#fd276b;box-shadow:0 4px #a41a50;color:white}
     #lab.armed #act:before{content:'⊕';font-size:22px}
@@ -80,7 +81,8 @@ Studio.start(({scene,camera,random})=>{
     <footer><p>Tap a target or the ground to throw</p><div class="rack" role="group" aria-label="Equipment">
       <button style="--dot:#ff2875">Paintball</button><button style="--dot:#20cfff">Water</button>
       <button style="--dot:#ff6611">Demolition</button><button style="--dot:#c47aff">Gravity</button>
-      <button style="--dot:#ffb926">Hammer</button></div><nav aria-label="Projectile">
+      <button style="--dot:#ffb926">Hammer</button>
+      <button style="--dot:#ff4735">Flame</button></div><nav aria-label="Projectile">
     <button><i style="--ball:#ff6852"></i>Rubber</button>
     <button><i style="--ball:#92a8bf"></i>Iron</button>
     <button><i style="--ball:#b593fe"></i>Crater</button>
@@ -246,6 +248,40 @@ Studio.start(({scene,camera,random})=>{
   }
   const ringGeometry=new T.RingGeometry(.88,1,36);
   const foam=new T.MeshBasicMaterial({color:0xe1fffe,side:T.DoubleSide});
+  // Bounded, shared geometry. Flames follow the current body bounds, including
+  // tumbling bridge members, without becoming targets for the player's ray.
+  const fires=[],flameColors=[0xff4b12,0xff9419,0xffed69,0x536070].map(color=>new T.MeshBasicMaterial({color}));
+  function drawFire(){
+    let count=0;
+    for(const b of fire.burning){
+      if(!world.bodies.has(b.id))continue;
+      if(count===36)break;
+      let group=fires[count++];
+      if(!group){
+        group=new T.Group();scene.add(group);fires.push(group);
+        for(const i of [0,1,0,1,2,2,3,3]){
+          group.add(new T.Mesh(i===3?rock:pine,flameColors[i]));
+        }
+      }
+      group.visible=true;
+      const [w,h,d]=b.extent;
+      group.position.set(b.x,b.y+Math.min(h*.56,.46),b.z+d*.93);
+      for(let j=0;j<8;j++){
+        const m=group.children[j],t=world.tick+count*17;
+        if(j<6){
+          const height=(.94+.23*Math.sin(t*.23+j*4)+.15*Math.cos(t*.15+j))*(j<4?1:.61);
+          m.scale.set(j<4?.29:.17,height,.24);
+          m.position.set(Math.sin(j*4.5)*w*.66,height*.5-.24,.065*j);
+          m.rotation.z=Math.sin(t*.17+j)*.32;
+        }else{
+          const u=((t+j*30)%60)/60;
+          m.position.set(.34*u+.12*Math.sin(t*.12+j),.8+u*1.22,0);
+          m.scale.setScalar(.22*(1-u));
+        }
+      }
+    }
+    for(let i=count;i<fires.length;i++)fires[i].visible=false;
+  }
   function splash(point){
     splashes++;
     fragments({x:point.x,y:-1.68,z:point.z},0xe1fffe);
@@ -261,7 +297,7 @@ Studio.start(({scene,camera,random})=>{
     ring.scale.setScalar(.1);
   }
   const loaded=mesh(scene,ball,colors[0],0,.68,5.6,.43,.43,.43);
-  let splashes,held,world,shots,broken,fallen,craters,tool=0,paused=false,last=0;
+  let splashes,held,world,fire,shots,broken,fallen,craters,tool=0,paused=false,last=0;
   function select(i){
     tool=i;
     if(i!==3&&held){
@@ -277,7 +313,10 @@ Studio.start(({scene,camera,random})=>{
   function block(id,x,y,z,w,h,d,color,supports=[],material='wood'){
     world.add({id,x,y,z,size:[w,h,d],fixed:!id.startsWith('loose'),material,supports,
       detach:!id.startsWith('loose'),spin:id.startsWith('loose')?undefined:[0,0,0],
-      strength:id.startsWith('span')?48:undefined});
+      // Heavy timber piers retain the original bridge's mass and rebound.
+      bounce:id.startsWith('pier')?.08:undefined,
+      mass:id.startsWith('pier')?4:undefined,
+      strength:id.startsWith('span')?48:id.startsWith('pier')?19:undefined});
     const group=new T.Group();
     scene.add(group);
     mesh(group,box,color,0,0,0,w,h,d);
@@ -301,6 +340,7 @@ Studio.start(({scene,camera,random})=>{
     falling.length=0;
     field.reset();
     tint();world=Studio.physics({ground});
+    fire=Studio.combustion(world);drawFire();
     shots=broken=fallen=craters=splashes=0;
     for(const ring of ripples)ring.visible=false;
     populate();
@@ -309,7 +349,10 @@ Studio.start(({scene,camera,random})=>{
       const x=(i-1)*3.8;
       for(let j=0;j<3;j++){
         const g=block('pier'+i+j,x,.51+j*1.02,-1.55,1.36,1.02,1.55,
-          [0xb24c32,0xd5633b,0xbf5033][j],j?['pier'+i+(j-1)]:[],'brick');
+          [0xb24c32,0x975028,0x844120][j],j?['pier'+i+(j-1)]:[],j?'wood':'brick');
+        if(j){
+          for(const side of [-1,1])mesh(g,box,0xd69347,side*.6,0,.78,.12,.94,.06);
+        }
         mesh(g,box,0xffb777,0,.44,0,1.42,.13,1.61);
         if(j===1)for(let k=0;k<4;k++){
           const r=[.64,.55,.37,.18][k];
@@ -388,6 +431,18 @@ Studio.start(({scene,camera,random})=>{
   }
   function impact(spec,hit){
     const p=hit.point;
+    if(spec.name==='flame'){
+      fire.ignite(hitBody(hit));
+      return;
+    }
+    if(spec.name==='water'){
+      fire.wet(hitBody(hit));
+      for(const b of fire.burning){
+        const gap=[b.x-p.x,b.y-p.y,b.z-p.z].map((v,i)=>Math.max(0,Math.abs(v)-b.extent[i]));
+        if(Math.hypot(...gap)<=spec.radius)fire.wet(b);
+      }
+      return;
+    }
     if(spec.name==='hammer'){
       if(hit.object===field.mesh){dig(p,.68,.32);return;}
       if(hit.object===sea){splash(p);return;}
@@ -449,7 +504,7 @@ Studio.start(({scene,camera,random})=>{
     paintPointer=null;paintInput='';
   }
   const rack=[...hud.querySelectorAll('.rack button')];
-  const names=['paint','water','demolition','gravity','hammer'];
+  const names=['paint','water','demolition','gravity','hammer','flame'];
   rack.forEach((button,i)=>button.onclick=()=>send('gear '+names[i]));
   function arm(on,name='paint'){
     drop();
@@ -461,7 +516,7 @@ Studio.start(({scene,camera,random})=>{
     if(on)act.setAttribute('aria-label',name==='hammer'?'Swing':'Fire');
     else act.removeAttribute('aria-label');
     hud.classList.toggle('armed',on);
-    act.style.background=on?['#dc145a','#007da6','#bf460d','#8039bd','#99531b'][names.indexOf(name)]:'';
+    act.style.background=on?['#dc145a','#007da6','#bf460d','#8039bd','#99531b','#be2b17'][names.indexOf(name)]:'';
     canvas.style.cursor=on?'crosshair':'default';
   }
   function pointAt(coords,fire){
@@ -515,7 +570,7 @@ Studio.start(({scene,camera,random})=>{
       act.disabled=paused;
       const label=marker.state.name==='hammer'?'Swing':'Fire';
       if(act.textContent!==label)act.textContent=label;
-      const tip=({hammer:'Walk close · tap to swing or hold to repeat',paint:'Tap to shoot · hold and drag to spray',water:'Hold and drag to wash off paint',
+      const tip=({flame:'Tap wood to ignite · Water puts it out',hammer:'Walk close · tap to swing or hold to repeat',paint:'Tap to shoot · hold and drag to spray',water:'Spray to douse flames or wash off paint',
         demolition:'Tap sand to dig or a support to break it',gravity:lifted?'Tap to launch · Hands to drop':'Tap a loose crate, ball or fallen piece'})[marker.state.name];
       if(hint.textContent!==tip)hint.textContent=tip;
       return;
@@ -901,6 +956,7 @@ Studio.start(({scene,camera,random})=>{
   }
   function update(){
     updateTrees();
+    fire.step();
     const events=world.step();
     for(const ev of events){
       if(ev.type==='fall')collapse(ev.id);
@@ -911,7 +967,8 @@ Studio.start(({scene,camera,random})=>{
         }
       }
       if(ev.type==='break'){
-        if(held?.id===ev.id)held=null;
+        if(held?.id===ev.id){held=null;action('idle');}
+        if(lifted?.id===ev.id)drop();
         broken++;
         const g=views.get(ev.id);
         if(g){
@@ -961,6 +1018,7 @@ Studio.start(({scene,camera,random})=>{
         occlusion(m,b);
       }
     }
+    drawFire();
     for(const ring of ripples)if(ring.visible){
       ring.scale.multiplyScalar(1.075);
       if(ring.scale.x>1.7)ring.visible=false;
@@ -1003,7 +1061,7 @@ Studio.start(({scene,camera,random})=>{
         if(key==='KeyR')reset();
         if(key==='KeyP')setPaused(!paused);
         if(key==='KeyG'&&walking)playerCommand('equip',[]);
-        if(walking&&/^Digit[12345]$/.test(key))playerCommand('gear',[names[+key.at(-1)-1]]);
+        if(walking&&/^Digit[123456]$/.test(key))playerCommand('gear',[names[+key.at(-1)-1]]);
         if(!walking&&/^Digit[1234]$/.test(key))select(+key.at(-1)-1);
         if(key==='Space'||(key==='KeyE'&&walking)){
           if(walking)playerCommand('action',[]);
@@ -1040,6 +1098,8 @@ Studio.start(({scene,camera,random})=>{
         playerUI();
       }
     }
+    output.dataset.burning=fire.burning.size;
+    output.dataset.doused=fire.extinguished;
     output.dataset.strikes=marker.state.strikes;
     output.dataset.tool=armed?marker.state.name:'hands';
     output.dataset.lifted=lifted?.id??'';
@@ -1047,9 +1107,10 @@ Studio.start(({scene,camera,random})=>{
     output.dataset.paintShots=marker.state.shots;
     output.dataset.hits=marker.state.hits;
     const status=(paused?'Paused  ·  ':'')+(armed?
-      ({hammer:marker.state.swings+(marker.state.swings===1?' swing · ':' swings · ')+
+      ({flame:fire.burning.size+' burning · '+fallen+' fallen',
+        hammer:marker.state.swings+(marker.state.swings===1?' swing · ':' swings · ')+
         marker.state.strikes+(marker.state.strikes===1?' hit':' hits'),
-        paint:marker.state.shots+' fired  ·  '+marker.state.hits+' hits',water:marker.state.washed+' marks washed',
+        paint:marker.state.shots+' fired  ·  '+marker.state.hits+' hits',water:fire.burning.size||fire.extinguished?fire.burning.size+' burning · '+fire.extinguished+' out':marker.state.washed+' marks washed',
         demolition:fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'),gravity:lifted?'Gravity · locked':'Gravity · ready'})[marker.state.name]:
       shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'));
     if(output.textContent!==status)output.textContent=status;

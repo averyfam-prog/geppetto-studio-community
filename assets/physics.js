@@ -189,3 +189,48 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
   }
   return {add,remove,damage,step,bodies,get tick(){return tick;}};
 }
+
+// Optional arcade fire simulation. Keep fuel and wetness tied to each body,
+// not its id, so replacing a broken object always gives it a fresh start.
+export function combustion(world,{burnTicks=300,spreadTicks=108,wetTicks=210,gap=.24}={}){
+  for(const n of [burnTicks,spreadTicks,wetTicks]){
+    if(!Number.isInteger(n)||n<1||n>36000)throw RangeError('Invalid fire timing');
+  }
+  number(gap,0,5);
+  const burning=new Set(),fuel=new WeakMap(),wetUntil=new WeakMap();
+  let extinguished=0;
+  const live=b=>b?.material==='wood'&&world.bodies.get(b.id)===b;
+  function ignite(b){
+    if(!live(b)||burning.has(b)||world.tick<wetUntil.get(b))return false;
+    if(!fuel.has(b))fuel.set(b,{remaining:burnTicks,damage:Number.isFinite(b.hp)?b.hp/burnTicks:0});
+    if(!fuel.get(b).remaining)return false;
+    burning.add(b);
+    return true;
+  }
+  function wet(b){
+    if(!live(b))return;
+    wetUntil.set(b,world.tick+wetTicks);
+    if(burning.delete(b))extinguished++;
+  }
+  function near(a,b){
+    return Math.hypot(...axes.map((axis,i)=>Math.max(0,Math.abs(a[axis]-b[axis])-a.extent[i]-b.extent[i])))<=gap;
+  }
+  function step(){
+    // Defer new ignitions so a row cannot catch fire in one tick.
+    const next=new Set();
+    for(const b of burning){
+      if(!live(b)){burning.delete(b);continue;}
+      const f=fuel.get(b);
+      f.remaining--;
+      if((burnTicks-f.remaining)%spreadTicks===0){
+        for(const other of world.bodies.values()){
+          if(other!==b&&other.material==='wood'&&!burning.has(other)&&near(b,other))next.add(other);
+        }
+      }
+      if(Number.isFinite(b.hp))world.damage(b.id,f.remaining?f.damage:b.hp);
+      if(!f.remaining||!live(b))burning.delete(b);
+    }
+    for(const b of next)ignite(b);
+  }
+  return {ignite,wet,step,burning,get extinguished(){return extinguished;}};
+}

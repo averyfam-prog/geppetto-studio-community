@@ -39,6 +39,7 @@ function blot(){
 export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=()=>{},onFire=()=>false}){
   const defaults={
     paint:{interval,speed:.52,size:.095,color:0xff9520},
+    flame:{interval:6,speed:.43,size:.135,color:0xff4820},
     water:{interval:3,speed:.64,size:.08,color:0x20cfff,radius:1.1},
     demolition:{interval:32,speed:.38,size:.19,color:0xff6611,radius:2,force:75},
     gravity:{interval:12,speed:24,size:.11,color:0xc47aff,force:14},
@@ -253,6 +254,10 @@ export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=
         m.userData.spec=current;
         m.userData.life=Math.ceil(23/current.speed);
         m.scale.setScalar(current.size);
+        if(current.name==='flame'){
+          m.quaternion.setFromUnitVectors(front,m.userData.direction);
+          m.scale.z=current.size*2.7;
+        }
         if(current.name==='water'){
           m.quaternion.setFromUnitVectors(front,m.userData.direction);
           m.scale.z=current.speed*current.interval*.52;

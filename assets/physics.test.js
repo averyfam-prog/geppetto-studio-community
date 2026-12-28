@@ -1,9 +1,50 @@
 ﻿import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {physics} from './physics.js';
+import {physics,combustion} from './physics.js';
 import {relief} from './environment.js';
 import {controls} from './controls.js';
 import {clock} from '../simulation.js';
+
+test('fire spreads one hop at a time and stops at masonry or open space',()=>{
+  const w=physics(),fire=combustion(w,{burnTicks:10,spreadTicks:2});
+  const parts=['wood','wood','wood','brick','wood'].map((material,i)=>
+    w.add({id:'part'+i,x:i,y:.5,material,fixed:true}));
+  assert.equal(fire.ignite(parts[3]),false);
+  assert.ok(fire.ignite(parts[0]));
+  const tick=()=>{fire.step();w.step();};
+  tick();tick();
+  assert.deepEqual([...fire.burning],parts.slice(0,2));
+  tick();tick();tick();tick();
+  assert.deepEqual([...fire.burning],parts.slice(0,3));
+  const old=parts[1];
+  w.remove(old.id);
+  const replacement=w.add({id:old.id,y:.5,x:10,fixed:true});
+  tick();
+  assert.ok(!fire.burning.has(old)&&!fire.burning.has(replacement));
+  assert.equal(fire.ignite(old),false);
+  assert.throws(()=>combustion(w,{spreadTicks:0}),RangeError);
+});
+
+test('wet wood keeps earlier damage and a burnt joint leaves reusable debris',()=>{
+  const w=physics(),fire=combustion(w,{burnTicks:6,wetTicks:3});
+  const pier=w.add({id:'post',y:.5,fixed:true,detach:true});
+  const deck=w.add({id:'deck',y:1.5,supports:['post'],detach:true});
+  function tick(){fire.step();return w.step();}
+  fire.ignite(pier);
+  tick();tick();
+  fire.wet(pier);fire.wet(pier);
+  assert.equal(fire.extinguished,1);
+  assert.equal(fire.ignite(pier),false);
+  tick();tick();tick();
+  assert.equal(pier.hp,8);
+  assert.ok(fire.ignite(pier));
+  tick();tick();tick();
+  assert.ok(deck.fixed);
+  assert.deepEqual(tick().filter(e=>e.type==='fall').map(e=>e.id),['post','deck']);
+  assert.equal(fire.ignite(pier),false);
+  assert.equal(w.bodies.get('post'),pier);
+  assert.equal(fire.burning.size,0);
+});
 
 test('two supports, cascading collapse and reset by reconstruction',()=>{
   const w=physics();
