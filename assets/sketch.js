@@ -25,14 +25,14 @@ export function sketchTools(){
     const out={};
     for(const [key,value] of Object.entries(input)){
       if(items.includes(key)&&typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value))out[key]=value;
-      else if(['smile','fluffy','longNeck'].includes(key)&&value===true)out[key]=true;
+      else if(['smile','fluffy','longNeck','bald'].includes(key)&&value===true)out[key]=true;
       else if(key==='hairLength'&&[1,2,3].includes(value))out[key]=value;
       else throw Error('Check character details.');
     }
     return out;
   }
   function edit(text,source){
-    const original=source.details??(source.style==='explorer'?{scarf:source.accent,backpack:'#754233'}:
+    const original=source.details??(source.meshMode==='adventure'?{}:source.style==='explorer'?{scarf:source.accent,backpack:'#754233'}:
       source.style==='horse'?{mane:source.accent}:{});
     const body={...source},d={...original},traits=[];
     const defaults={hair:'#543225',eyes:'#286d91',scarf:'#d4383d',hat:'#aa7042',beard:'#543225',
@@ -49,7 +49,7 @@ export function sketchTools(){
         for(const key of ['shoulders','waist','hips']){
           if(!words.includes(key)||broad===narrow)continue;
           body[key]=clip((body[key]??1)+(broad ? .1:-.1),.85,1.15);
-          body.meshMode='sculpted';
+          if(body.meshMode!=='adventure')body.meshMode='sculpted';
           traits.push(key+' '+Math.round(body[key]*100)+'%');
         }
       }
@@ -66,11 +66,13 @@ export function sketchTools(){
         if(remove){
           if(k==='coat')continue;
           delete d[k];
+          if(k==='hair')d.bald=true;
           if(k==='mane')delete d.hair;
           if(k==='hair'||k==='mane')delete d.hairLength;
           traits.push('removed '+k);continue;
         }
         if(k==='hair'||k==='mane'){
+          delete d.bald;
           const n=d.hairLength||1;
           d.hairLength=/\blonger\b/.test(phrase)?Math.min(3,n+1):/\bshorter\b/.test(phrase)?Math.max(1,n-1):
             /\blong\b/.test(phrase)?3:/\bshort\b/.test(phrase)?1:n;

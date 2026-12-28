@@ -7,28 +7,40 @@ elbow or knee with blended rotations near the bend. Both rigs
 generate their own joints from proportions. The workshop can estimate these
 proportions from sketches and short descriptions. Mesh import is unsupported.
 
-## Sculpted humanoids
+## Adventure and Sculpted humanoids
 
-New Workshop explorers use the Sculpted body. Pick a person under Create →
+New Workshop explorers use Adventure. Pick a person under Create →
 Examples, open Body → Compare side by side, then try Motion → Run or Duck.
 Pause and drag the frame slider to inspect both at the same time. The button
-above the preview switches the active mesh between Classic and Sculpted.
+above the preview switches the active mesh between Adventure and Sculpted.
 The highlighted label identifies which body will be saved or taken on trail.
 Use Body to change shoulders, waist and hips independently. Under Create →
-Edit try “broader shoulders and a slimmer waist”. These edits select Sculpted.
+Edit try “broader shoulders and a slimmer waist”. These edits keep Adventure active or upgrade Classic to Sculpted.
+
+Tap Face view in Body to inspect both profiles. Drag to rotate and tap
+Full body to restore the previous framing. The mesh selector also offers
+Classic for older projects. With Classic active, comparison pairs Classic
+with Adventure. The rigs share motion inputs and the frame slider. Stride
+and joint positions vary with limb proportions.
+
+Adventure interprets the same measurements with adult proportions, a shaped
+nose, cheeks and eye sockets, tapered hair and a field outfit. Its belt,
+boots, guards and harness are styling defaults. Optional props follow the
+joints. These pieces can overlap during extreme poses or with bulky clothing.
+Select a single body for a lighter mobile preview.
 
 For a player in project code, use an explicit character definition.
 
 ```js
 const hero = Studio.player({character:{
-  skeleton:'biped', style:'explorer', meshMode:'sculpted',
+  skeleton:'biped', style:'explorer', meshMode:'adventure',
   shoulders:1.1, waist:.9, hips:1.05, color:'#226a79'
 }});
 ```
 
 Each new measurement ranges from 0.85 to 1.15 and defaults to 1. Definitions
 without meshMode retain Classic for compatibility. Robots and quadrupeds
-keep their existing geometry. The sculpted generator makes a connected quad
+keep their existing geometry. The Sculpted generator makes a connected quad
 cage, refines positions and weights twice with Catmull-Clark subdivision,
 then binds 20,032 body triangles to the existing skeleton with up to four
 bone influences per vertex. Accessories and facial accents are separate

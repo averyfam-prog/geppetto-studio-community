@@ -47,11 +47,37 @@ function refine({points,faces}){
   return {points:out,faces:next};
 }
 
-export function humanSurface({joints,width:w,headSize:h,reach,length,shoulders,waist,hips,materials}){
+export function humanSurface({adventure,joints,width:w,headSize:h,reach,length,shoulders,waist,hips,materials}){
   const points=[],faces=[],bones=Object.values(joints),{spine,pelvis,head,root}=joints;
   const shirt=0,pants=1,skin=2,shoes=3;
   function point(x,y,z,bone,other=bone,t=0){
     const v=new Float64Array(3+bones.length);
+    if(adventure){
+      if(bone===spine){
+        y*=1.33;
+        const chest=Math.exp(-((y-.252)**2)/.004);
+        x*=.92+.22*chest;
+        z*=.72+.15*chest;
+      }else if(bone===pelvis){
+        z*=.77;
+        if(y>0)y*=1.33;
+      }else if(/Shoulder|Elbow|Hand/.test(bone.name)){
+        y+=.066;
+        const dist=(.267-y)/reach;
+        const bulk=.76+.18*Math.exp(-((dist-.052)**2)/.002);
+        const axis=Math.sign(x)*(Math.abs(joints.leftShoulder.position.x)+.022);
+        x=axis+(x-axis)*bulk;
+        z*=bulk;
+      }else if(/Hip|Knee/.test(bone.name)){
+        const axis=Math.sign(x)*Math.abs(joints.leftHip.position.x);
+        x=axis+(x-axis)*.91;
+        z*=.85;
+      }else if(/Foot/.test(bone.name)){
+        const axis=Math.sign(x)*Math.abs(joints.leftHip.position.x);
+        x=axis+(x-axis)*.78;
+        z*=.91;
+      }
+    }
     v[0]=x;v[1]=y;v[2]=z;
     v[3+bones.indexOf(bone)]+=1-t;
     v[3+bones.indexOf(other)]+=t;
@@ -94,13 +120,19 @@ export function humanSurface({joints,width:w,headSize:h,reach,length,shoulders,w
   row(.254,.063,0,.058,spine,shirt);
   row(.26,.054,0,.052,spine,skin,head,.35);
   // The chin projects forward while the nape rises behind it.
-  for(const [dy,rx,z,rz] of [[-.106,.073,-.026,.075],[-.09,.105,-.033,.109],
+  const profile=adventure?[
+    [-.128,.067,-.048,.076],[-.117,.086,-.046,.098],[-.095,.099,-.035,.115],
+    [-.07,.104,-.026,.126],[-.043,.119,-.013,.139],[-.019,.128,-.006,.145],
+    [.003,.121,-.004,.145],[.031,.123,-.009,.151],[.064,.124,0,.153],
+    [.103,.115,.007,.137],[.137,.086,.012,.105],[.154,.037,.014,.05]
+  ]:[[-.106,.073,-.026,.075],[-.09,.105,-.033,.109],
     [-.054,.133,-.017,.145],[-.021,.146,-.005,.16],[.019,.143,0,.164],
-    [.07,.146,.006,.149],[.116,.117,.01,.12],[.146,.068,.01,.073],[.152,.029,.01,.031]]){
-    const r=row(.37+dy*h,rx*h,z*h,rz*h,head,skin);
+    [.07,.146,.006,.149],[.116,.117,.01,.12],[.146,.068,.01,.073],[.152,.029,.01,.031]];
+  for(const [dy,rx,z,rz] of profile){
+    const r=row(head.position.y+dy*h,rx*h,z*h,rz*h,head,skin);
     if(dy<-.053)for(let i=0;i<12;i++){
       const p=points[r[i]],front=-Math.cos(i*Math.PI/6);
-      p[1]-=.023*front*h;
+      p[1]-=(adventure? .014:.023)*front*h;
       if(i===6)p[2]-=.01*h;
     }
   }
@@ -145,6 +177,15 @@ export function humanSurface({joints,width:w,headSize:h,reach,length,shoulders,w
   const surface=refine(refine({points,faces}));
   const xyz=[],indices=[],weights=[],triangles=materials.map(()=>[]);
   for(const v of surface.points){
+    if(adventure&&v[1]>.325&&v[2]<0){
+      // Sculpt the bridge, nostrils, cheeks, sockets and lips after subdivision.
+      const x=Math.abs(v[0])/h,y=(v[1]-head.position.y)/h;
+      const bump=(cx,cy,sx,sy)=>Math.exp(-(((x-cx)/sx)**2+((y-cy)/sy)**2));
+      v[2]-=h*(.036*bump(0,-.036,.019,.022)+.016*bump(0,-.007,.014,.044)
+        +.012*bump(.019,-.043,.012,.01)+.009*bump(.062,-.03,.037,.018)
+        -.009*bump(.049,.003,.034,.017)+.005*bump(.045,.03,.04,.012)
+        +.006*bump(0,-.079,.039,.011));
+    }
     xyz.push(v[0],v[1],v[2]);
     const ids=bones.map((_,i)=>i).sort((a,b)=>v[b+3]-v[a+3]).slice(0,4);
     const sum=ids.reduce((s,i)=>s+v[i+3],0);
@@ -160,7 +201,7 @@ export function humanSurface({joints,width:w,headSize:h,reach,length,shoulders,w
   g.setIndex(index);
   g.computeVertexNormals();
   const mesh=new SkinnedMesh(g,materials);
-  mesh.name='Sculpted body';
+  mesh.name=adventure?'Adventure body':'Sculpted body';
   mesh.castShadow=true;
   mesh.frustumCulled=false;
   root.add(mesh);

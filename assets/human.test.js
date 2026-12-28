@@ -82,3 +82,35 @@ test('anatomy edits preserve identity and select the appropriate mesh',()=>{
     rig.dispose();
   }
 });
+test('Adventure uses a separate adult profile and keeps the animated bindings and edits',()=>{
+  const normal=build(),rig=character({meshMode:'adventure',details:{hair:'#533022',scarf:'#ad2632',hairLength:3}});
+  const body=rig.group.getObjectByName('Adventure body');
+  assert.ok(body.isSkinnedMesh);
+  assert.equal(body.skeleton.bones.length,normal.mesh.skeleton.bones.length);
+  assert.ok(rig.joints.head.scale.x<normal.rig.joints.head.scale.x*.6);
+  assert.ok(rig.joints.leftShoulder.position.y>normal.rig.joints.leftShoulder.position.y*1.25);
+  assert.ok(rig.group.getObjectByName('Adventure details'));
+  const geos=new Set(),disposed=new Set();
+  rig.group.traverse(o=>{
+    if(!o.isMesh)return;
+    const g=o.geometry;
+    geos.add(g);
+    g.addEventListener('dispose',()=>disposed.add(g));
+    for(const attr of Object.values(g.attributes))assert.ok(attr.array.every(Number.isFinite));
+  });
+  for(let i=0;i<90;i++)rig.step(1/60,{forward:3,right:.5,crouch:i>45});
+  rig.group.updateMatrixWorld(true);
+  for(let i=0;i<body.geometry.attributes.position.count;i+=21){
+    const v=body.getVertexPosition(i,new Vector3());
+    assert.ok(v.toArray().every(Number.isFinite));
+  }
+  rig.dispose();normal.rig.dispose();
+  assert.equal(geos.size,disposed.size);
+  const {edit,preset,details}=sketchTools();
+  const hero={...preset('explorer'),meshMode:'adventure'};
+  const edited=edit('wider shoulders and a red scarf',hero).body;
+  assert.equal(edited.meshMode,'adventure');
+  assert.equal(edited.details.scarf,'#c7443c');
+  assert.equal(edited.details.backpack,undefined);
+  assert.equal(details(edit('remove hair',hero).body.details).bald,true);
+});

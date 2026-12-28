@@ -130,9 +130,9 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   </style>
   <header><h1>Character Workshop</h1><button id="save">Save</button><button id="trail" class="primary">Try on trail</button></header>
   <main>
-    <div id="tools"><button id="meshMode" aria-label="Toggle sculpted body" aria-pressed="true">Sculpted</button><button id="bones" aria-pressed="false">Skeleton</button>
+    <div id="tools"><button id="meshMode" aria-label="Switch between Adventure and Sculpted" aria-pressed="true">Adventure</button><button id="bones" aria-pressed="false">Skeleton</button>
       <button id="minus" aria-label="Zoom out">−</button><button id="home">Center</button><button id="plus" aria-label="Zoom in">+</button></div>
-    <div id="compareLabels" hidden><span>Classic</span><span>Sculpted</span></div>
+    <div id="compareLabels" hidden><span>Sculpted</span><span>Adventure</span></div>
     <footer><button id="play">Pause</button><input type="range" id="frame" min="0" max="179" value="0" aria-label="Animation frame">
       <span id="time"></span><button id="step" aria-label="Next frame">Step</button></footer>
   </main>
@@ -140,7 +140,8 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     <nav><button>Body</button><button>Motion</button><button>Library</button><button id="createTab">Create</button></nav>
     <section>
       <div class="row"><button id="biped">Explorer</button><button id="quadruped">Fox</button></div>
-      <button id="compare" aria-pressed="false">Compare side by side</button>
+      <div class="row" id="modelTools"><button id="compare" aria-pressed="false">Compare side by side</button><button id="portrait" aria-pressed="false">Face view</button></div>
+      <select id="meshChoice" aria-label="Human mesh"><option value="adventure">Adventure</option><option value="sculpted">Sculpted</option><option value="classic">Classic</option></select>
       <select id="style" aria-label="Body style"></select>
       <div class="row"><label>Base color<input id="color" type="color"></label><label>Accent<input id="accent" type="color"></label></div>
       <label>Height<output id="heightOut"></output><input id="height" type="range" min=".65" max="2.4" step=".01"></label>
@@ -295,30 +296,44 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   }
   const tools=sketchTools();
   const defaults={biped:tools.preset('explorer'),quadruped:tools.preset('fox')};
-  let comparing=false,otherRig;
+  let comparing=false,portrait=false,otherRig;
+  let previousView;
+  $('#portrait').onclick=()=>{
+    portrait=!portrait;
+    if(portrait){
+      previousView={angle,tilt,zoom};angle=.06;tilt=.035;zoom=1;
+    }else if(previousView)({angle,tilt,zoom}=previousView);
+    showMesh();
+  };
+  $('#meshChoice').onchange=e=>{meshMode=body.meshMode=e.target.value;showMesh();rebuild();};
   $('#compare').onclick=()=>{comparing=!comparing;showMesh();rebuild();};
-  let meshMode='sculpted';
+  let meshMode='adventure';
   const anatomy=['shoulders','waist','hips'];
   const measures=['height','legs','width','headSize','back','reach',...anatomy];
   function showMesh(){
-    const human=body.style==='explorer',sculpted=human&&body.meshMode==='sculpted';
-    if(!human)comparing=false;
+    const human=body.style==='explorer',sculpted=human&&body.meshMode!=='classic';
+    if(!human)comparing=portrait=false;
+    $('#modelTools').hidden=$('#meshChoice').hidden=!human;
+    $('#meshChoice').value=body.meshMode;
+    $('#portrait').textContent=portrait?'Full body':'Face view';
+    $('#portrait').setAttribute('aria-pressed',String(portrait));
+    $('#compareLabels span').textContent=body.meshMode==='classic'?'Classic':'Sculpted';
     $('#compare').hidden=!human;
     $('#compare').textContent=comparing?'Back to one character':'Compare side by side';
     $('#compare').setAttribute('aria-pressed',String(comparing));
     $('#compareLabels').hidden=!comparing;
     $('#meshMode').hidden=!human;
-    $('#meshMode').textContent=sculpted?'Sculpted':'Classic';
-    $('#meshMode').setAttribute('aria-pressed',String(sculpted));
+    $('#meshMode').textContent=$('#meshChoice').selectedOptions[0].text;
+    $('#meshMode').setAttribute('aria-pressed',String(body.meshMode==='adventure'));
     $('#anatomy').hidden=!sculpted&&!comparing;
     for(const el of all('#compareLabels span'))el.style.color=el.textContent.toLowerCase()===body.meshMode?'#85f3d8':'white';
   }
   $('#meshMode').onclick=()=>{
-    meshMode=body.meshMode=body.meshMode==='classic'?'sculpted':'classic';
+    meshMode=body.meshMode=body.meshMode==='adventure'?'sculpted':'adventure';
     showMesh();rebuild();
   };
   let body,rig,joints,action='Walk',rate=1,frame=0,playing=true,dirty=false;
-  let angle=.72,tilt=.19,zoom=1,editing=true,ratio=1;
+  let angle=.34,tilt=.12,zoom=1,editing=true,ratio=1;
   const animal=()=>body.skeleton==='quadruped';
   const names=()=>animal()?['Idle','Walk','Trot','Gallop','Sidestep','Stalk','Leap']:['Idle','Walk','Jog','Run','Strafe','Duck','Jump'];
   function tick(n){
@@ -351,7 +366,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     const make=character=>Studio.player({character,walk:3.65*body.height,run:3.65*body.height,jumpHeight:.36*body.height});
     const next=make(body);
     otherRig?.dispose();
-    otherRig=comparing?make({...body,meshMode:body.meshMode==='classic'?'sculpted':'classic'}):null;
+    otherRig=comparing?make({...body,meshMode:body.meshMode==='adventure'?'sculpted':'adventure'}):null;
     if(otherRig)stage.add(otherRig.group);
     shade.visible=!comparing;
     rig?.dispose();
@@ -434,7 +449,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   function validate(value){
     if(!value||!Object.hasOwn(defaults,value.skeleton)||typeof value.skeleton!=='string')throw Error('Expected an Explorer or Fox character.');
     const spec={...defaults[value.skeleton],meshMode:value.meshMode??'classic'};
-    if(!['sculpted','classic'].includes(spec.meshMode))throw Error('Invalid mesh mode.');
+    if(!['sculpted','classic','adventure'].includes(spec.meshMode))throw Error('Invalid mesh mode.');
     if(value.style!==undefined){
       if(typeof value.style!=='string'||!Object.hasOwn(tools.styles,value.style)||tools.styles[value.style][0]!==value.skeleton)throw Error('Style and skeleton do not match.');
       spec.style=value.style;
@@ -538,12 +553,12 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     const h=body.height;
     const fit=Math.max(pane.clientHeight<240?1.4:1,ratio*9/16,(animal()?1.55:.82)/ratio);
     const span=(animal()?1.38:1.62)+h*.68+(names().indexOf(action)===6 ? .44:0);
-    const d=span*fit*(comparing?Math.max(1.23,(body.details?.wings?2.1:1.47)/ratio):1)*(body.details?.antlers?1.22:body.details?.hat?1.09:1)/zoom;
-    const y=h*(names().indexOf(action)===6 ? .67:body.details?.antlers ? .59:.48);
+    const d=portrait?h*(comparing?Math.max(.74,1.02/ratio):.48)*Math.max(1,ratio*9/16)/zoom:span*fit*(comparing?Math.max(1.23,(body.details?.wings?2.1:1.47)/ratio):1)*(body.details?.antlers?1.22:body.details?.hat?1.09:1)/zoom;
+    const y=portrait?rig.joints.head.getWorldPosition(a).y-.02*h:h*(names().indexOf(action)===6 ? .67:body.details?.antlers ? .59:.48);
     camera.position.set(d*Math.cos(tilt)*Math.sin(angle),y+d*Math.sin(tilt),-d*Math.cos(tilt)*Math.cos(angle));
     camera.lookAt(0,y,0);
     if(otherRig){
-      const offset=h*(body.details?.wings? .51:.35)*(body.meshMode==='classic'?1:-1);
+      const offset=h*(portrait? .218:body.details?.wings? .51:.35)*(body.meshMode==='adventure'?-1:1);
       rig.group.position.x=Math.cos(angle)*offset;
       rig.group.position.z=Math.sin(angle)*offset;
       otherRig.group.position.x=-rig.group.position.x;
@@ -571,8 +586,8 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   load(defaults.biped);
   sketchPanel({$,tab,tools,chooseLook,getBody:()=>body,apply:(spec,name)=>{
     load(spec,name);
-    angle=animal()?1.15:.52;
-    tilt=.16;
+    angle=portrait? .06:animal()?1.15:.32;
+    tilt=portrait? .035:.13;
     zoom=1;
   }});
   enter();
