@@ -1,16 +1,16 @@
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {browser as executable,root} from './config.mjs';
+import {browser as executable} from './config.mjs';
 import {preview} from './preview.mjs';
 import {init} from './project.mjs';
 import {chromium} from 'playwright-core';
-import {mkdtempSync,copyFileSync,appendFileSync,writeFileSync,readFileSync,statSync} from 'node:fs';
+import {mkdtempSync,appendFileSync,writeFileSync,readFileSync,statSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const out=mkdtempSync(join(tmpdir(),'studio-preview-'))+'/';
 console.log('Preview checks in '+out);
 const folder=out+'demo';
-init(folder);
-copyFileSync(join(root,'assets/examples/characters.js'),folder+'/entry.js');
+init(folder,'characters');
+
 const {server,url}=await preview({folders:[folder]});
 let browser;
 try{

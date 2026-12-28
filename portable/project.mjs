@@ -6,13 +6,13 @@ import {zipSync} from 'fflate';
 import {root,version,browser} from './config.mjs';
 import {pack,catalog,select} from '../assets/library.js';
 
-export const templates={workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
+export const templates={characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
   world:'assets/examples/world.js',wrenlow:'games/wrenlow-in-the-vale/entry.js'};
 export function init(folder,template='village'){
   if(!Object.hasOwn(templates,template))throw Error('Choose '+Object.keys(templates).join(', '));
   mkdirSync(folder);
   if(template==='workshop'){
-    const sources=['assets/examples/sketchpad.js',templates.workshop,'assets/examples/characters.js'];
+    const sources=['assets/examples/sketchpad.js',templates.workshop,templates.characters];
     writeFileSync(join(folder,'entry.js'),sketchTools.toString()+'\n'+sources.map(file=>readFileSync(join(root,file),'utf8')).join('\n'),{flag:'wx'});
   }else copyFileSync(join(root,templates[template]),join(folder,'entry.js'));
   const project={version,template,...(template==='wrenlow'?{name:'Wrenlow-in-the-Vale',description:'Explore a mountain village.',controls:'W/S to walk, A/D to turn, Q/E to sidestep. Drag to look.'}:{}),mode:template==='drive'?'drive':'world',assets:[],music:template==='wrenlow'?'ambient':null};
