@@ -82,6 +82,46 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       #workshop header {gap:4px}
       #workshop #tools {top:2px}
     }
+    #workshop #createTab{order:-1}
+    #workshop #create{gap:10px}
+    #workshop #create .row>*{min-width:0;padding-inline:4px}
+    #workshop #create button {padding-inline:8px;touch-action:manipulation}
+    #workshop #create textarea{width:100%;background:#0f1b24;color:white;border:1px solid #526574;
+      font:16px/1.5 system-ui;resize:vertical;min-height:90px;padding:10px;border-radius:10px;user-select:text}
+    #workshop .column{display:grid;gap:10px}
+    #workshop #paper{display:block;touch-action:none;width:100%;max-width:320px;margin:auto;border-radius:10px;cursor:crosshair;aspect-ratio:4/3}
+    #workshop #fit{font-size:13px;color:#a7ebd7;line-height:1.42}
+    #workshop #fit[data-warn=yes]{color:#ffcc85}
+    #workshop #examples{padding-left:6px;max-width:100%}
+    #workshop #galleryRow{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:5px}
+    #workshop button:disabled{opacity:.45}
+    #workshop #create .tools{display:flex;gap:5px;flex-wrap:wrap}
+    #workshop #create .tools button{flex:auto;font-size:12px;padding:0 6px}
+    #workshop #drawing.large {position:fixed;inset:0;background:#12222c;z-index:5;display:flex;
+      flex-direction:column;justify-content:safe center;align-items:center;padding:12px;overflow:auto;pointer-events:auto}
+    #workshop #drawing.large #paper{max-width:min(96vw,calc((100dvh - 162px)*1.333));margin:0}
+    #workshop #drawing.large #recognize{width:min(92vw,440px)}
+    #workshop #inkColor{width:42px;height:39px;margin:0}
+    #workshop #drawing:not(.large) .extra{display:none}
+    #workshop #drawing.large #expand{background:var(--accent);color:#14212a}
+    #workshop #results button{text-align:left;font-weight:500}
+    #workshop #results {padding:8px;background:#0e1820;border-radius:10px}
+    #workshop #create label{font-size:13px}
+    #workshop .type{padding-top:6px;width:100%}
+    @media(max-width:720px) and (orientation:portrait){
+      #workshop:has(#create:not([hidden])){grid-template-rows:54px 37dvh 1fr}
+      #workshop #paper{max-width:min(100%,27dvh)}
+      #workshop #create{gap:7px;padding-bottom:25px}
+    }
+    @media(max-width:440px){
+      #workshop nav{gap:3px}
+      #workshop nav button{padding:0 3px;font-size:12px}
+    }
+    @media(max-height:480px) and (orientation:landscape){
+      #workshop #paper{max-width:240px}
+      #workshop nav{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+      #workshop nav button{min-height:28px}
+    }
   </style>
   <header><h1>Character Workshop</h1><button id="save">Save</button><button id="trail" class="primary">Try on trail</button></header>
   <main>
@@ -91,13 +131,17 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       <span id="time"></span><button id="step" aria-label="Next frame">Step</button></footer>
   </main>
   <aside>
-    <nav><button>Body</button><button>Motion</button><button>Library</button></nav>
+    <nav><button>Body</button><button>Motion</button><button>Library</button><button id="createTab">Create</button></nav>
     <section>
       <div class="row"><button id="biped">Explorer</button><button id="quadruped">Fox</button></div>
+      <select id="style" aria-label="Body style"></select>
       <div class="row"><label>Base color<input id="color" type="color"></label><label>Accent<input id="accent" type="color"></label></div>
       <label>Height<output id="heightOut"></output><input id="height" type="range" min=".65" max="2.4" step=".01"></label>
       <label>Leg length<output id="legsOut"></output><input id="legs" type="range" min=".75" max="1.25" step=".01"></label>
       <label>Body width<output id="widthOut"></output><input id="width" type="range" min=".8" max="1.3" step=".01"></label>
+      <label>Head size<output id="headSizeOut"></output><input id="headSize" type="range" min=".75" max="1.35" step=".01"></label>
+      <label><span id="reachLabel">Arm length</span><output id="reachOut"></output><input id="reach" type="range" min=".55" max="1.4" step=".01"></label>
+      <label id="backLabel">Back length<output id="backOut"></output><input id="back" type="range" min=".78" max="1.3" step=".01"></label>
       <div class="row"><button id="resetBody">Reset body</button><button id="motion">Choose motion</button></div>
       <small>Drag the character to rotate and tilt. Pinch to zoom.</small>
     </section>
@@ -116,6 +160,42 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       <div id="notice" role="status"></div><div id="saved"></div>
       <small>Saved copies stay in this browser. Export the character to use it in another project.</small>
     </section>
+    <section hidden id="create">
+      <div class="row"><button id="sketchMode">Draw</button><button id="promptMode">Describe</button><button id="testMode">Examples</button></div>
+      <div class="column" id="words" hidden>
+        <textarea id="brief" maxlength="360" placeholder="A stocky blue robot with gold trim and a big head"></textarea>
+        <label><input type="checkbox" id="modify" style="width:18px;height:18px;vertical-align:middle"> Keep my current proportions</label>
+        <button id="makeText" class="primary">Build from description</button>
+        <button id="idea">Another example</button>
+        <small>Try explorer, robot, fox, wolf, dog, horse or cat. Add height in cm or m, build, head, legs, arms or tail, then two colors. The first color is the base.</small>
+      </div>
+      <div class="column" id="drawing">
+        <div id="galleryRow" hidden><button id="prev" aria-label="Previous example">‹</button><select id="examples" aria-label="Drawing examples"></select><button id="next" aria-label="Next example">›</button></div>
+        <div id="drawTools" class="tools">
+          <button id="photo">Photo</button><button id="crop" aria-pressed="false">Crop</button>
+          <button id="erase" aria-pressed="false">Erase</button><button id="undo">Undo</button><button id="clear">Clear</button>
+          <button id="expand">Expand</button>
+          <input id="inkColor" class="extra" type="color" aria-label="Ink color" value="#1c293c">
+          <button id="saveDrawing" class="extra">Save PNG</button>
+          <input hidden id="imageFile" type="file" accept="image/png,image/jpeg,image/webp">
+        </div>
+        <canvas id="paper" width="320" height="240" aria-label="Draw a whole figure here"></canvas>
+        <div id="recognize" class="row">
+          <select id="force" aria-label="Leg count"><option value="auto">Auto</option><option value="biped">2 legs</option><option value="quadruped">4 legs</option></select>
+          <button id="fitSketch" class="primary">Fit sketch</button>
+        </div>
+      </div>
+      <div id="fit" role="status"></div>
+      <div class="row" id="trialTools" hidden><button id="editExample">Edit drawing</button><button id="runTrials">Run tests</button></div>
+      <div id="corrections" class="column" hidden>
+        <label id="hipSetting">Hip line<output id="hipRead"></output><input id="hip" type="range" min="30" max="86" step="1"></label>
+        <div class="row"><select id="look" aria-label="Character style"></select><button id="tune">Adjust body</button></div>
+        <button id="restore">Revert character</button>
+      </div>
+      <div class="column" id="results" hidden></div>
+      <small id="drawingHint">Draw one full figure with separate feet on plain paper. People face forward, animals face sideways. Photos stay on this device. Crop to one pose from a sheet.</small>
+      <small>Offline pattern matching estimates proportions and fits an existing rig. It does not trace clothing or identify a species.</small>
+    </section>
   </aside>`;
   document.body.classList.add('workshop','editing');
   document.body.append(ui);
@@ -129,7 +209,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     all('section').forEach((el,i)=>el.hidden=index!==i);
     $('aside').scrollTop=0;
   }
-  tab(0);
+  tab(3);
   const stage=new T.Group();
   scene.add(stage);
   const platform=new T.Mesh(new T.CylinderGeometry(1.42,1.46,.13,72),
@@ -195,10 +275,9 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     dots.instanceColor.needsUpdate=true;
     dots.instanceMatrix.needsUpdate=links.instanceMatrix.needsUpdate=true;
   }
-  const defaults={
-    biped:{skeleton:'biped',height:1.8,legs:1,width:1,color:'#16786f',accent:'#ffcf72'},
-    quadruped:{skeleton:'quadruped',height:1.1,legs:1,width:1,color:'#c25732',accent:'#ffcf72'}
-  };
+  const tools=sketchTools();
+  const defaults={biped:tools.preset('explorer'),quadruped:tools.preset('fox')};
+  const measures=['height','legs','width','headSize','back','reach'];
   let body,rig,joints,action='Walk',rate=1,frame=0,playing=true,dirty=false;
   let angle=.72,tilt=.19,zoom=1,editing=true,ratio=1;
   const animal=()=>body.skeleton==='quadruped';
@@ -239,14 +318,20 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     dirty=false;
   }
   function values(){
-    for(const k of ['height','legs','width']){
+    for(const k of measures){
       $('#'+k+'Out').textContent=k==='height'?body[k].toFixed(2)+' m':Math.round(body[k]*100)+'%';
     }
   }
   function load(spec,name){
-    body={...spec};
+    body={...defaults[spec.skeleton],...spec};
+    $('#backLabel').hidden=!animal();
+    $('#reachLabel').textContent=animal()?'Tail length':'Arm length';
+    $('#style').replaceChildren(...Object.keys(tools.styles).filter(k=>tools.styles[k][0]===body.skeleton)
+      .map(k=>new Option(k[0].toUpperCase()+k.slice(1),k)));
+    $('#style').value=body.style;
+    $('#look').value=body.style;
     for(const key of ['biped','quadruped'])$('#'+key).setAttribute('aria-pressed',String(key===body.skeleton));
-    for(const key of ['height','width','legs','color','accent']){
+    for(const key of [...measures,'color','accent']){
       const input=$('#'+key);
       input.value=body[key];
       input.oninput=()=>{
@@ -258,6 +343,12 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     if(!names().includes(action))action='Walk';
     values();rebuild();
   }
+  function chooseLook(style){
+    if(!Object.hasOwn(tools.styles,style)||tools.styles[style][0]!==body.skeleton)return;
+    const preset=tools.preset(style);
+    load({...body,style,color:preset.color,accent:preset.accent},style[0].toUpperCase()+style.slice(1));
+  }
+  $('#style').onchange=e=>chooseLook(e.target.value);
   const drafts=new Map();
   for(const key of ['biped','quadruped'])$('#'+key).onclick=()=>{
     if(key===body.skeleton)return;
@@ -291,8 +382,13 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   const key='studio.workshop.v1';
   function validate(value){
     if(!value||!Object.hasOwn(defaults,value.skeleton)||typeof value.skeleton!=='string')throw Error('Expected an Explorer or Fox character.');
-    const spec={skeleton:value.skeleton};
-    for(const k of ['height','legs','width']){
+    const spec={...defaults[value.skeleton]};
+    if(value.style!==undefined){
+      if(typeof value.style!=='string'||!Object.hasOwn(tools.styles,value.style)||tools.styles[value.style][0]!==value.skeleton)throw Error('Style and skeleton do not match.');
+      spec.style=value.style;
+    }
+    for(const k of measures){
+      if(['reach','back','headSize'].includes(k)&&value[k]===undefined)continue;
       const input=$('#'+k);
       if(!Number.isFinite(value[k])||value[k]<+input.min||value[k]>+input.max)throw Error('Check '+k+' in your character file.');
       spec[k]=value[k];
@@ -413,6 +509,12 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   }
   back.onclick=enter;
   load(defaults.biped);
+  sketchPanel({$,tab,tools,chooseLook,getBody:()=>body,apply:(spec,name)=>{
+    load(spec,name);
+    angle=animal()?1.15:.52;
+    tilt=.16;
+    zoom=1;
+  }});
   enter();
   return ()=>{
     if(!editing)return false;

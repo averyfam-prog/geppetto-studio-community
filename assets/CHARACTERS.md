@@ -3,8 +3,8 @@
 Use `Studio.player` for third-person movement over terrain. Use
 `Studio.character` directly for a pose preview or an NPC driven by existing logic.
 Both create a hierarchy of rigid three.js groups with articulated limbs. They
-generate their own joints from proportions. They do not fit an imported mesh,
-infer anatomy from an image or interpret text.
+generate their own joints from proportions. The workshop can estimate these
+proportions from sketches and short descriptions. Mesh import is unsupported.
 
 ## Character Workshop
 
@@ -14,7 +14,8 @@ In an extracted kit replace `node portable/studio.mjs` with `./studio` or
 `.\studio.cmd`. The template combines the editor and woodland example when
 initializing the project. Existing game entries stay independent.
 
-- **Body** selects the Explorer or Fox. Choose colors and adjust height (.65 to
+- **Create** fits a sketch or matches a short description. See below.
+- **Body** selects a two or four legged rig and its style. Choose colors and adjust height (.65 to
   2.40 m), relative leg length and width. Drag to rotate, pinch to zoom or use
   the zoom buttons. Center restores the viewing angle and scale.
 - **Motion** plays three-second samples. Pause, scrub or step a single tick.
@@ -27,11 +28,50 @@ initializing the project. Existing game entries stay independent.
   is specific to the browser profile and origin. Export JSON before changing
   devices, ports or clearing browser data. Import accepts a character definition
   with skeleton, height, legs, width, color and accent. The file contains the
-  body only. Pass the parsed object as `Studio.player({character:spec})` or
+  body only. New shape fields are optional on import. Pass the parsed object as `Studio.player({character:spec})` or
   `Studio.character(spec)`. It contains no mesh, keyframes or trail inputs.
 - Use the workshop timeline to review poses. The outer preview dashboard's
   keyboard replay does not record editor changes.
 
+
+### Create from a drawing or description
+
+Open **Create** in a fresh workshop. Previously initialized projects keep their
+own source. Input is processed in the browser. No model, upload or external API
+is required. Fit produces an editable character definition using a supported
+rig. The input pose, clothing, equipment and facial details are not reconstructed.
+
+- **Draw** a single whole figure with space between its feet. Use a front view
+  for two legs or a side view for four. Expand gives a bigger pad, ink colors
+  and Save PNG. Undo restores the last stroke or crop.
+- **Photo** reads PNG, JPEG or WebP up to 16 MB. Prefer high contrast on plain
+  paper. Tap Crop and drag around one figure from a sheet. The crop is fitted on
+  release. Otherwise tap Fit sketch. The orange line estimates the hip or belly.
+  Green dots are sampled ink runs, which may include props or a tail.
+- **Review** the leg count. Choose 2 legs or 4 legs if automatic fitting fails.
+  Slide Hip line to change leg length. Choose a compatible style, then refine
+  the body and colors. The size of the drawing cannot establish metric height.
+- **Describe** accepts a small English vocabulary. Try “a 150 cm stocky blue
+  robot with gold trim and a big head” or “a lean silver wolf with long legs
+  and a bushy tail”. The first two supported colors set base and accent. The
+  result lists matched traits. Other words are ignored. Keep my current
+  proportions starts with the current shape when the skeleton matches.
+- **Examples** runs simulated pen strokes through the same pixel reader.
+  Run tests compares the proposed family with the expected family. A question
+  mark indicates mixed evidence. This is a heuristic warning, not a probability.
+  Edit drawing copies a sample to the pad. Test labels are only used for scoring.
+- **Save** stores the rig parameters. The source drawing, reference image and
+  text are not stored with the rig. Keep a separate copy if needed.
+
+The reader samples a 320 by 240 raster, estimates paper brightness at the edges,
+discards dust, fills closed contours and counts separated marks across the lower
+body. It follows a gap between the feet upwards to estimate leg length. A
+walking stick, cape or heavy shadow can act like an extra limb. A profile with
+overlapping feet can look like a biped. Species and physical scale need user input.
+For browser checks run `node portable/verify_workshop.mjs`. Run
+`node portable/verify_sketch.mjs` to measure jitter, gaps, hidden feet and
+overlapping limbs on six repeatable drawings. These synthetic checks do not
+estimate performance on real photographs.
 
 ## Try both rigs
 
@@ -118,6 +158,10 @@ options as the player's character field. Omit any field for its default.
 | height | approximate standing height in metres, .2 to 10, default 1.8 or 1.1 |
 | legs | relative leg length .75 to 1.25, default 1 |
 | width | torso and hip width multiplier .8 to 1.3, default 1 |
+| style | biped explorer or robot, quadruped fox, wolf, cat, dog or horse |
+| headSize | relative head scale .75 to 1.35, default 1 |
+| reach | relative arm or tail length .55 to 1.4, default 1 |
+| back | quadruped torso length .78 to 1.3, default 1 |
 | color, accent | #rrggbb, default teal or rust with gold accents |
 
 Add `rig.group` to the scene. Call `rig.step(dt,{forward,right,crouch})` with

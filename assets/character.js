@@ -1,5 +1,5 @@
 import {motion} from './motion.js';
-import {Group,Mesh,MeshStandardMaterial,SphereGeometry,CylinderGeometry,Vector3,Quaternion} from 'three/webgpu';
+import {Group,Mesh,BoxGeometry,MeshStandardMaterial,SphereGeometry,CylinderGeometry,Vector3,Quaternion} from 'three/webgpu';
 import {range} from './environment.js';
 
 const down=new Vector3(0,-1,0), tau=2*Math.PI;
@@ -21,9 +21,16 @@ function solve(leg,x,y,z,length){
   foot.quaternion.copy(rotation).invert();
 }
 
-export function character({skeleton='biped',height,legs=1,width=1,color,accent='#ffcf72'}={}){
+export function character({skeleton='biped',height,legs=1,width=1,color,accent='#ffcf72',
+  style,headSize=1,reach=1,back=1}={}){
   const quad=skeleton==='quadruped';
   if(!quad && skeleton!=='biped') throw Error('Expected biped or quadruped');
+  style??=quad?'fox':'explorer';
+  if(!(quad?['fox','wolf','horse','cat','dog']:['explorer','robot']).includes(style))throw Error('Style does not match skeleton');
+  const robot=style==='robot',horse=style==='horse',cat=style==='cat',dog=style==='dog',wolf=style==='wolf';
+  range('headSize',headSize,.75,1.35);
+  range('reach',reach,.55,1.4);
+  range('back',back,.78,1.3);
   height??=quad?1.1:1.8;
   color??=quad?'#c25732':'#16786f';
   range('height',height,.2,10);
@@ -33,6 +40,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value)) throw Error('Expected #rrggbb');
   }
   const group=new Group(), joints={}, limbs=[], arms=[];
+  const cube=robot?new BoxGeometry(2,2,2):null;
   const sphere=new SphereGeometry(1,10,8), link=new CylinderGeometry(.85,1,1,8);
   const palette=[color,accent,'#282438','#ffebce','#754233'].map(c=>
     new MeshStandardMaterial({color:c,flatShading:true}));
@@ -54,21 +62,35 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
 
   const length=(quad ? .61:.51)*legs, sole=quad ? .05:.04;
   const rest=sole+.98*length;
-  const scale=height/(rest+(quad ? .46:.52));
+  const neck=horse ? .38:.22;
+  const scale=height/(rest+(quad?neck+.24*headSize:.37+.15*headSize));
   const root=joint(group,'root');
   root.scale.setScalar(scale);
   const pelvis=joint(root,'pelvis'), spine=joint(pelvis,'spine');
-  const head=joint(spine,'head',0,quad ? .22:.37,quad?-.53:0);
+  const head=joint(spine,'head',0,quad?neck:.37,quad?-.53*back:0);
+  head.scale.setScalar(headSize);
   let tail;
   if(quad){
-    part(spine,0,0,.035,0,.19*width,.21,.56);
-    part(spine,3,0,.02,-.34,.18*width,.21,.19);
+    part(spine,0,0,.035,0,.19*width,.21,.56*back);
+    part(spine,3,0,.02,-.34*back,.18*width,.21,.19*back);
+    if(horse){
+      part(spine,0,0,.23,-.42*back,.14,.27,.14).rotation.x=-.48;
+      part(spine,1,0,.28,-.32*back,.09,.22,.085).rotation.x=-.48;
+    }
+    const snout=horse ? .24:cat ? .07:wolf ? .175:.15;
     part(head,0,0,0,0,.18,.17,.2);
-    part(head,3,0,-.055,-.17,.115,.085,.15);
-    part(head,2,0,-.03,-.3,.055,.045,.04);
-    tail=joint(spine,'tail',0,.09,.44);
-    part(tail,0,0,0,.26,.105,.105,.34);
-    part(tail,3,0,0,.54,.08,.08,.145);
+    part(head,horse?0:3,0,horse?-.09:-.055,-.17,.115,horse ? .11:.085,snout);
+    part(head,2,0,horse?-.125:-.03,-.15-snout,horse ? .105:.055,horse ? .07:.045,.04);
+    tail=joint(spine,'tail',0,.09,.44*back);
+    const radius=cat||dog ? .042:horse ? .067:wolf ? .09:.105;
+    part(tail,horse?1:0,0,0,.26*reach,radius,radius,.34*reach);
+    part(tail,horse?1:3,0,0,.54*reach,radius*.76,radius*.76,.145*reach);
+  }else if(robot){
+    part(spine,0,0,.12,0,.14*width,.135,.105,cube);
+    part(spine,1,0,.15,-.107,.075,.033,.008,cube);
+    part(head,0,0,0,0,.15,.128,.12,cube);
+    part(head,2,0,.01,-.12,.136,.052,.012,cube);
+    part(head,1,0,-.078,-.12,.052,.009,.01,cube);
   }else{
     part(spine,0,0,.12,0,.145*width,.19,.11);
     part(spine,4,0,.15,.112,.12,.14,.07);
@@ -79,22 +101,34 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   }
   for(const side of [-1,1]){
     const name=side<0?'left':'right';
-    part(head,2,side*(quad ? .083:.052),0,quad?-.173:-.154,.016,.023,.016);
+    part(head,robot?1:2,side*(quad ? .083:.052),0,quad?-.173:robot?-.136:-.154,.016,.023,.016);
     if(quad){
-      part(head,0,side*.113,.145,.03,.065,.113,.05).rotation.z=-side*.3;
-      part(head,1,side*.113,.15,-.005,.035,.073,.02).rotation.z=-side*.3;
+      if(dog){
+        part(head,1,side*.171,-.025,.01,.055,.17,.105).rotation.z=side*.27;
+      }else{
+        part(head,0,side*.113,.145,.03,.065,.113,.05).rotation.z=-side*.3;
+        part(head,1,side*.113,.15,-.005,.035,.073,.02).rotation.z=-side*.3;
+      }
+      if(cat)for(const sign of [-1,1]){
+        part(head,3,side*.145,-.067+sign*.018,-.205,.107,.006,.006).rotation.z=side*sign*.19;
+      }
     }else{
       const arm=joint(spine,name+'Shoulder',side*.16*width,.205);
+      arm.scale.setScalar(reach);
+      // Keep the arm thickness independent of length.
       const elbow=joint(arm,name+'Elbow',0,-.158);
       part(arm,0,0,-.074,0,.054,.113,.055);
       part(elbow,4,0,-.063,0,.043,.092,.043);
       part(elbow,1,0,-.143,0,.044,.049,.043);
       joint(elbow,name+'Hand',0,-.143);
+      for(const pivot of [arm,elbow])for(const child of pivot.children)if(child.isMesh){
+        child.scale.x/=reach;child.scale.z/=reach;
+      }
       arms.push({arm,elbow,side});
     }
     for(const front of quad?[false,true]:[false]){
       const id=name+(quad?(front?'Front':'Rear'):'');
-      const hip=joint(pelvis,id+'Hip',side*(quad ? .125:.074)*width,0,quad?(front?-.33:.33):0);
+      const hip=joint(pelvis,id+'Hip',side*(quad ? .125:.074)*width,0,quad?(front?-.33:.33)*back:0);
       const knee=joint(hip,id+'Knee',0,-length/2);
       const foot=joint(knee,id+'Foot',0,-length/2);
       const r=quad ? .065:.052;
@@ -119,7 +153,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     head.rotation.y=.055*Math.sin(time*1.8);
     if(tail){
       tail.rotation.y=.26*Math.sin(time*4+phase*tau);
-      tail.rotation.x=.32-.4*fast;
+      tail.rotation.x=(horse?1.13:cat?-.95:dog?-.52:wolf ? .6:.32)-.4*fast;
     }
     for(const {arm,elbow,side} of arms){
       arm.rotation.x=side*.65*moving*Math.cos(tau*phase)*forward/(speed||1)-.2*crouch;
@@ -183,6 +217,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   }
   function dispose(){
     group.removeFromParent();
+    cube?.dispose();
     sphere.dispose();
     link.dispose();
     for(const material of palette) material.dispose();
