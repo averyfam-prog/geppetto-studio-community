@@ -51,6 +51,18 @@ function library(playable) {
     'Open the downloaded HTML file in Chrome or Edge to play offline. Direct browser play requires a trusted HTTPS connection.').replace('<!--fingerprint-->',cert.fingerprint256));
 }
 const pages = [library(false),library(true)];
+// A separately published preview is never served over plain HTTP.
+// Only files from the current manifest may be fetched. No directory listing.
+function previewFile(path){
+  const state=read('preview/state.txt');
+  if(path==='/preview/state.txt')return {type:types.txt,data:state};
+  if(path==='/preview/')return {type:types.html,data:read('preview/remote.html')};
+  if(path==='/preview/remote.js')return {type:types.js,data:read('preview/remote.js')};
+  const match=/^\/preview\/([a-f0-9]{16})\/(index\.html|engine\.js|scene\.js|offline\.zip|THREE-LICENSE\.txt)$/.exec(path);
+  if(!match||!JSON.parse(state)[0].history.some(b=>b.id===match[1]))return;
+  return {type:types[match[2].split('.').pop()],data:read('preview/'+match[1]+'/'+match[2])};
+}
+
 function serve(req,res) {
   const client = req.socket.remoteAddress;
   const secure = !!req.socket.encrypted;
@@ -59,6 +71,21 @@ function serve(req,res) {
   if (!allowed.check(client) || (!local && req.headers.host !== ip+':'+(secure?8443:8090))) return fail(403);
   if (!['GET','HEAD'].includes(req.method)) return fail(405);
   const path = req.url.split('?')[0];
+  if(path.startsWith('/preview/')){
+    if(!secure)return fail(403);
+    try{
+      const file=previewFile(path);
+      if(!file)return fail(404);
+      const player=path.endsWith('/index.html');
+      res.writeHead(200,{'Content-Type':file.type,'Content-Length':file.data.length,
+        'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+        'X-Frame-Options':player?'SAMEORIGIN':'DENY','Referrer-Policy':'no-referrer',
+        'Cross-Origin-Resource-Policy':'same-origin',
+        'Content-Security-Policy':player?"frame-ancestors 'self'":"frame-ancestors 'none'"});
+      return res.end(req.method==='HEAD'?undefined:file.data);
+    }catch{return fail(404);}
+  }
+
   const item = path === '/' ? {type:types.html,data:pages[Number(secure || local)]} : routes.get(path);
   if (!item) return fail(404);
   if (!secure && !local && path.startsWith('/games/') && !/\/(cover\.png|offline\.zip|portable\.html)$/.test(path)) {

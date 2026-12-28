@@ -41,6 +41,22 @@ The remote machine builds the files and does not need a GPU for this command.
   there. See portable/INSPECTION.md for coverage and limitations.
 
 
+## Publish a preview on a private LAN
+
+For an existing HTTPS library running the matching hosting/server.mjs, use
+`node portable/studio.mjs publish-lan PROJECT LIBRARY` from the source checkout.
+LIBRARY is the installed directory containing catalog.json and the server.
+Open the printed HTTPS URL on the same trusted network. The browser must
+trust the library certificate for secure WebGPU play. No login is required.
+Everyone allowed to reach the LAN library can see the published builds.
+
+This explicitly publishes a snapshot. Repeat to update the dashboard.
+Only built files, the dashboard and the latest six preview entries for the
+same project name are available. Earlier builds remain on disk. Remove
+preview/state.txt to withdraw the preview. Use the separate loopback preview
+command for private edits. Do not forward the library to the public internet.
+
+
 ## Sharing a game
 
 You can sell your games and keep your own game code private. Preserve the notices embedded in index.html and keep THREE-LICENSE.txt with the player. See LICENSE and THIRD-PARTY.md for the terms on the bundled components. Review any extra content you add separately.

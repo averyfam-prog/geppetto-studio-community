@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {unzipSync} from 'fflate';
 import {init} from './project.mjs';
-import {preview,previewArgs} from './preview.mjs';
+import {preview,previewArgs,publishLan} from './preview.mjs';
 
 test('preview requires explicit folders and a valid port',()=>{
   assert.throws(()=>previewArgs([]));
@@ -41,4 +41,21 @@ test('preview isolates routes, preserves clean exports and keeps last good build
   refresh(0);
   assert.equal((await state()).error,'');
   assert.deepEqual((await state()).history.map(b=>b.id),['2','1']);
+});
+
+test('LAN publication exports a snapshot and keeps it after broken edits',()=>{
+  const library=mkdtempSync(join(tmpdir(),'studio lan '));
+  writeFileSync(join(library,'catalog.json'),JSON.stringify({ip:'192.0.2.1',games:[]}));
+  const folder=join(library,'example');
+  init(folder);
+  const result=publishLan(folder,library);
+  assert.equal(result.url,'https://192.0.2.1:8443/preview/');
+  const read=()=>readFileSync(join(library,'preview','state.txt'),'utf8');
+  const state=read();
+  assert.equal(JSON.parse(state)[0].history[0].id,result.id);
+  assert.ok(!state.includes(library));
+  assert.ok(readFileSync(join(library,'preview',result.id,'offline.zip')).length>100);
+  appendFileSync(join(folder,'entry.js'),'\ninvalid(');
+  assert.throws(()=>publishLan(folder,library));
+  assert.equal(read(),state);
 });

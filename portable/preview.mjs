@@ -1,5 +1,5 @@
 import {randomBytes} from 'node:crypto';
-import {readFileSync,statSync} from 'node:fs';
+import {readFileSync,statSync,copyFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
 import {basename,resolve,join} from 'node:path';
 import {zipSync} from 'fflate';
 import {listen,readGame} from './server.mjs';
@@ -49,12 +49,9 @@ export async function preview({folders,port=0,watch=true}){
       const files=readGame(result.directory);
       const id=String(++serial);
       const base=prefix+id+'/';
-      const archive=zipSync(files,{level:1});
-      for(const [name,data] of Object.entries(files)){
-        routes.set(base+name,{type:name.split('.').pop(),
-          data:name==='engine.js'?Buffer.concat([data,Buffer.from(replayHook)]):data});
+      for(const [name,data] of Object.entries(playerFiles(files))){
+        routes.set(base+name,{type:name.split('.').pop(),data});
       }
-      routes.set(base+'offline.zip',{type:'zip',data:archive});
       project.history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:result.warnings??[]});
       if(project.history.length>6){
         const old=project.history.pop();
@@ -92,4 +89,37 @@ export async function preview({folders,port=0,watch=true}){
   },600);
   server.once('close',()=>clearInterval(timer));
   return {server,url:url+prefix.slice(1),refresh};
+}
+
+// Publish only a built player and the dashboard. The installed LAN library
+// reads state.txt last so an incomplete build never replaces the last preview.
+export function publishLan(folder,library){
+  const base=join(library,'preview');
+  const catalog=JSON.parse(readFileSync(join(library,'catalog.json'),'utf8'));
+  if(!Array.isArray(catalog.games)||!catalog.ip)throw Error('Expected installed LAN library');
+  const result=build(folder);
+  const files=readGame(result.directory);
+  const id=randomBytes(8).toString('hex');
+  const dir=join(base,id);
+  mkdirSync(base,{recursive:true});
+  mkdirSync(dir);
+  const state=join(base,'state.txt');
+  const old=existsSync(state)?JSON.parse(readFileSync(state,'utf8'))[0]:null;
+  const name=basename(resolve(folder));
+  const history=old?.name===name?old.history.slice(0,5):[];
+  history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:[]});
+  for(const [file,data] of Object.entries(playerFiles(files))){
+    writeFileSync(join(dir,file),data,{flag:'wx'});
+  }
+  for(const file of ['remote.js','remote.html']){
+    copyFileSync(join(root,'portable/ui',file),join(base,file));
+  }
+  const tmp=join(base,id+'.tmp');
+  writeFileSync(tmp,JSON.stringify([{name,history,error:''}]),{flag:'wx'});
+  renameSync(tmp,state);
+  return {url:'https://'+catalog.ip+':8443/preview/',id};
+}
+function playerFiles(files){
+  return {...files,'engine.js':Buffer.concat([files['engine.js'],Buffer.from(replayHook)]),
+    'offline.zip':zipSync(files,{level:1})};
 }
