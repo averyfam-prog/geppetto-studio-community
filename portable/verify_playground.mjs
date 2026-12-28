@@ -86,6 +86,17 @@ try{
     assert.equal((await step(310)).debris,'0');
     await press('Reset');
     await press('Flame');
+    const crateShot=t=>width===960?aim(390,300,t):aim(138,411,t);
+    const blaze=await crateShot(145);
+    assert.equal(blaze.level,'3');
+    await press('Water');
+    for(const level of [2,1,0]){
+      const spray=await crateShot(24);
+      assert.equal(+spray.level,level);
+      assert.equal(spray.doused,level?'0':blaze.burning);
+    }
+    await press('Reset');
+    await press('Flame');
     const spreading=await aim(px,py,245);
     assert.ok(+spreading.burning>+lit.burning);
     assert.equal(spreading.debris,'0');

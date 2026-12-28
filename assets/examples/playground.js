@@ -266,6 +266,8 @@ Studio.start(({scene,camera,random})=>{
         }
       }
       group.visible=true;group.userData.burningBody=b;
+      const heat=fire.level(b)/fire.maxLevel;
+      group.scale.set(.65+.55*heat,.28+1.16*heat,.8+.3*heat);
       const [w,h,d]=b.extent;
       group.position.set(b.x,b.y+Math.min(h*.56,.46),b.z+d*.93);
       for(let j=0;j<8;j++){
@@ -299,6 +301,7 @@ Studio.start(({scene,camera,random})=>{
     ring.scale.setScalar(.1);
   }
   const loaded=mesh(scene,ball,colors[0],0,.68,5.6,.43,.43,.43);
+  let nextSpray=0;
   let splashes,held,world,fire,shots,broken,fallen,craters,tool=0,paused=false,last=0;
   function select(i){
     tool=i;
@@ -342,7 +345,7 @@ Studio.start(({scene,camera,random})=>{
     falling.length=0;
     field.reset();
     tint();world=Studio.physics({ground});
-    fire=Studio.combustion(world);drawFire();
+    fire=Studio.combustion(world);nextSpray=0;drawFire();
     shots=broken=fallen=craters=splashes=0;
     for(const ring of ripples)ring.visible=false;
     populate();
@@ -568,7 +571,7 @@ Studio.start(({scene,camera,random})=>{
       act.disabled=paused;
       const label=marker.state.name==='hammer'?'Swing':'Fire';
       if(act.textContent!==label)act.textContent=label;
-      const tip=({flame:'Tap wood to ignite · Water puts it out',hammer:'Walk close · tap to swing or hold to repeat',paint:'Tap to shoot · hold and drag to spray',water:'Spray to douse flames or wash off paint',
+      const tip=({flame:'Tap wood to ignite · Water puts it out',hammer:'Walk close · tap to swing or hold to repeat',paint:'Tap to shoot · hold and drag to spray',water:fire.burning.size?'Tap to cool flames · hold to keep spraying':'Spray to douse flames or wash off paint',
         demolition:'Tap sand to dig or a support to break it',gravity:lifted?'Tap to launch · Hands to drop':'Tap a loose crate, ball or fallen piece'})[marker.state.name];
       if(hint.textContent!==tip)hint.textContent=tip;
       return;
@@ -1081,14 +1084,20 @@ Studio.start(({scene,camera,random})=>{
         (aimPoint.x-pos.x)*hero.heading.dz-(aimPoint.z-pos.z)*hero.heading.dx,
         (aimPoint.x-pos.x)*hero.heading.dx+(aimPoint.z-pos.z)*hero.heading.dz))<.25;
       const oldCount=marker.state.shots;
-      marker.step(armed?aimPoint:null,(pending||continuous&&marker.state.name!=='gravity')&&aligned,[field.mesh,sea,shore,...edges.map(e=>e.wall),...views.values()]);
+      // Slow repeated sprays while fighting fire. A fresh tap still fires immediately.
+      const dousing=marker.state.name==='water'&&fire.burning.size>0;
+      const repeat=continuous&&marker.state.name!=='gravity'&&(!dousing||world.tick>=nextSpray);
+      marker.step(armed?aimPoint:null,(pending||repeat)&&aligned,[field.mesh,sea,shore,...edges.map(e=>e.wall),...views.values()]);
       if(lifted){
         const tip=marker.gun.localToWorld(new T.Vector3(0,0,-.81));
         const end=new T.Vector3().copy(lifted);
         beam.visible=true;beam.position.lerpVectors(tip,end,.5);
         beam.scale.set(.055,.055,tip.distanceTo(end));beam.lookAt(end);
       }
-      if(marker.state.shots!==oldCount)pending=false;
+      if(marker.state.shots!==oldCount){
+        pending=false;
+        if(dousing)nextSpray=world.tick+15;
+      }
       if(armed){
         sight.hidden=!aimPoint||marker.state.name==='hammer';
         if(!sight.hidden){
@@ -1101,6 +1110,10 @@ Studio.start(({scene,camera,random})=>{
         playerUI();
       }
     }
+    let peak=0;
+    for(const b of fire.burning)peak=Math.max(peak,fire.level(b));
+    const fireStatus=fire.burning.size+' burning · '+(peak?'Peak '+peak+'/'+fire.maxLevel:fire.extinguished+' out');
+    output.dataset.level=peak;
     output.dataset.burning=fire.burning.size;
     output.dataset.doused=fire.extinguished;
     output.dataset.strikes=marker.state.strikes;
@@ -1110,10 +1123,10 @@ Studio.start(({scene,camera,random})=>{
     output.dataset.paintShots=marker.state.shots;
     output.dataset.hits=marker.state.hits;
     const status=(paused?'Paused  ·  ':'')+(armed?
-      ({flame:fire.burning.size+' burning · '+fallen+' fallen',
+      ({flame:fire.burning.size?fireStatus:fallen+' fallen',
         hammer:marker.state.swings+(marker.state.swings===1?' swing · ':' swings · ')+
         marker.state.strikes+(marker.state.strikes===1?' hit':' hits'),
-        paint:marker.state.shots+' fired  ·  '+marker.state.hits+' hits',water:fire.burning.size||fire.extinguished?fire.burning.size+' burning · '+fire.extinguished+' out':marker.state.washed+' marks washed',
+        paint:marker.state.shots+' fired  ·  '+marker.state.hits+' hits',water:fire.burning.size||fire.extinguished?fireStatus:marker.state.washed+' marks washed',
         demolition:fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'),gravity:lifted?'Gravity · locked':'Gravity · ready'})[marker.state.name]:
       shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'));
     if(output.textContent!==status)output.textContent=status;

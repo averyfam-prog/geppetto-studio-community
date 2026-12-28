@@ -192,23 +192,34 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
 
 // Optional arcade fire simulation. Keep fuel and wetness tied to each body,
 // not its id, so replacing a broken object always gives it a fresh start.
-export function combustion(world,{burnTicks=300,spreadTicks=108,wetTicks=210,gap=.24}={}){
-  for(const n of [burnTicks,spreadTicks,wetTicks]){
+export function combustion(world,{burnTicks=300,spreadTicks=108,wetTicks=210,gap=.24,maxLevel=3,growthTicks=60}={}){
+  for(const n of [burnTicks,spreadTicks,wetTicks,growthTicks]){
     if(!Number.isInteger(n)||n<1||n>36000)throw RangeError('Invalid fire timing');
   }
   number(gap,0,5);
+  if(!Number.isInteger(maxLevel)||maxLevel<1||maxLevel>10)throw RangeError('Invalid fire level');
   const burning=new Set(),fuel=new WeakMap(),wetUntil=new WeakMap();
   let extinguished=0;
   const live=b=>b?.material==='wood'&&world.bodies.get(b.id)===b;
   function ignite(b){
     if(!live(b)||burning.has(b)||world.tick<wetUntil.get(b))return false;
     if(!fuel.has(b))fuel.set(b,{remaining:burnTicks,damage:Number.isFinite(b.hp)?b.hp/burnTicks:0});
-    if(!fuel.get(b).remaining)return false;
+    const f=fuel.get(b);
+    if(!f.remaining)return false;
+    f.level=1;f.growIn=growthTicks;f.cooling=false;
     burning.add(b);
     return true;
   }
+  function level(b){return burning.has(b)?fuel.get(b).level:0;}
   function wet(b){
     if(!live(b))return;
+    if(level(b)>1){
+      const f=fuel.get(b);
+      f.level--;
+      // Give the player time to follow up before this fire can grow again.
+      f.growIn=2*growthTicks;f.cooling=true;
+      return;
+    }
     wetUntil.set(b,world.tick+wetTicks);
     if(burning.delete(b))extinguished++;
   }
@@ -234,8 +245,13 @@ export function combustion(world,{burnTicks=300,spreadTicks=108,wetTicks=210,gap
     for(const b of burning){
       if(!live(b)){burning.delete(b);continue;}
       const f=fuel.get(b);
+      if(f.level<maxLevel&&--f.growIn===0){
+        f.level++;f.growIn=growthTicks;f.cooling=false;
+      }
+      // A partly suppressed fire burns at half speed and cannot spread.
+      if(f.cooling&&f.growIn%2)continue;
       f.remaining--;
-      if((burnTicks-f.remaining)%spreadTicks===0){
+      if(!f.cooling&&(burnTicks-f.remaining)%spreadTicks===0){
         for(const other of world.bodies.values()){
           if(other!==b&&other.material==='wood'&&!burning.has(other)&&near(b,other))next.add(other);
         }
@@ -245,5 +261,5 @@ export function combustion(world,{burnTicks=300,spreadTicks=108,wetTicks=210,gap
     }
     for(const b of next)ignite(b);
   }
-  return {ignite,wet,igniteAt,wetAt,step,burning,get extinguished(){return extinguished;}};
+  return {ignite,wet,igniteAt,wetAt,level,maxLevel,step,burning,get extinguished(){return extinguished;}};
 }

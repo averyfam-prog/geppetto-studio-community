@@ -5,6 +5,46 @@ import {relief} from './environment.js';
 import {controls} from './controls.js';
 import {clock} from '../simulation.js';
 
+test('water lowers each fire independently and only counts the final hit',()=>{
+  const w=physics(),fire=combustion(w,{growthTicks:3,spreadTicks:90,wetTicks:4});
+  const a=w.add({id:'crate',y:.5,fixed:true}),b=w.add({id:'post',x:2,y:.5,fixed:true});
+  const run=n=>{for(let i=0;i<n;i++){fire.step();w.step();}};
+  assert.equal(fire.level(a),0);
+  fire.ignite(a);run(6);
+  assert.equal(fire.level(a),3);
+  fire.ignite(b);
+  fire.wetAt(a,2,a);
+  assert.equal(fire.level(a),2);
+  assert.equal(fire.level(b),0);
+  assert.equal(fire.extinguished,1);
+  run(5);assert.equal(fire.level(a),2);
+  run(1);assert.equal(fire.level(a),3);
+  fire.wet(a);fire.wet(a);
+  assert.equal(fire.level(a),1);
+  assert.equal(fire.extinguished,1);
+  fire.wet(a);
+  assert.equal(fire.extinguished,2);
+  assert.equal(fire.ignite(a),false);
+  run(4);assert.ok(fire.ignite(a));
+  assert.equal(fire.level(a),1);
+  assert.throws(()=>combustion(w,{maxLevel:1.5}),RangeError);
+  assert.throws(()=>combustion(w,{growthTicks:0}),RangeError);
+});
+
+test('cooling slows damage and suppresses spread until regrowth',()=>{
+  const w=physics(),fire=combustion(w,{growthTicks:3,spreadTicks:4,burnTicks:12,maxLevel:2});
+  const a=w.add({id:'a',y:.5,fixed:true});
+  const b=w.add({id:'b',x:1,y:.5,fixed:true});
+  function tick(){fire.step();w.step();}
+  fire.ignite(a);
+  tick();tick();tick();
+  assert.equal(fire.level(a),2);
+  fire.wet(a);
+  tick();tick();tick();tick();
+  assert.equal(a.hp,7);
+  assert.equal(fire.level(b),0);
+});
+
 test('impact radii include nearby wood by surface distance, wetting prevents ignition',()=>{
   const w=physics(),fire=combustion(w);
   const wood=x=>w.add({id:'post'+x,x,fixed:true});

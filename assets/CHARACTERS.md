@@ -233,10 +233,10 @@ The rig handles firing, impacts, paint and washing. Supply onImpact(spec,hit) fo
 
 ### Fire and water
 
-Flame (6) ignites wood within 2 world units of impact by default. Water douses and temporarily protects wood within 2.75 units. Aim at flames or the burning object. Set presets.flame.radius and presets.water.radius independently in Studio.equipment (0.1–8). Try 1 for close, 2 for medium or 4 for wide. Radius uses the nearest point on each bounding box and includes a direct hit. The gap setting separately controls later spread. Fire spreads between nearby bounding boxes, including moving objects. Brick footings, rocks and iron are immune. This is a proximity rule without airflow or occlusion.
+Flame (6) ignites wood within 2 world units of impact by default. Each Water shot lowers every fire within 2.75 units by one level. The last hit puts it out and temporarily protects the wood. Aim at flames or the burning object. Set presets.flame.radius and presets.water.radius independently in Studio.equipment (0.1–8). Try 1 for close, 2 for medium or 4 for wide. Radius uses the nearest point on each bounding box and includes a direct hit. The gap setting separately controls later spread. Fire spreads between nearby bounding boxes, including moving objects. Brick footings, rocks and iron are immune. This is a proximity rule without airflow or occlusion.
 
 ~~~js
-const fire=Studio.combustion(world,{burnTicks:300,spreadTicks:108,wetTicks:210,gap:.24});
+const fire=Studio.combustion(world,{burnTicks:300,spreadTicks:108,wetTicks:210,gap:.24,maxLevel:3,growthTicks:60});
 // In the equipment impact callback, map the hit mesh to its physics body.
 if(spec.name==='flame')fire.igniteAt(hit.point,spec.radius,body);
 if(spec.name==='water')fire.wetAt(hit.point,spec.radius,body);
@@ -245,7 +245,7 @@ fire.step();
 const events=world.step();
 ~~~
 
-Create one fire simulation per Studio.physics world. Only wood burns. Timing values are integers from 1 to 36000 ticks. Gap is 0–5 world units. Wetting stops burning without restoring strength or fuel. A fully burnt joint releases its body as debris. Ordinary finite-strength objects break. Read fire.burning (a Set of bodies) for visual effects and fire.extinguished for the count of fires put out.
+Create one fire simulation per Studio.physics world. Only wood burns. Timing values are integers from 1 to 36000 ticks. Gap is 0–5 world units. Fire starts at level 1 and grows every growthTicks up to maxLevel (1–10). Read fire.level(body) for intensity, or zero when out. A partial hit halves burn speed and pauses spread for twice growthTicks, then the fire grows back one level. Water preserves prior damage and fuel loss. A fully burnt joint releases its body as debris. Ordinary finite-strength objects break. Read fire.burning (a Set of bodies) for visual effects and fire.extinguished for the count of fires put out.
 
 ### Paintball marker
 
