@@ -1,6 +1,6 @@
 # Procedural characters
 
-Use `Studio.player` for third-person movement on level ground. Use
+Use `Studio.player` for third-person movement over terrain. Use
 `Studio.character` directly for a pose preview or an NPC driven by existing logic.
 Both create a hierarchy of rigid three.js groups with articulated limbs. They
 generate their own joints from proportions. They do not fit an imported mesh,
@@ -19,7 +19,7 @@ node portable/studio.mjs test motion
 In a desktop kit use `./studio` or `.\studio.cmd` in place of `node portable/studio.mjs`.
 The example starts with a comparison loop. Press 1 for the explorer, 2 for the
 fox or 0 for the loop. W/S move, A/D strafe, Q/E turn, left Shift sprints,
-C crouches and R resets. Switching modes starts at the origin.
+Space jumps, C crouches and R resets. Switching modes starts at the origin.
 
 ## Player
 
@@ -27,18 +27,18 @@ C crouches and R resets. Switching modes starts at the origin.
 // Inside Studio.start, after adding lights and ground.
 const player = Studio.player({
   character: {skeleton:'quadruped', height:1.1, legs:1.1, color:'#8798ae'},
-  walk:.85, run:4, turn:2.6
+  walk:.85, run:4, turn:2.6, jumpHeight:1,
+  ground:(x,z)=>0, solids:[{x:0,z:-4,w:3,d:.45,top:.49}]
 });
 scene.add(player.group);
-const follow = Studio.chase(camera,{distance:4,height:1.8,lead:.6,lookHeight:.8});
 return (dt,keys)=>{
   const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
   player.step(dt,{
     forward:axis('KeyW','KeyS'), right:axis('KeyD','KeyA'),
-    steer:axis('KeyE','KeyQ'), sprint:keys.has('ShiftLeft'), crouch:keys.has('KeyC')
+    steer:axis('KeyE','KeyQ'), sprint:keys.has('ShiftLeft'), crouch:keys.has('KeyC'), jump:keys.has('Space')
   });
   if(keys.has('KeyR')) player.reset();
-  follow(player.group.position,player.heading,dt,keys.has('KeyR'));
+  player.follow(camera,dt,{snap:keys.has('KeyR')});
 };
 ```
 
@@ -47,7 +47,38 @@ right strafes without turning. Diagonal input is normalized. Defaults are walk
 1.35 m/s, run 4 m/s and turn 2.6 radians/s. Walk and run accept .01 to 100
 with run at least walk. Turn accepts 0 to 20. Crouch overrides sprint and
 halves walk speed. Reset restores origin and heading. Movement changes instantly
-while the pose eases into changes. Games handle obstacles, slopes and gravity.
+while the pose eases into changes. Use the returned player.state for grounded,
+vertical velocity (vy), floor height and crouched status. Jump triggers on press.
+Release before the next jump. A low ceiling keeps the player crouched until clear.
+
+### Terrain, collisions and camera
+
+Supply these options to Studio.player. The examples/characters.js woodland course
+uses the same surface for rendering, movement and foot placement.
+
+- ground(x,z) returns a finite world height in metres. Default is zero. Cover the
+  camera and foot samples beyond the playable area. Limit uphill grade with
+  maxSlope in degrees (default 45). Use solids for walls and sharp steps.
+- solids is an array of static boxes, each with centre x,z, full width w and
+  depth d, and absolute bottom and top heights. Bottom defaults to zero.
+  Place the spawn at x=0,z=0 with standing clearance. The axis-aligned footprint
+  extends radius metres in each direction (default 16% of height). Its clearance
+  is 86% of height while crouching. It does not model each limb or a tail.
+- stepHeight defaults to 16% of height. jumpHeight defaults to 1 metre and
+  gravity to 16 m/s². Set jumpHeight to 0 to disable jumping.
+- Call player.follow(camera,dt,options) after movement. Defaults are distance
+  3.6 m, lift 1.1 m, orbit 0 radians relative to the character, snap false.
+  The view shortens at walls and dips under beams. The camera checks boxes
+  and samples the height field. Decorative meshes alone do not block it.
+
+### Phone controls
+
+Use {controls:{preset:'player'}} as the second Studio.start argument.
+The stick produces W/S and A/D with Shift at its outer edge. Drag on the
+canvas and hold left or right to turn with Q/E. Add buttons during setup with
+data-player-key set to a KeyboardEvent code such as Space or KeyC. Input
+is recorded with keyboard actions before each simulation tick. Set touch
+to false to omit the stick and canvas gestures.
 
 ## Rig
 

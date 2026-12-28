@@ -1,3 +1,4 @@
+import {motion} from './motion.js';
 import {Group,Mesh,MeshStandardMaterial,SphereGeometry,CylinderGeometry,Vector3,Quaternion} from 'three/webgpu';
 import {range} from './environment.js';
 
@@ -106,14 +107,14 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     }
   }
 
-  let phase,time,crouch,forward,right,fast,gallop;
-  function pose(){
+  let phase,time,crouch,forward,right,fast,gallop,air,landing;
+  function pose(foot){
     const speed=Math.hypot(forward,right);
     const moving=smooth(speed/.35);
     const bob=Math.sin(tau*phase*2);
-    pelvis.position.y=rest+length*(moving*(.022*bob-.085)-.32*crouch);
+    pelvis.position.y=rest+length*(moving*(.022*bob-.085)-.32*crouch-.085*landing);
     spine.position.y=.006*Math.sin(time*3);
-    spine.rotation.x=-.24*crouch-.09*fast;
+    spine.rotation.x=-.24*crouch-.09*fast-.15*air;
     head.rotation.x=-spine.rotation.x*.8;
     head.rotation.y=.055*Math.sin(time*1.8);
     if(tail){
@@ -122,7 +123,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     }
     for(const {arm,elbow,side} of arms){
       arm.rotation.x=side*.65*moving*Math.cos(tau*phase)*forward/(speed||1)-.2*crouch;
-      arm.rotation.z=side*(.09+.25*Math.abs(right)/(speed||1)*moving);
+      arm.rotation.z=side*(.09+.65*air+.25*Math.abs(right)/(speed||1)*moving);
       elbow.rotation.x=.21+.88*fast+.4*crouch;
     }
     const duty=.62-.23*fast-.09*gallop;
@@ -130,6 +131,8 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     const lateral=Math.abs(right)/(speed||1);
     const strideLength=length*(.7-.4*lateral);
     const stride=strideLength*moving;
+    const cos=Math.cos(group.rotation.y),sin=Math.sin(group.rotation.y);
+    let pelvisY=pelvis.position.y;
     for(const leg of limbs){
       // Walk has four beats, trot pairs diagonals, gallop groups
       // the rear pair and then the front pair with a short suspension.
@@ -140,16 +143,26 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
       const travel=stride*(.5-Math.min(1,p/duty)+smooth(swing))/(speed||1);
       const lift=length*(.17+.13*fast)*moving*Math.sin(Math.PI*swing);
       const stance=leg.side*.15*length*lateral*moving;
-      solve(leg,stance+right*travel,sole+lift-pelvis.position.y,-forward*travel,length);
+      leg.x=stance+right*travel*(1-air);
+      leg.z=-forward*travel*(1-air)+(leg.front?1:-1)*air*.17*length;
+      const x=(leg.hip.position.x+leg.x)*scale,z=(leg.hip.position.z+leg.z)*scale;
+      const terrainOffset=foot?foot(group.position.x+cos*x+sin*z,group.position.z-sin*x+cos*z)/scale:0;
+      leg.y=sole+lift*(1-air)+air*.18*length+terrainOffset;
+      // Lower the hips where a downhill foot would otherwise exceed its reach.
+      pelvisY=Math.min(pelvisY,leg.y+Math.sqrt(length**2-leg.x**2-leg.z**2));
+    }
+    pelvis.position.y=pelvisY;
+    for(const leg of limbs){
+      solve(leg,leg.x,leg.y-pelvisY,leg.z,length);
     }
     return speed*duty/(strideLength*scale*Math.max(moving,.15));
   }
 
   function reset(){
-    phase=time=crouch=forward=right=fast=gallop=0;
+    phase=time=crouch=forward=right=fast=gallop=air=landing=0;
     pose();
   }
-  function step(dt,{forward:f=0,right:r=0,crouch:c=false}={}){
+  function step(dt,{forward:f=0,right:r=0,crouch:c=false}={},contact){
     range('dt',dt,0,.25);
     range('forward',f,-100,100);
     range('right',r,-100,100);
@@ -163,7 +176,9 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     fast=smooth((speed-.85)/.65);
     gallop=quad?smooth((speed-2.1)/1.35):0;
     time+=dt;
-    const hz=pose();
+    air+=((contact?.airborne?1:0)-air)*blend;
+    landing=contact?.landed?1:landing*(1-blend);
+    const hz=pose(contact?.foot);
     phase=(phase+dt*hz)%1;
   }
   function dispose(){
@@ -176,33 +191,43 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   return {group,joints,step,reset,dispose};
 }
 
-// Flat-ground controller. The rig can also be driven separately by an NPC.
-export function player({character:options={},walk=1.35,run=4,turn=2.6}={}){
+// Third-person controller. The rig can also be driven separately by an NPC.
+export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}={}){
   range('walk',walk,.01,100);
   range('run',run,walk,100);
   range('turn',turn,0,20);
   const rig=character(options);
   const {group}=rig;
+  const height=options.height??(options.skeleton==='quadruped'?1.1:1.8);
+  const body=motion(group,height,world);
+  const {state}=body;
   const heading={dx:0,dz:-1};
   function reset(){
     rig.reset();
-    group.position.set(0,0,0);
+    body.reset();
     group.rotation.set(0,0,0);
     heading.dx=0;
     heading.dz=-1;
   }
-  function step(dt,{forward=0,right=0,steer=0,sprint=false,crouch=false}={}){
+  function step(dt,{forward=0,right=0,steer=0,sprint=false,crouch=false,jump=false}={}){
     range('dt',dt,0,.25);
     for(const [name,value] of Object.entries({forward,right,steer})) range(name,value,-1,1);
-    if(typeof sprint!=='boolean'||typeof crouch!=='boolean') throw Error('Expected boolean sprint and crouch');
-    const speed=(crouch?walk*.5:sprint?run:walk)/Math.max(1,Math.hypot(forward,right));
+    if(typeof jump!=='boolean'||typeof sprint!=='boolean'||typeof crouch!=='boolean') throw Error('Expected boolean sprint, crouch and jump');
+    if(!dt)return state;
+    const speed=(crouch||body.low()?walk*.5:sprint?run:walk)/Math.max(1,Math.hypot(forward,right));
     const f=forward*speed,r=right*speed;
     group.rotation.y-=steer*turn*dt;
     heading.dx=-Math.sin(group.rotation.y);
     heading.dz=-Math.cos(group.rotation.y);
-    group.position.x+=(f*heading.dx-r*heading.dz)*dt;
-    group.position.z+=(f*heading.dz+r*heading.dx)*dt;
-    rig.step(dt,{forward:f,right:r,crouch});
+    const {x,z}=group.position,wasGrounded=state.grounded;
+    body.step(dt,(f*heading.dx-r*heading.dz)*dt,(f*heading.dz+r*heading.dx)*dt,crouch,jump);
+    const vx=(group.position.x-x)/dt,vz=(group.position.z-z)/dt;
+    const limit=n=>Math.max(-100,Math.min(100,n));
+    rig.step(dt,{forward:limit(vx*heading.dx+vz*heading.dz),
+      right:limit(-vx*heading.dz+vz*heading.dx),crouch:state.crouched},
+      {airborne:!state.grounded,landed:!wasGrounded&&state.grounded,foot:state.grounded?body.foot:null});
+    return state;
   }
-  return {group,joints:rig.joints,heading,step,reset,dispose:rig.dispose};
+  reset();
+  return {group,joints:rig.joints,heading,state,follow:body.follow,step,reset,dispose:rig.dispose};
 }

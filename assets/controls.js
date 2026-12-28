@@ -1,7 +1,9 @@
+import {playerControls} from './player-controls.js';
 // Bindings map logical actions to physical KeyboardEvent.code strings.
 // Keep unbound codes available. Record the resulting input before simulation.
 const codes={left:'KeyA',right:'KeyD',go:'KeyW',brake:'KeyS',reset:'KeyR',climb:'KeyE',dive:'KeyQ'};
 export function controls(options={}){
+  if(options?.preset==='player')return playerControls(options);
   if(options===false)return {read:keys=>keys,attach:()=>()=>{}};
   const {preset='standard',bindings={},touch=true,deadZone=14}=options;
   if(!['standard','drive','boat','flight'].includes(preset))throw Error('Unknown control preset');

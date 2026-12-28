@@ -72,7 +72,9 @@ async function start(build, options = {}) {
     const start = performance.now();
     const interval = prev == null ? 0 : now-prev;
     prev = now;
+    const before=sim.trace.length;
     sim.advance(Math.min(interval / 1000, .25),input.read(keys));
+    if(sim.trace.length!==before)input.consume?.();
     draw(start, interval);
     report.controlMs ??= performance.now();
     if (!report.errors.length) requestAnimationFrame(frame);
@@ -82,6 +84,7 @@ async function start(build, options = {}) {
     const start = performance.now();
     const held=input.read(keys);
     for (let i=0;i<count;i++) sim.step(held);
+    if(count>0)input.consume?.();
     draw(start,0);
   };
   draw(performance.now(),0);

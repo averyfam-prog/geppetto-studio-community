@@ -1,19 +1,43 @@
-// Character motion bench. Both rigs stay in place for inspection.
-Studio.start(({scene,camera})=>{
+// Character comparison and woodland controller test.
+Studio.start(({scene,camera,random})=>{
   const T=Studio.THREE;
   scene.background=new T.Color(0x26344a);
   const sun=new T.DirectionalLight(0xffe7c5,2.6);
   sun.position.set(-3,6,-4);
   scene.add(sun,new T.HemisphereLight(0xfffaff,0xc0c9ef,1.7));
-  const label=document.createElement('strong');
-  const help=document.createElement('div');
-  for(const item of [label,help]){
-    item.style.cssText='position:fixed;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:96vw;pointer-events:none';
-    document.body.append(item);
+  const style=document.createElement('style');
+  style.textContent=`
+    body{user-select:none;overscroll-behavior:none}
+    #pick,#moves,#hint,#gait{position:fixed;z-index:5;display:flex;gap:6px}
+    #pick,#hint,#gait{left:50%;transform:translateX(-50%);white-space:nowrap}
+    #pick{top:3%}#moves{right:4%;bottom:7%}
+    #hint,#gait{font:600 clamp(11px,1.5vw,16px) system-ui;pointer-events:none;
+      padding:5px 10px;background:#102831d6;border-radius:15px;color:#fff1bf}
+    #hint{bottom:4%}#gait{bottom:9%;text-transform:uppercase;letter-spacing:.12em}
+    button{border:1px solid #ffffff75;padding:0 clamp(10px,2vw,22px);min-height:40px;
+      font:600 clamp(12px,1.6vw,16px) system-ui;touch-action:none;cursor:pointer;
+      background:#132c35df;color:white;border-radius:24px}
+    button[aria-pressed=true],button:active,#jump{background:#ffca70;color:#1a3434}
+    body:not(.playing) :is(#moves,#hint,.studio-player-stick),body.playing #gait{display:none}
+    @media(max-height:420px),(pointer:coarse){#hint{top:calc(3% + 44px);bottom:auto;font-size:11px}
+      #moves{gap:4px}button{min-height:36px}}
+  `;
+  document.head.append(style);
+  function panel(id){
+    const el=document.createElement('div');
+    el.id=id;document.body.append(el);return el;
   }
-  label.style.cssText+=';top:5%;color:#ffcf72;letter-spacing:.12em;text-transform:uppercase;font-size:clamp(12px,2vw,22px)';
-  help.style.cssText+=';bottom:4%;background:#121c2be6;border-radius:8px;padding:8px 12px;font-size:clamp(11px,1.65vw,17px);line-height:1.6';
-  help.innerText='1   Explorer     ·     2   Fox     ·     0   Compare';
+  const pick=panel('pick'),moves=panel('moves'),hint=panel('hint'),label=panel('gait');
+  function button(parent,key,text){
+    const el=document.createElement('button');
+    el.dataset.playerKey=key;el.textContent=text;parent.append(el);
+    return el;
+  }
+  const tabs=['Compare','Explorer','Fox'].map((name,i)=>button(pick,'Digit'+i,name));
+  tabs[0].setAttribute('aria-pressed','true');
+  button(moves,'KeyR','Reset');
+  button(moves,'KeyC','Duck');
+  button(moves,'Space','Jump').id='jump';
   const modes=['Idle','Walk','Trot / Run','Gallop / Sprint','Sidestep / Strafe','Stalk / Crouch'];
   const disc=new T.CircleGeometry(1,32);
   const ink=new T.MeshBasicMaterial({color:0x132333,transparent:true,opacity:.35,depthWrite:false});
@@ -23,20 +47,88 @@ Studio.start(({scene,camera})=>{
     shade.position.y=.004;
     shade.scale.set(.32,animal ? .76 : .4,1);
     parent.group.add(shade);
+    return shade;
   }
-  const floor=new T.Group();
-  const tiles=[0x45665f,0x52746a].map(color=>new T.MeshStandardMaterial({color}));
-  const tile=new T.BoxGeometry(2,.1,2);
-  for(let x=-6;x<=6;x++)for(let z=-6;z<=6;z++){
-    const square=new T.Mesh(tile,tiles[(x+z)&1]);
-    square.position.set(x*2,-.05,z*2);
-    floor.add(square);
+  const floor=new T.Group(),solids=[];
+  const hill=(x,z)=>{
+    const t=Math.min(1,Math.max(0,(-z-6)/6));
+    return 1.6*t*t*(3-2*t)+Math.min(1,Math.max(0,(Math.abs(x)-2)/4))*
+      (.42*Math.sin(.45*z)+.6*Math.sin(.7*x));
+  };
+  const field=Studio.relief({size:64,cells:192,height:hill,color:0xffffff});
+  const pos=field.mesh.geometry.attributes.position,colors=[];
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i);
+    const path=Math.abs(x+.19*Math.sin(z*1.6))<1.18+.3*random();
+    const color=new T.Color(path?0xdbad6c:0x84a453);
+    color.multiplyScalar(.72+.35*random()+.15*Math.sin(x*.6+z));
+    colors.push(color.r,color.g,color.b);
+  }
+  field.mesh.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  field.mesh.material.vertexColors=true;
+  floor.add(field.mesh);
+  const ground=(x,z)=>field.sample(x,z)?.height??hill(x,z);
+  const batches=new Map(),object=new T.Object3D();
+  const shapes={box:new T.BoxGeometry(),pine:new T.ConeGeometry(1,1,8),
+    log:new T.CylinderGeometry(1,1,1,10).rotateZ(Math.PI/2),
+    rock:new T.IcosahedronGeometry(1),trunk:new T.CylinderGeometry(.78,1,1,8)};
+  function add(shape,color,x,y,z,w,h,d){
+    if(!batches.has(shape))batches.set(shape,[]);
+    object.position.set(x,y,z);
+    object.scale.set(w,h,d);
+    object.updateMatrix();
+    batches.get(shape).push([object.matrix.clone(),new T.Color(color)]);
+  }
+  function wall(x,z,w,d,bottom,top,color){
+    solids.push({x,z,w,d,bottom,top});
+    if(color)add('box',color,x,(bottom+top)/2,z,w,top-bottom,d);
+  }
+  for(const side of [-1,1]){
+    wall(side*22,0,.3,45,-3,10);
+    wall(0,side*22,45,.3,-3,10);
+    wall(side*1.52,-14,.38,.6,1.6,4.45,0x774533);
+    add('box',0xffbf54,side*1.52,3.78,-14,.44,.14,.66);
+    for(let i=0;i<9;i++){
+      const x=side*(4+random()*3),z=3-i*2.8;
+      const y=ground(x,z);
+      wall(x,z,.47,.47,y-.5,y+3.5);
+      add('trunk',0x593723,x,y+1.6,z,.26,3.8,.26);
+      for(let n=0;n<3;n++)add('pine',n===2?0x419275:0x235951,x,y+2.4+n*1.1,z,1.55-n*.32,3,1.55-n*.32);
+    }
+  }
+  // The fox fits under the lintel. The explorer must crouch.
+  wall(0,-14,4.1,.68,3.19,3.67,0x865133);
+  add('box',0x2a5854,0,3.76,-14,4.7,.18,1);
+  for(let i=-1;i<=1;i++)add('box',0xffd36a,i*.32,3.44,-13.64,.14,.1,.06);
+  wall(0,-4,3.4,.45,0,.49);
+  add('log',0x794632,0,.23,-4,3.4,.26,.26);
+  for(const x of [-1.7,1.7])add('log',0xfaca88,x,.23,-4,.02,.218,.218);
+  for(let i=0;i<3;i++)wall(3,-4-i*.9,1.6,.9,-.4,.17*(i+1),0x8f8170);
+  for(let i=0;i<160;i++){
+    const x=random()*58-29,z=random()*58-29;
+    if(Math.abs(x)<8&&Math.abs(z)<23)continue;
+    const y=ground(x,z),s=.6+random()*1.2;
+    if(Math.abs(x)<22&&Math.abs(z)<22)wall(x,z,.42*s,.42*s,y-.6,y+4*s);
+    add('trunk',0x4c332c,x,y+s,z,.23*s,3*s,.23*s);
+    for(let j=0;j<2;j++)add('pine',j?0x357564:0x234a49,x,y+(2+j*1.3)*s,z,1.5*s,3.5*s,1.5*s);
+  }
+  for(let i=0;i<32;i++)add('rock',0x748e98,random()*85-42,0,-31-random()*10,6,5+random()*12,6);
+  for(let i=0;i<1100;i++){
+    const x=random()*13-6.5,z=random()*31-23;
+    if(Math.abs(x)<1.65)continue;
+    const y=ground(x,z);
+    if(i%6===0)add('rock',i%12?0xffd365:0xfff7d4,x,y+.16,z,.07,.065,.07);
+    add('pine',i%3?0x699041:0xb8bd4e,x,y+.07,z,.09,.16+random()*.24,.09);
+  }
+  for(const [shape,items] of batches){
+    const mesh=new T.InstancedMesh(shapes[shape],new T.MeshStandardMaterial({flatShading:true}),items.length);
+    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
+    floor.add(mesh);
   }
   floor.visible=false;
   const bench=new T.Group();
   scene.add(bench,floor);
-  const follow=Studio.chase(camera,{distance:3.6,height:1.8,lead:.6,lookHeight:.8,response:10});
-  let active,selection=0;
+  let active,shade,selection=0;
   const walker=Studio.character(), runner=Studio.character({skeleton:'quadruped'});
   for(const [rig,x] of [[walker,-1],[runner,1]]){
     const base=new T.Mesh(new T.CylinderGeometry(1,1,.1,48),
@@ -55,14 +147,15 @@ Studio.start(({scene,camera})=>{
     if(changed){
       active?.dispose();
       selection=next;
-      help.innerText='1   Explorer     ·     2   Fox     ·     0   Compare'+(next?
-        '\nW S   Move    ·    A D   Strafe    ·    Q E   Turn    ·    Left Shift   Sprint    ·    C   Crouch    ·    R   Reset':'');
-      label.textContent=next===1?'Explorer':'Fox';
+      tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===next)));
+      document.body.classList.toggle('playing',!!next);
+      scene.background.set(next?0xffe8ba:0x26344a);
+      scene.fog=next?new T.Fog(0xffe8ba,9,45):null;
       bench.visible=!next;
       floor.visible=!!next;
       if(next){
-        active=Studio.player(next===1?{}:{character:{skeleton:'quadruped'},walk:.85,run:4.1});
-        shadow(active,next===2);
+        active=Studio.player({ground,solids,...(next===1?{}:{character:{skeleton:'quadruped'},walk:.85,run:4.1})});
+        shade=shadow(active,next===2);
         scene.add(active.group);
       }else{
         active=null;
@@ -73,11 +166,17 @@ Studio.start(({scene,camera})=>{
     if(active){
       const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
       active.step(dt,{forward:axis('KeyW','KeyS'),right:axis('KeyD','KeyA'),
-        steer:axis('KeyE','KeyQ'),sprint:keys.has('ShiftLeft'),crouch:keys.has('KeyC')});
+        steer:axis('KeyE','KeyQ'),sprint:keys.has('ShiftLeft'),crouch:keys.has('KeyC'),jump:keys.has('Space')});
       if(keys.has('KeyR')) active.reset();
       const pos=active.group.position;
-      floor.position.set(4*Math.round(pos.x/4),0,4*Math.round(pos.z/4));
-      follow(pos,active.heading,dt,changed||keys.has('KeyR'));
+      shade.position.y=.012+active.state.floor-pos.y;
+      shade.visible=Math.abs(ground(pos.x,pos.z+.35)-ground(pos.x,pos.z-.35))<.03;
+      active.follow(camera,dt,{snap:changed||keys.has('KeyR'),lift:1.15});
+      const compact=window.innerHeight<430||matchMedia('(pointer:coarse)').matches;
+      const message=pos.z>-2.2?(compact?'Drag to turn · Push stick fully to run':'WASD move · Q/E turn · Shift run · Space jump · C duck'):
+        pos.z>-4.5?'Jump over the log':pos.z>-10?'Follow the trail uphill':
+        pos.z>-15?(next===1?'Hold Duck under the beam':'Walk under the beam'):'Reset to return to the trailhead';
+      if(hint.textContent!==message)hint.textContent=message;
       return;
     }
     const mode=Math.floor(tick/150)%6;
@@ -87,4 +186,4 @@ Studio.start(({scene,camera})=>{
     runner.step(dt,{forward:[0,.8,1.9,4,0,.5][mode],right,crouch});
     if(keys.has('KeyR')){walker.reset();runner.reset();}
   };
-},{controls:false}).catch(console.error);
+},{controls:{preset:'player'}}).catch(console.error);
