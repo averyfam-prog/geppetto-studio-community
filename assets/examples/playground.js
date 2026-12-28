@@ -123,6 +123,18 @@ Studio.start(({scene,camera,random})=>{
   const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,20,12);
   const pine=new T.ConeGeometry(1,1,8),rock=new T.IcosahedronGeometry(1);
   const disc=new T.CylinderGeometry(1,1,1,32);
+  // Adjacent boards share one crack across the full panel, not a copy
+  // on every plank. Only their texture coordinates change.
+  const boards=new Map();
+  function board(i,count){
+    const key=count+':'+i;
+    if(!boards.has(key)){
+      const geo=box.clone(),uv=geo.attributes.uv;
+      for(let k=0;k<uv.count;k++)uv.setX(k,(i+uv.getX(k))/count);
+      boards.set(key,geo);
+    }
+    return boards.get(key);
+  }
   const palette=new Map();
   function mesh(parent,geo,color,x,y,z,w,h,d){
     if(!palette.has(color))palette.set(color,new T.MeshStandardMaterial({color,flatShading:true}));
@@ -404,7 +416,7 @@ Studio.start(({scene,camera,random})=>{
       }else{
         detail(roof,0x993523,-s*1.15,.17,0,.17,.16,3.65);
         for(let i=0;i<5;i++){
-          detail(roof,i%2?0xdf4b34:0xf06939,(i-2)*.47,.18,0,.46,.09,3.6);
+          mesh(roof,board(i,5),i%2?0xdf4b34:0xf06939,(i-2)*.47,.18,0,.46,.09,3.6);
         }
         detail(roof,trim,0,0,1.81,2.36,.16,.06);
       }
@@ -462,7 +474,8 @@ Studio.start(({scene,camera,random})=>{
           0x81452b,[side?'span'+i:'pier'+i+'2']);
         for(let j=-3;j<=3;j++){
           if((Math.abs(j)<2?0:Math.sign(j))!==side)continue;
-          mesh(deck,box,j%2?0xf7a83a:0xffc154,j*.54-side*1.35,.27,0,.51,.16,2.3);
+          const plank=board(side?(j<0?j+3:j-2):j+1,side?2:3);
+          mesh(deck,plank,j%2?0xf7a83a:0xffc154,j*.54-side*1.35,.27,0,.51,.16,2.3);
         }
         mesh(deck,box,0x50372e,-side*.15,0,1.11,.18,.5,.06);
       }
@@ -706,28 +719,105 @@ Studio.start(({scene,camera,random})=>{
     if(active)track(true);
     camera.updateMatrixWorld();
   }
-  // Hide just the silhouettes that cover the explorer in this orthographic view.
-  const translucent=new Map();
-  function occlusion(group,b){
-    if(b.radius)return;
-    const [w,h,d]=b.extent;
+  // Bake a split and its chipped rim into the surface UVs. Reuse each
+  // finish across matching materials, including resets and pickup poses.
+  const finishes=new Map();
+  function worn(base,stage,detail){
+    if(!stage)return base;
+    const key=base.uuid+':'+stage+':'+detail;
+    if(finishes.has(key))return finishes.get(key);
+    const material=base.clone();
+    material.color.multiplyScalar(stage===2 ? .56 : stage===1 ? .83 : .91);
+    if(detail){
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=128;
+      const ctx=tile.getContext('2d');
+      ctx.fillStyle='#'+material.color.getHexString();
+      ctx.fillRect(0,0,128,128);
+      const deep=stage===2;
+      if(stage<1){
+        ctx.translate(42,0);ctx.scale(.5,.5);
+      }
+      function split(path,width){
+        ctx.beginPath();
+        for(const [x,y] of path)ctx.lineTo(x,y);
+        ctx.lineJoin='bevel';
+        ctx.lineWidth=width+2;
+        ctx.strokeStyle=deep?'#ffc982':'#ffdd9d';
+        ctx.stroke();
+        ctx.save();ctx.translate(-1,-1);
+        ctx.beginPath();
+        for(const [x,y] of path)ctx.lineTo(x,y);
+        ctx.lineWidth=width;
+        ctx.strokeStyle='#291a20';
+        ctx.stroke();ctx.restore();
+      }
+      function chip(x,y,size){
+        ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+        ctx.beginPath();
+        for(const [a,b] of [[-1,0],[-.6,-.54],[.4,-.8],[1,.1],[.3,.65],[-.4,.8]])ctx.lineTo(a,b);
+        ctx.closePath();ctx.fillStyle='#38222a';ctx.fill();
+        ctx.beginPath();ctx.moveTo(-1,0);ctx.lineTo(.5,-.3);ctx.lineTo(.3,.65);ctx.lineTo(-.4,.8);
+        ctx.fillStyle='#edaa64';ctx.fill();ctx.restore();
+      }
+      split([[84,-4],[75,22],[81,30],[55,51],[66,60],[43,83],[45,94],[26,109]],deep?8:4);
+      split([[55,51],[41,47],[36,35],[20,32]],deep?5:2);
+      chip(79,27,deep?10:6);chip(49,79,deep?7:4);
+      if(deep){
+        split([[45,93],[25,109],[28,116],[14,131]],6);
+        split([[66,60],[80,72],[94,64],[115,84],[133,81]],6);
+        split([[80,72],[74,94],[90,105],[88,118]],3);
+        split([[-3,69],[15,68],[20,57],[41,47]],4);
+        chip(61,54,12);chip(5,7,17);chip(124,123,19);
+        chip(16,22,5);chip(102,119,4);chip(113,82,8);
+      }
+      const texture=new T.CanvasTexture(tile);
+      texture.colorSpace=T.SRGBColorSpace;
+      material.color.setHex(0xffffff);material.map=texture;
+    }
+    finishes.set(key,material);
+    return material;
+  }
+  const highlights=new Map(),translucent=new Map();
+  function appearance(group,b){
+    const [w,h,d]=b.extent,data=group.userData;
     const line=pos.y+1+(b.z-pos.z)*16/19;
-    const overhead=group.userData.building&&b.y>pos.y+1.9&&Math.abs(b.z-pos.z)<d+.3;
-    const fade=walking&&b!==held&&Math.abs(b.x-pos.x)<w+.32&&
-      (overhead||b.z>pos.z&&Math.abs(b.y-line)<h+d*16/19+.82);
-    if(fade===!!group.userData.faded)return;
-    group.userData.faded=fade;
+    const overhead=data.building&&b.y>pos.y+1.9&&Math.abs(b.z-pos.z)<d+.3;
+    const fade=!!(!b.radius&&walking&&b!==held&&Math.abs(b.x-pos.x)<w+.32&&
+      (overhead||b.z>pos.z&&Math.abs(b.y-line)<h+d*16/19+.82));
+    const lit=!!(!held&&canLift(b)&&(walking?distance(b)<2.3:tool===3));
+    data.initialHP??=b.hp;
+    const wear=b.hitsLeft===undefined?0:(looseHits-b.hitsLeft)/Math.max(1,looseHits-1);
+    const damage=Number.isFinite(b.hp)?1-b.hp/data.initialHP:0;
+    // A weakened joint has a hairline split. Reserve both larger stages
+    // for later hits on the released part, even if it burned before falling.
+    const nextStage=wear>=1?2:wear>0?1:damage>=.2 ? .5 : 0;
+    const stage=Math.max(data.stage??0,nextStage);
+    if(stage===data.stage&&fade===data.faded&&lit===data.highlight)return;
+    data.stage=stage;data.faded=fade;data.highlight=lit;
     group.traverse(m=>{
       if(!m.isMesh)return;
-      if(!fade){m.material=m.userData.opaque;return;}
-      const base=m.material;
-      if(!translucent.has(base)){
-        const glass=base.clone();
-        Object.assign(glass,{transparent:true,opacity:.23,depthWrite:false});
-        translucent.set(base,glass);
+      const base=m.userData.original??=m.material;
+      // Small fittings darken with their parent without repeating a full crack.
+      const detail=m===group||m===group.children[0]||m.scale.toArray().filter(v=>v>.35).length>=2;
+      let finish=worn(base,stage,detail);
+      if(lit){
+        if(!highlights.has(finish)){
+          const glow=finish.clone();
+          glow.emissive.setHex(stage?0x133d30:0x226e56);
+          highlights.set(finish,glow);
+        }
+        finish=highlights.get(finish);
       }
-      m.userData.opaque=base;
-      m.material=translucent.get(base);
+      if(fade){
+        if(!translucent.has(finish)){
+          const glass=finish.clone();
+          Object.assign(glass,{transparent:true,opacity:.23,depthWrite:false});
+          translucent.set(finish,glass);
+        }
+        finish=translucent.get(finish);
+      }
+      m.material=finish;
     });
   }
   function track(snap){
@@ -1005,27 +1095,6 @@ Studio.start(({scene,camera,random})=>{
       m.userData={vx:random()*7-3.5,vy:random()*5+2,vz:random()*7-3.5,life:42};
     }
   }
-  // Share highlighted materials across the pickup set, including resets.
-  const highlights=new Map();
-  function highlight(group,active){
-    if(!!group.userData.highlight===active)return;
-    if(group.userData.faded){
-      group.traverse(m=>{if(m.isMesh)m.material=m.userData.opaque;});
-      group.userData.faded=false;
-    }
-    group.userData.highlight=active;
-    for(const m of group.children){
-      if(!active){m.material=m.userData.base;continue;}
-      const base=m.material;
-      m.userData.base=base;
-      if(!highlights.has(base)){
-        const lit=base.clone();
-        lit.emissive.setHex(0x226e56);
-        highlights.set(base,lit);
-      }
-      m.material=highlights.get(base);
-    }
-  }
   function canLift(b){
     return b&&!b.fixed&&(b.detach||b.id.startsWith('loose'));
   }
@@ -1132,8 +1201,7 @@ Studio.start(({scene,camera,random})=>{
       }else{
         m.position.copy(b);
         if(b.orientation)m.quaternion.fromArray(b.orientation);
-        if(b.detach||id.startsWith('loose'))highlight(m,!held&&canLift(b)&&(walking?distance(b)<2.3:tool===3));
-        occlusion(m,b);
+        appearance(m,b);
       }
     }
     drawFire();
@@ -1247,9 +1315,11 @@ Studio.start(({scene,camera,random})=>{
     if(output.textContent!==status)output.textContent=status;
     if(location.search.includes('inspect')){
       output.dataset.structure=JSON.stringify([...views].filter(([,g])=>g.userData.building).map(([id])=>id).filter(id=>world.bodies.get(id)?.fixed));
-      output.dataset.wear=JSON.stringify([...world.bodies.values()].filter(b=>b.hitsLeft!==undefined&&!b.fixed).map(b=>{
+      output.dataset.wear=JSON.stringify([...world.bodies.values()].filter(b=>b.hitsLeft!==undefined&&(!b.fixed||b.carried)).map(b=>{
         const p=new T.Vector3().copy(b).project(camera);
-        return [b.id,b.hitsLeft,Math.round((1+p.x)*innerWidth/2),Math.round((1-p.y)*innerHeight/2)];
+        const g=views.get(b.id);
+        return [b.id,b.hitsLeft,Math.round((1+p.x)*innerWidth/2),Math.round((1-p.y)*innerHeight/2),
+          g?.userData.stage,!!(g?.isMesh?g:g?.children[0])?.material.map];
       }));
       output.dataset.faded=[...views.values()].filter(g=>g.userData.faded).length;
       output.dataset.hero=JSON.stringify([pos.x,pos.y,pos.z,phase,held?.x,held?.y,held?.z]);

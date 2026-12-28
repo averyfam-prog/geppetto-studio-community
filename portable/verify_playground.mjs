@@ -62,8 +62,11 @@ try{
     const door=r=>JSON.parse(r.wear).find(([id])=>id==='cottage-door');
     let doorDamage=await windowHit(200);
     for(const left of [3,2,1]){
-      const [,hits,x,y]=door(doorDamage);
+      const [,hits,x,y,stage,textured]=door(doorDamage);
       assert.equal(hits,left);
+      assert.equal(stage,3-left);
+      assert.equal(textured,left<3);
+      await page.screenshot({path:join(root,width+'-damage-'+stage+'.png')});
       doorDamage=await aim(x,y,95);
     }
     assert.equal(door(doorDamage),undefined);
@@ -215,10 +218,20 @@ try{
     assert.equal(after.phase,'idle');
     assert.match(after.text,/1 thrown/);
     await press('Pick up');
-    const again=await player(120);
+    // Render the final carry frames separately so the skin catches up
+    // after fast-forwarding the approach and pickup.
+    await step(118);
+    await step(1);
+    const again=await player(1);
     // The original crate now survives the throw and may be closest.
-    assert.equal(JSON.parse(after.wear).find(([id])=>id==='looseL')[1],2);
-    if(width===390)assert.equal(again.held,'looseL');
+    const crateWear=r=>JSON.parse(r.wear).find(([id])=>id==='looseL');
+    assert.equal(crateWear(after)[1],2);
+    assert.deepEqual(crateWear(after).slice(4),[1,true]);
+    if(width===390){
+      assert.equal(again.held,'looseL');
+      assert.deepEqual(crateWear(again).slice(4),[1,true]);
+      await page.screenshot({path:join(root,'damaged-carry.png')});
+    }
     else assert.match(again.held,/^(span|pier|crate)/);
     assert.equal(again.phase,'carry');
     await press('Sandbox');
@@ -226,6 +239,7 @@ try{
     await press('Player');
     assert.ok(+(await step(1)).debris>=6);
     await press('Reset');
+    assert.deepEqual(crateWear(await step(1)).slice(4),[0,false]);
     if(width===960)await aim(638,451,1);
     else await aim(295,506,1);
     const ironBall=await player(140);
