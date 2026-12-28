@@ -41,13 +41,14 @@ export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=
     paint:{interval,speed:.52,size:.095,color:0xff9520},
     water:{interval:3,speed:.64,size:.08,color:0x20cfff,radius:1.1},
     demolition:{interval:32,speed:.38,size:.19,color:0xff6611,radius:2,force:75},
-    gravity:{interval:12,speed:24,size:.11,color:0xc47aff,force:14}
+    gravity:{interval:12,speed:24,size:.11,color:0xc47aff,force:14},
+    hammer:{interval:44,reach:1.48,color:0xffb926,force:52}
   };
   const specs=new Map();
   for(const key of Object.keys(presets))if(!Object.hasOwn(defaults,key))throw Error('Unknown equipment '+key);
   for(const [name,base] of Object.entries(defaults)){
     const spec={...base,...presets[name],name};
-    for(const [key,min,max] of [['interval',3,120],['speed',.05,32],['size',.01,.5],
+    for(const [key,min,max] of [['interval',name==='hammer'?24:3,120],['speed',.05,32],['size',.01,.5],['reach',.6,2.5],
       ['color',0,0xffffff],['radius',.1,8],['force',1,250]]){
       if(!(key in spec))continue;
       const v=spec[key];
@@ -85,6 +86,19 @@ export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=
   part(round,dark,0,.19,.02,.145,.126,.23);
   const hopper=part(round,ink[0],0,.232,.02,.148,.106,.227);
   const sight=part(cube,trim,0,.105,-.24,.045,.07,.054);
+  const ranged=gun.children.slice();
+  const {reach}=specs.get('hammer');
+  const hammer=[
+    part(tube,dark,0,0,(.24-reach)/2,.054,reach+.24,.054),
+    part(tube,trim,0,0,.2,.077,.08,.077),
+    part(cube,shell,0,0,-reach,.39,.55,.39),
+    part(cube,dark,0,.29,-reach,.44,.12,.44),
+    part(cube,dark,0,-.29,-reach,.44,.12,.44),
+    part(cube,trim,0,0,-reach,.41,.10,.41)
+  ];
+  for(const m of hammer)m.visible=false;
+  const previousEdge=vec();
+  let contact=null;
   const paint=ink.map(m=>{
     const layer=m.clone();
     layer.depthWrite=false;layer.transparent=true;
@@ -93,14 +107,17 @@ export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=
   const balls=[],marks=[],spray=[],shape=blot();
   const ray=new Raycaster(),normalMatrix=new Matrix3();
   const accents=new Map([...specs].map(([k,s])=>[k,new MeshBasicMaterial({color:s.color})]));
-  const state={name:'paint',washed:0,shots:0,hits:0,aim:0,kick:0};
+  const state={name:'paint',swings:0,strikes:0,washed:0,shots:0,hits:0,aim:0,kick:0};
   let cooldown=0;
   function select(name){
     if(!specs.has(name))throw Error('Unknown equipment '+name);
     current=specs.get(name);
     state.name=name;
+    for(const m of ranged)m.visible=name!=='hammer';
+    for(const m of hammer)m.visible=name==='hammer';
+    cooldown=0;contact=null;
     shell.color.setHex(current.color);
-    const width=Math.max(.092,current.size*.92);
+    const width=Math.max(.092,(current.size??0)*.92);
     muzzle.scale.set(width,name==='water'?.24:.14,width);
     hopper.material=name==='paint'?ink[state.shots%ink.length]:accents.get(name);
   }
@@ -163,6 +180,51 @@ export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=
       m.userData.life=blast?22:12;
     }
   }
+  // Wind up, drive down through the contact arc, then recover. Check the
+  // handle as well as the head so a point-blank swing meets nearby cover.
+  function swing(target,trigger,surfaces){
+    const {joints,group}=player;
+    const {interval,reach}=current;
+    if(trigger&&target&&!cooldown){
+      cooldown=interval;state.shots++;state.swings++;
+      contact=null;
+    }
+    const t=cooldown?(interval-cooldown)/interval:1;
+    const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+    const lift=smooth(t/.32),drive=smooth((t-.32)/.28),recover=smooth((t-.65)/.35);
+    const shoulder=group.worldToLocal(joints.rightShoulder.getWorldPosition(vec()));
+    gun.position.set(.12-.12*drive*(1-recover),
+      shoulder.y-.23+.47*lift-.63*drive+.16*recover,-.39+.14*lift-.19*drive+.05*recover);
+    const pitch=.63+.98*lift-2.73*drive+1.75*recover;
+    gun.rotation.set(pitch,-.22*(1-drive+recover),0);
+    state.aim=cooldown?1:0;
+    if(t>=.32&&t<=.62&&!contact){
+      for(const root of surfaces)root.updateMatrixWorld(true);
+      const from=gun.getWorldPosition(vec());
+      const head=gun.localToWorld(vec(0,0,-reach));
+      // Sweep the leading face between ticks to catch thin surfaces.
+      const edge=gun.localToWorld(vec(0,-.29,-reach));
+      const trace=(a,b,pad=0)=>{
+        ray.set(a,b.clone().sub(a).normalize());
+        ray.far=a.distanceTo(b)+pad;
+        return ray.intersectObjects(surfaces,true)[0];
+      };
+      const hit=trace(group.localToWorld(vec(0,gun.position.y,0)),from)
+        ??trace(from,head,.18)??trace(previousEdge,edge);
+      if(hit){
+        contact={pitch,t};
+        state.kick=1;state.strikes++;
+        impact(hit,accents.get('hammer'),current);
+      }
+    }
+    if(contact&&t<1){
+      const rebound=smooth((t-contact.t)/.12);
+      gun.rotation.x=MathUtils.lerp(contact.pitch+.24*rebound,.63,recover);
+    }
+    previousEdge.copy(gun.localToWorld(vec(0,-.29,-reach)));
+    grip(joints,1,gun.localToWorld(vec(0,0,.08)));
+    grip(joints,-1,gun.localToWorld(vec(0,0,-.21)));
+  }
   function animate(target,trigger){
     const {group,joints}=player;
     const aim=state.aim=clamp(state.aim+(target ? .16 : -.09),0,1);
@@ -201,7 +263,10 @@ export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=
   function step(target,trigger,surfaces){
     if(cooldown)cooldown--;
     state.kick=Math.max(0,state.kick-.17);
-    if(gun.visible)animate(target,trigger);
+    if(gun.visible){
+      if(current.name==='hammer')swing(target,trigger,surfaces);
+      else animate(target,trigger);
+    }
     const moving=balls.some(m=>m.visible);
     if(moving)for(const root of surfaces)root.updateMatrixWorld(true);
     for(const m of balls)if(m.visible){
@@ -231,7 +296,7 @@ export function equipment({player,scene,interval=9,limit=80,presets={},onImpact=
     }
   }
   function reset(){
-    equip(false);select("paint");state.washed=0;
+    equip(false);select("paint");state.swings=state.strikes=state.washed=0;
     for(const m of marks)m.removeFromParent();
     marks.length=0;state.shots=state.hits=0;
     for(const m of [...balls,...spray])m.visible=false;

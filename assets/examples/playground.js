@@ -54,10 +54,14 @@ Studio.start(({scene,camera,random})=>{
     #lab .rack button:disabled{opacity:.5}
     #lab .rack button:before{content:'';width:10px;height:10px;background:var(--dot);border-radius:50%;box-shadow:0 0 0 2px #fff6}
     @media(max-width:740px),(max-height:500px){#lab .rack button{font-size:12px;gap:5px;padding:0 7px}}
-    @media(max-width:360px){#lab .rack button{padding:0 5px}#lab .rack button:before{display:none}}
+    @media(max-width:840px){#lab .rack button{font-size:12px;gap:4px;padding:0 6px}}
+    @media(max-width:400px){#lab .rack button{padding:0 6px;border-bottom:3px solid var(--dot)}#lab .rack button:before{display:none}}
+    @media(max-width:355px){#lab .rack button{padding:0 4px;font-size:11px}}
     @media(max-height:500px) and (min-width:540px){#lab.walking footer{margin-bottom:0!important}#lab.walking p{display:none}}
     #lab.armed #act{background:#fd276b;box-shadow:0 4px #a41a50;color:white}
     #lab.armed #act:before{content:'⊕';font-size:22px}
+    #lab #act[aria-label=Swing]{box-shadow:0 4px #673417}
+    #lab #act[aria-label=Swing]:before{content:'↷'}
 
     #lab #act:disabled{background:#ffdc85}
     #lab #act:active{transform:translateY(3px)}
@@ -75,7 +79,8 @@ Studio.start(({scene,camera,random})=>{
     <button aria-label="Reset" id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6 M4 10a8.4 8.4 0 1 1 1 7"/></svg><span>Reset</span></button></aside></header>
     <footer><p>Tap a target or the ground to throw</p><div class="rack" role="group" aria-label="Equipment">
       <button style="--dot:#ff2875">Paintball</button><button style="--dot:#20cfff">Water</button>
-      <button style="--dot:#ff6611">Demolition</button><button style="--dot:#c47aff">Gravity</button></div><nav aria-label="Projectile">
+      <button style="--dot:#ff6611">Demolition</button><button style="--dot:#c47aff">Gravity</button>
+      <button style="--dot:#ffb926">Hammer</button></div><nav aria-label="Projectile">
     <button><i style="--ball:#ff6852"></i>Rubber</button>
     <button><i style="--ball:#92a8bf"></i>Iron</button>
     <button><i style="--ball:#b593fe"></i>Crater</button>
@@ -376,16 +381,33 @@ Studio.start(({scene,camera,random})=>{
     drop();
     return true;
   }
+  function hitBody(hit){
+    let root=hit.object;
+    while(root.parent&&root.parent!==scene)root=root.parent;
+    return world.bodies.get([...views].find(([,g])=>g===root)?.[0]);
+  }
   function impact(spec,hit){
     const p=hit.point;
+    if(spec.name==='hammer'){
+      if(hit.object===field.mesh){dig(p,.68,.32);return;}
+      if(hit.object===sea){splash(p);return;}
+      const b=hitBody(hit);
+      if(!b||b.carried)return;
+      if(b.fixed)world.damage(b.id,spec.force);
+      else{
+        const {dx,dz}=hero.heading;
+        const push=Math.min(13,spec.force/Math.sqrt(b.mass)*.32);
+        b.velocity=[dx*push,.52*push,dz*push];
+        if(b.spin)b.spin=[dz*7,2,-dx*7];
+        if(b.id==='ironBall')b.used=true;
+      }
+      return;
+    }
     if(spec.name==='gravity'&&armed&&marker.state.name==='gravity'&&!lifted){
-      let root=hit.object;
-      while(root.parent&&root.parent!==scene)root=root.parent;
-      const id=[...views].find(([,g])=>g===root)?.[0];
-      const b=world.bodies.get(id);
+      const b=hitBody(hit);
       if(!portable(b))return;
       lifted=b;b.carried=true;b.velocity.fill(0);b.spin?.fill(0);
-      if(id==='ironBall')b.used=true;
+      if(b.id==='ironBall')b.used=true;
     }
     if(spec.name!=='demolition')return;
     if(hit.object===sea){splash(p);return;}
@@ -404,8 +426,8 @@ Studio.start(({scene,camera,random})=>{
     }
     if(field.sample(p.x,p.z)&&p.y-ground(p.x,p.z)<spec.radius*.65)dig(p,spec.radius*.65);
   }
-  function dig(ev,radius=1.25){
-    const changed=field.stamp(ev.x,ev.z,{radius,amount:1});
+  function dig(ev,radius=1.25,amount=1){
+    const changed=field.stamp(ev.x,ev.z,{radius,amount});
     if(changed){
       craters++;
       field.sync();tint();
@@ -427,7 +449,7 @@ Studio.start(({scene,camera,random})=>{
     paintPointer=null;paintInput='';
   }
   const rack=[...hud.querySelectorAll('.rack button')];
-  const names=['paint','water','demolition','gravity'];
+  const names=['paint','water','demolition','gravity','hammer'];
   rack.forEach((button,i)=>button.onclick=()=>send('gear '+names[i]));
   function arm(on,name='paint'){
     drop();
@@ -436,10 +458,10 @@ Studio.start(({scene,camera,random})=>{
     armed=on;goal=null;sight.hidden=true;continuous=false;
     stopPaint();aimPoint=null;aimTicks=0;pending=false;
     marker.equip(on);
-    if(on)act.setAttribute('aria-label','Fire');
+    if(on)act.setAttribute('aria-label',name==='hammer'?'Swing':'Fire');
     else act.removeAttribute('aria-label');
     hud.classList.toggle('armed',on);
-    act.style.background=on?['#dc145a','#007da6','#bf460d','#8039bd'][names.indexOf(name)]:'';
+    act.style.background=on?['#dc145a','#007da6','#bf460d','#8039bd','#99531b'][names.indexOf(name)]:'';
     canvas.style.cursor=on?'crosshair':'default';
   }
   function pointAt(coords,fire){
@@ -491,8 +513,9 @@ Studio.start(({scene,camera,random})=>{
     for(const button of rack)if(button.disabled!==equip.disabled)button.disabled=equip.disabled;
     if(armed){
       act.disabled=paused;
-      if(act.textContent!=='Fire')act.textContent='Fire';
-      const tip=({paint:'Tap to shoot · hold and drag to spray',water:'Hold and drag to wash off paint',
+      const label=marker.state.name==='hammer'?'Swing':'Fire';
+      if(act.textContent!==label)act.textContent=label;
+      const tip=({hammer:'Walk close · tap to swing or hold to repeat',paint:'Tap to shoot · hold and drag to spray',water:'Hold and drag to wash off paint',
         demolition:'Tap sand to dig or a support to break it',gravity:lifted?'Tap to launch · Hands to drop':'Tap a loose crate, ball or fallen piece'})[marker.state.name];
       if(hint.textContent!==tip)hint.textContent=tip;
       return;
@@ -980,7 +1003,7 @@ Studio.start(({scene,camera,random})=>{
         if(key==='KeyR')reset();
         if(key==='KeyP')setPaused(!paused);
         if(key==='KeyG'&&walking)playerCommand('equip',[]);
-        if(walking&&/^Digit[1234]$/.test(key))playerCommand('gear',[names[+key.at(-1)-1]]);
+        if(walking&&/^Digit[12345]$/.test(key))playerCommand('gear',[names[+key.at(-1)-1]]);
         if(!walking&&/^Digit[1234]$/.test(key))select(+key.at(-1)-1);
         if(key==='Space'||(key==='KeyE'&&walking)){
           if(walking)playerCommand('action',[]);
@@ -1006,8 +1029,8 @@ Studio.start(({scene,camera,random})=>{
       }
       if(marker.state.shots!==oldCount)pending=false;
       if(armed){
-        sight.hidden=!aimPoint;
-        if(aimPoint){
+        sight.hidden=!aimPoint||marker.state.name==='hammer';
+        if(!sight.hidden){
           camera.updateMatrixWorld();
           const screen=aimPoint.clone().project(camera);
           sight.style.left=(screen.x+1)*50+'%';
@@ -1017,13 +1040,16 @@ Studio.start(({scene,camera,random})=>{
         playerUI();
       }
     }
+    output.dataset.strikes=marker.state.strikes;
     output.dataset.tool=armed?marker.state.name:'hands';
     output.dataset.lifted=lifted?.id??'';
     output.dataset.washed=marker.state.washed;
     output.dataset.paintShots=marker.state.shots;
     output.dataset.hits=marker.state.hits;
     const status=(paused?'Paused  ·  ':'')+(armed?
-      ({paint:marker.state.shots+' fired  ·  '+marker.state.hits+' hits',water:marker.state.washed+' marks washed',
+      ({hammer:marker.state.swings+(marker.state.swings===1?' swing · ':' swings · ')+
+        marker.state.strikes+(marker.state.strikes===1?' hit':' hits'),
+        paint:marker.state.shots+' fired  ·  '+marker.state.hits+' hits',water:marker.state.washed+' marks washed',
         demolition:fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'),gravity:lifted?'Gravity · locked':'Gravity · ready'})[marker.state.name]:
       shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters'));
     if(output.textContent!==status)output.textContent=status;

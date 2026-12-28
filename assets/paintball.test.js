@@ -4,6 +4,28 @@ import {Scene,Mesh,MeshBasicMaterial,BoxGeometry,Vector3} from 'three/webgpu';
 import {player} from './character.js';
 import {equipment,paintball} from './paintball.js';
 
+test('hammer winds up, hits close cover once per swing and cannot hit at range',()=>{
+  const {hero,marker,wall,run}=range();
+  marker.select('hammer');
+  run(44,true,true);
+  assert.equal(marker.state.swings,1);
+  assert.equal(marker.state.strikes,0);
+  wall.position.z=-1.5;
+  run(12,true,true);
+  assert.equal(marker.state.strikes,0);
+  run(32,true,true);
+  assert.equal(marker.state.swings,2);
+  assert.equal(marker.state.strikes,1);
+  run(10,true,true);
+  marker.select('paint');
+  run(40,false);
+  assert.equal(marker.state.strikes,1);
+  marker.reset();
+  assert.equal(marker.state.swings,0);
+  assert.equal(marker.state.strikes,0);
+  marker.dispose();hero.dispose();
+});
+
 test('equipment keeps in-flight settings and washes only nearby paint',()=>{
   const {scene,hero,wall,marker,run}=range();
   run(7,true,true);
