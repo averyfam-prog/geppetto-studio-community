@@ -39,8 +39,26 @@ try{
     await page.screenshot({path:join(root,width+'-start.png')});
     assert.match((await target(75)).text,/1 thrown.*0 fallen/);
     await press('Reset');
-    await press('Iron');
-    assert.match((await target(110)).text,/1 thrown.*3 fallen/);
+    const pickups=[
+      ['span1',437,434,171,494],['span1L',460,232,183,374],['span1R',516,365,218,453],
+      ['pier11',510,237,213,383],['pier12',453,373,179,459],['crate1',523,168,219,339]
+    ];
+    for(const [id,x,y,mx,my] of pickups){
+      await press('Reset');
+      await press('Iron');
+      const collapse=await target(480);
+      assert.equal(collapse.debris,'6');
+      await press('Lift');
+      if(id==='span1')await page.screenshot({path:join(root,width+'-bridge.png')});
+      const pickup=width===960?await aim(x,y,1):await aim(mx,my,1);
+      assert.equal(pickup.held,id);
+      const thrown=width===960?await aim(340,265,160):await aim(117,394,160);
+      assert.equal(thrown.held,'');
+      assert.match(thrown.text,/2 thrown/);
+      assert.ok(+thrown.debris>=12,'throw should release the neighbouring span');
+      assert.deepEqual(thrown.errors,[]);
+    }
+    await press('Reset');
     await press('Crater');
     const crater=width===960?await aim(557,353,80):await aim(226,481,80);
     assert.match(crater.text,/1 crater/);

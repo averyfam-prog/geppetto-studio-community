@@ -83,3 +83,24 @@ test('gravity pulls a resting sphere down a deformed slope and keeps it in the b
   assert.ok(Math.hypot(...ball.velocity)<.05);
   field.dispose();
 });
+
+test('detachable joints fail once and their pieces survive landing and reuse',()=>{
+  const w=physics();
+  const left=w.add({id:'left',x:-2,y:2,fixed:true,detach:true});
+  const right=w.add({id:'right',x:2,y:2,fixed:true,detach:true});
+  const deck=w.add({id:'deck',y:4,detach:true,supports:['left','right']});
+  w.damage(left.id,20);
+  assert.equal(left.fixed,false);
+  assert.equal(deck.fixed,true);
+  w.damage(right.id,20);
+  assert.equal(deck.fixed,false);
+  const events=Array.from({length:240},()=>w.step()).flat();
+  assert.deepEqual(events.filter(e=>e.type==='fall').map(e=>e.id),['left','right','deck']);
+  assert.equal(w.bodies.size,3);
+  assert.equal(deck.y,.5);
+  assert.deepEqual(deck.supports,[]);
+  deck.velocity=[4,6,0];
+  for(let i=0;i<120;i++)w.step();
+  assert.ok(deck.x>1);
+  assert.equal(w.bodies.get('deck'),deck);
+});
