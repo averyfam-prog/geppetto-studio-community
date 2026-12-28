@@ -104,3 +104,51 @@ test('detachable joints fail once and their pieces survive landing and reuse',()
   assert.ok(deck.x>1);
   assert.equal(w.bodies.get('deck'),deck);
 });
+
+test('a tumbling slab settles on a face and stays still on level ground',()=>{
+  const w=physics();
+  const slab=w.add({id:'slab',size:[2,.4,1],y:4,material:'iron',spin:[4,1,-6]});
+  for(let i=0;i<360;i++)w.step();
+  assert.ok(Math.abs(Math.hypot(...slab.orientation)-1)<1e-9);
+  assert.ok(Math.abs(slab.orientation[3])<.99);
+  assert.ok(Math.abs(slab.y-slab.extent[1])<.002);
+  assert.ok(Math.hypot(...slab.spin)<.001);
+  const q=slab.orientation.slice();
+  for(let i=0;i<120;i++)w.step();
+  assert.deepEqual(slab.orientation,q);
+  assert.throws(()=>w.add({id:'invalid',spin:[NaN,0,0]}));
+});
+
+test('a glancing ball generates torque, opposite offsets reverse the spin',()=>{
+  function strike(x){
+    const w=physics({gravity:0});
+    const board=w.add({id:'board',y:5,size:[3,1,.5],material:'iron',spin:[0,0,0]});
+    w.add({id:'ball',y:5,x,z:1,radius:.25,material:'iron',velocity:[0,0,-8]});
+    for(let i=0;i<8;i++)w.step();
+    return board.spin[1];
+  }
+  assert.equal(strike(0),0);
+  assert.ok(strike(1)>.5);
+  assert.ok(Math.abs(strike(1)+strike(-1))<1e-7);
+});
+
+test('an upright rotating plank contacts a ball above its original box',()=>{
+  const w=physics({gravity:0});
+  const plank=w.add({id:'p',y:5,size:[4,.2,.5],material:'iron',spin:[0,0,Math.PI]});
+  for(let i=0;i<31;i++)w.step();
+  assert.ok(plank.extent[1]>1.99&&plank.extent[0]<.12);
+  plank.spin.fill(0);
+  w.add({id:'ball',radius:.2,y:6.5,z:1,velocity:[0,0,-8],material:'rubber'});
+  assert.ok(Array.from({length:8},()=>w.step()).flat().some(e=>e.type==='hit'));
+});
+
+test('settled rotating box falls again when its support is removed',()=>{
+  const w=physics();
+  w.add({id:'base',fixed:true,y:.5,size:[4,1,4]});
+  const top=w.add({id:'top',y:1.5,spin:[0,0,0],material:'iron'});
+  for(let i=0;i<120;i++)w.step();
+  assert.ok(Math.abs(top.y-1.5)<.01);
+  w.remove('base');
+  for(let i=0;i<30;i++)w.step();
+  assert.ok(top.y<.6);
+});

@@ -39,23 +39,34 @@ try{
     await page.screenshot({path:join(root,width+'-start.png')});
     assert.match((await target(75)).text,/1 thrown.*0 fallen/);
     await press('Reset');
-    const pickups=[
-      ['span1',437,434,171,494],['span1L',460,232,183,374],['span1R',516,365,218,453],
-      ['pier11',510,237,213,383],['pier12',453,373,179,459],['crate1',523,168,219,339]
-    ];
-    for(const [id,x,y,mx,my] of pickups){
+    for(const id of ['span1','span1L','span1R','pier11','pier12','crate1']){
       await press('Reset');
       await press('Iron');
-      const collapse=await target(480);
+      const fall=await target(52);
+      const mid=JSON.parse(fall.pieces).find(p=>p[0]===id);
+      assert.ok(mid[7]>0);
+      assert.equal(fall.debris,'6');
+      if(id==='span1')await page.screenshot({path:join(root,width+'-fall.png')});
+      const collapse=await step(270);
       assert.equal(collapse.debris,'6');
+      const rest=JSON.parse(collapse.pieces).find(p=>p[0]===id);
+      assert.equal(rest[7],0);
+      assert.equal((await step(120)).pieces,collapse.pieces);
+      if(id==='span1')await page.screenshot({path:join(root,width+'-rest.png')});
       await press('Lift');
-      if(id==='span1')await page.screenshot({path:join(root,width+'-bridge.png')});
-      const pickup=width===960?await aim(x,y,1):await aim(mx,my,1);
+      const pickup=await aim(rest[1],rest[2],1);
       assert.equal(pickup.held,id);
-      const thrown=width===960?await aim(340,265,160):await aim(117,394,160);
+      const toss=width===960?await aim(340,265,12):await aim(117,394,12);
+      const flying=JSON.parse(toss.pieces).find(p=>p[0]===id);
+      const thrown=await step(380);
+      const end=JSON.parse(thrown.pieces).find(p=>p[0]===id);
+      assert.equal(end[7],0,'thrown piece settles');
+      assert.ok(+thrown.debris>=6);
+      if(id==='span1')assert.ok(+thrown.debris>=12,'a square hit releases the adjacent span');
       assert.equal(thrown.held,'');
       assert.match(thrown.text,/2 thrown/);
-      assert.ok(+thrown.debris>=12,'throw should release the neighbouring span');
+      assert.ok(flying[7]>1);
+      assert.notDeepEqual(flying.slice(3,7),rest.slice(3,7));
       assert.deepEqual(thrown.errors,[]);
     }
     await press('Reset');

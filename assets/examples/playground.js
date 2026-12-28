@@ -236,7 +236,7 @@ Studio.start(({scene,camera,random})=>{
   }
   function block(id,x,y,z,w,h,d,color,supports=[],material='wood'){
     world.add({id,x,y,z,size:[w,h,d],fixed:!id.startsWith('loose'),material,supports,
-      detach:!id.startsWith('loose'),
+      detach:!id.startsWith('loose'),spin:id.startsWith('loose')?undefined:[0,0,0],
       strength:id.startsWith('span')?48:undefined});
     const group=new T.Group();
     scene.add(group);
@@ -307,7 +307,10 @@ Studio.start(({scene,camera,random})=>{
     const targets=[field.mesh,sea,shore,...edges.map(e=>e.wall)];
     for(const [id,g] of views)if(!id.startsWith('shot')&&id!==held?.id)targets.push(g);
     if(loaded.visible)targets.push(loaded);
-    const hit=ray.intersectObjects(targets,true)[0];
+    // A loose piece can land behind a standing pier or under the deck.
+    const picking=tool===3&&!held;
+    const pickSet=picking?[...views].filter(([id])=>canLift(world.bodies.get(id))).map(([,g])=>g):targets;
+    const hit=ray.intersectObjects(pickSet,true)[0];
     if(!hit)return;
     let root=hit.object;
     while(root.parent!==scene)root=root.parent;
@@ -351,17 +354,18 @@ Studio.start(({scene,camera,random})=>{
     let y=min;
     for(const b of world.bodies.values()){
       if(b===held||b.id.startsWith('shot'))continue;
-      if(Math.abs(b.x)<half[0]+b.half[0]&&Math.abs(b.z-5.6)<half[2]+b.half[2])
-        y=Math.max(y,b.y+b.half[1]+half[1]+.08);
+      if(Math.abs(b.x)<half[0]+b.extent[0]&&Math.abs(b.z-5.6)<half[2]+b.extent[2])
+        y=Math.max(y,b.y+b.extent[1]+half[1]+.08);
     }
     return y;
   }
   function launch(x,y,z,lob=0){
     if(paused)return;
-    const t=lob?(y< -1.3?1.78:1.52):.46+Math.hypot(x,z-5.6)*.026;
+    const t=lob?(y< -1.3?1.78:1.52):(held?.spin ? .26 : .46)+Math.hypot(x,z-5.6)*.026;
     if(tool===3){
       if(!held)return;
       held.fixed=false;
+      if(held.spin)held.spin=[-8,1.8,-x*.7];
       held.velocity=[x/t,(y-held.y)/t+9*t,(z-5.6)/t];
       held=null;shots++;
       select(3);
@@ -415,16 +419,21 @@ Studio.start(({scene,camera,random})=>{
     // a perfectly aligned stack of unfastened boxes in the air.
     if(id.startsWith('span')){
       const side=id.endsWith('L')?-1:id.endsWith('R')?1:0;
+      b.spin=[side?side*5.6:6.4,side*1.7,side?2:-1.4];
       b.velocity=[side*.6,.45,side?side*3.2:3.55];
     }else if(id.startsWith('pier')){
+      b.spin=[id.endsWith('2')?4.8:-5.6,1.2,-1.5];
       b.velocity=[id.endsWith('2')?-1.4:0,.45,id.endsWith('2')?3.5:-5.2];
-    }else b.velocity=[0,1,-3.5];
+    }else{
+      b.velocity=[0,1,-3.5];
+      b.spin=[-4,1.5,3];
+    }
     hint.textContent='Bridge collapsed · use Lift to throw the pieces';
   }
   function keepOnIsland(b){
     // Reserve the shoreline as a soft boundary for reusable bridge pieces.
     for(const axis of [0,2]){
-      const key=axis===0?'x':'z',edge=7-b.half[axis];
+      const key=axis===0?'x':'z',edge=7-b.extent[axis];
       if(Math.abs(b[key])<=edge)continue;
       b[key]=Math.sign(b[key])*edge;
       b.velocity[axis]*=-.2;
@@ -491,7 +500,7 @@ Studio.start(({scene,camera,random})=>{
         const n=--m.userData.sway;
         m.children[0].rotation.z=.28*Math.sin(n*.4)*n/24;
       }
-      if(b&&b.y-b.half[1]<=-1.7&&!field.sample(b.x,b.z)){
+      if(b&&b.y-b.extent[1]<=-1.7&&!field.sample(b.x,b.z)){
         splash(b);
         world.remove(id);
       }
@@ -501,6 +510,7 @@ Studio.start(({scene,camera,random})=>{
         world.remove(id);m.removeFromParent();views.delete(id);
       }else{
         m.position.copy(b);
+        if(b.orientation)m.quaternion.fromArray(b.orientation);
         if(b.detach||id.startsWith('loose'))highlight(m,tool===3&&!held&&canLift(b));
       }
     }
@@ -530,8 +540,9 @@ Studio.start(({scene,camera,random})=>{
         if(action==='lift'&&!paused&&!held){
           const b=world.bodies.get(args[0]);
           if(canLift(b)){
-            held=b;b.fixed=true;b.x=0;b.y=launchHeight(b.half,1.4);b.z=5.6;
+            held=b;b.fixed=true;b.x=0;b.y=launchHeight(b.extent,1.4);b.z=5.6;
             b.velocity.fill(0);
+            b.spin?.fill(0);
             hint.textContent='Tap anywhere on the island to throw';
           }else hint.textContent='Choose a fallen piece, crate or log';
         }
@@ -550,6 +561,12 @@ Studio.start(({scene,camera,random})=>{
     if(!paused)update();
     const status=(paused?'Paused  ·  ':'')+shots+' thrown  ·  '+fallen+' fallen  ·  '+craters+(craters===1?' crater':' craters');
     if(output.textContent!==status)output.textContent=status;
+    if(location.search.includes('inspect')){
+      output.dataset.pieces=JSON.stringify([...world.bodies.values()].filter(b=>b.spin&&!b.fixed).map(b=>{
+        const p=new T.Vector3().copy(b).project(camera);
+        return [b.id,Math.round((1+p.x)*innerWidth/2),Math.round((1-p.y)*innerHeight/2),...b.orientation,Math.hypot(...b.spin),b.y];
+      }));
+    }
     Object.assign(output.dataset,{tick:world.tick,broken,bodies:world.bodies.size,splashes,
       held:held?.id??'',debris:[...world.bodies.values()].filter(b=>b.detach&&!b.fixed).length,
       ballHeight:world.bodies.get('shot'+shots)?.y??'',

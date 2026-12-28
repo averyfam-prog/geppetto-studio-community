@@ -1,4 +1,5 @@
-﻿// Small arcade solver. Fixed axes, metres, seconds and one 60 Hz Studio tick per step.
+﻿import {rotatingBox,integrate,collideBoxes,landBox} from './rotation.js';
+// Small arcade solver. Optional rotating boxes, metres, seconds and one 60 Hz Studio tick per step.
 const presets={
   wood:{mass:2,bounce:.18,strength:12},
   brick:{mass:4,bounce:.08,strength:19},
@@ -31,7 +32,7 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
   const bodies=new Map(),events=[];
   let tick=0;
   function add({id,x=0,y=0,z=0,size=[1,1,1],radius=0,material='wood',
-    mass,bounce,strength,velocity=[0,0,0],fixed=false,supports=[],detach=false}){
+    mass,bounce,strength,velocity=[0,0,0],fixed=false,supports=[],detach=false,spin}){
     if(typeof id!=='string'||!id||bodies.has(id))throw Error('Expected unique body id');
     if(!Array.isArray(supports)||!supports.every(k=>bodies.get(k)?.fixed))throw Error('Add fixed supports first');
     if(!Object.hasOwn(presets,material)&&!Object.hasOwn(materials,material))throw Error('Unknown material '+material);
@@ -45,6 +46,8 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
       velocity:velocity.map(v=>number(v)),mass:number(mass??m.mass,.001),
       bounce:number(bounce??m.bounce,0,1),hp:hp===Infinity?hp:number(hp,.001),
       detach,fixed:fixed||supports.length>0,supports:[...supports]};
+    if(spin!==undefined)rotatingBox(body,spin);
+    else body.extent=half;
     bodies.set(id,body);
     return body;
   }
@@ -102,6 +105,12 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
         b.velocity[i]+=drag*ib;
       }
     }
+    impact(a,b,{speed,impulse});
+  }
+  function impact(a,b,result){
+    if(!result)return;
+    if(result.impulse>0){a.contactTick=tick;if(b)b.contactTick=tick;}
+    const {speed,impulse}=result;
     if(speed>1)events.push({type:'hit',id:a.id,other:b?.id??null,speed,impulse,x:a.x,y:a.y,z:a.z});
     if(speed>3){
       damage(a.id,impulse);
@@ -131,27 +140,50 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
     const normalSpeed=v[0]*n[0]+v[1]*n[1]+v[2]*n[2];
     for(let i=0;i<3;i++)v[i]-=.025*(v[i]-normalSpeed*n[i]);
   }
+  const rotated=b=>b.spin&&(!b.fixed||b.orientation[3]!==1);
   function step(){
     tick++;
     const list=[...bodies.values()];
     const dt=1/240;
+    // Suppress accumulated contact drift in piles. Re-evaluate support on
+    // every tick so lifting a lower block immediately wakes the upper one.
+    const resting=[];
+    for(const b of list)if(b.spin&&!b.fixed&&Math.hypot(...b.spin,...b.velocity)<.20)
+      resting.push([b,b.x,b.y,b.z,b.orientation.slice()]);
     for(let pass=0;pass<4;pass++){
       for(const b of list){
         if(b.fixed||!bodies.has(b.id))continue;
         b.velocity[1]-=gravity*dt;
         axes.forEach((k,i)=>b[k]+=b.velocity[i]*dt);
-        terrainContact(b);
+        if(b.spin){
+          integrate(b,dt);
+          impact(b,null,landBox(b,ground));
+        }else terrainContact(b);
       }
       for(let i=0;i<list.length;i++){
         const a=list[i];
         for(let j=i+1;j<list.length;j++){
           const b=list[j];
           if(a.fixed&&b.fixed||!bodies.has(a.id)||!bodies.has(b.id))continue;
-          if(Math.abs(a.x-b.x)>=a.half[0]+b.half[0]||Math.abs(a.z-b.z)>=a.half[2]+b.half[2])continue;
+          if(Math.abs(a.x-b.x)>=a.extent[0]+b.extent[0]||Math.abs(a.z-b.z)>=a.extent[2]+b.extent[2])continue;
+          if(Math.abs(a.y-b.y)>=a.extent[1]+b.extent[1])continue;
+          if(rotated(a)||rotated(b)){
+            impact(a,b,collideBoxes(a,b));
+            continue;
+          }
           const hit=contact(a,b);
           if(hit)resolve(a,b,...hit);
         }
       }
+    }
+    for(const [b,x,y,z,q] of resting){
+      if(b.contactTick!==tick||Math.hypot(...b.spin,...b.velocity)>=.20||Math.hypot(x-b.x,y-b.y,z-b.z)>.0025)continue;
+      if(Math.abs(b.velocity[1])>.13)continue;
+      b.x=x;b.y=y;b.z=z;
+      b.velocity.fill(0);
+      b.orientation=q;
+      integrate(b,0);
+      b.spin.fill(0);
     }
     return events.splice(0);
   }
