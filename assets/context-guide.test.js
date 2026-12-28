@@ -2,6 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {guide,passages} from './context-guide.js';
 const pairs=[
+  ['physics puzzle',"The Bridge Keeper's Debt",'games/bridge-keeper/entry.js','!b.carried'],
+  ['pressure plate','looseR','Math.hypot(b.x'],
+  ['fire rescue','fire.extinguished','fire.burning.size'],
+  ['salvage','recovered workshop fragment'],
+  ['shots.fire','car.muzzle'],
+  ['ordered seals','questImpact(spec,hit)','pier21','verify_bridge_keeper.mjs'],
   ['third person player','player.step(dt','player.follow(camera'],
   ['Studio.character','local velocities in metres'],
   ['quadruped gallop',"skeleton:'quadruped'",'trotting'],

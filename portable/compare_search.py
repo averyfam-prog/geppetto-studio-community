@@ -4,6 +4,13 @@ from pathlib import Path
 sys.path.insert(0,str(Path(sys.argv[1]).resolve()/'portable'))
 import brain
 trials = [
+ ('Studio.equipment',['api-2']),
+ ('Studio.player',['api-4']),
+ ('Studio.combustion',['api-1']),
+ ('Studio.paintball',['api-3']),
+ ('pressure plate',['recipes-0']),
+ ('knock down a house',['recipes-2']),
+ ('tower defense',['recipes-5']),
  ('jetliner', ['controls-2']),
  ('navigate a vessel', ['controls-3','water-7']),
  ('motorcar', ['drive-1','drive-2']),
@@ -21,11 +28,12 @@ trials = [
  ('KeyR',['controls-1','worlds-2'])]
 for mode in ('lexical','local'):
  os.environ['ABRAIN_EMBEDDINGS']=mode
- success=0
+ success=first=0
  for q,expected in trials:
   result=brain.query('explain',q)
   ids=[h['citation']['record_id'] for h in result['hits'][:3]]
   match=bool(set(ids)&set(expected))
   success+=match
+  first+=bool(ids and ids[0] in expected)
   print(mode,q,match,ids)
- print(mode,success,'/',len(trials))
+ print(mode,'first',first,'top three',success,'/',len(trials))

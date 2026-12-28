@@ -94,6 +94,12 @@ try:
     (clone/'assets').mkdir()
     for guide in (root/'assets').glob('*.md'):
         shutil.copy(guide,clone/'assets')
+    for path in ['assets/catalog','assets/recipes.json','assets/api.json','START-HERE.md','skills/geppetto-studio/SKILL.md','portable/INSPECTION.md']:
+        (clone/path).parent.mkdir(parents=True,exist_ok=True)
+        if (root/path).is_dir():
+            shutil.copytree(root/path,clone/path)
+        else:
+            shutil.copyfile(root/path,clone/path)
     degraded=run('explain','aircraft')
     assert degraded['degraded'] and degraded['engine']=='lexical'
     assert degraded['hits'][0]['citation']['digest']==record['digest']

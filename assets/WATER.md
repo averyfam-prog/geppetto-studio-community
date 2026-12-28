@@ -90,6 +90,8 @@ The river-ribbon preset follows a curved centerline. Instead of fit/follow, call
 
 ## Impacts and diving
 
+For an underwater collision or a diving character, compare the previous and current positions with the animated surface. Trigger a splash once on the crossing. Test submerged obstacles separately from the visual effect.
+
 **Interaction.** Pack water-splash alongside the surface. Create a small pool with Assets.make('water-splash',seed), add each instance directly to the scene and call splash.userData.reset() to hide the looping example. On contact call splash.userData.burst(x,z,tick,lake) once. This samples the current height and fires the surface impact for you. On every tick call splash.userData.update(tick). To release all splashes call reset on each and lake.userData.clearImpacts(). For just a small ring use lake.userData.impact(x,z,tick,strength) with strength from 0 to 3. A surface retains the four newest impulses for three seconds.
 
 Ripples affect the surface normal. They leave heightAt unchanged. To repeat a sequence, call clearImpacts() and replay its events.

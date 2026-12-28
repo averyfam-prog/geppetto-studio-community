@@ -22,3 +22,5 @@ private/
 *.whl
 *.egg-info/
 build/
+
+games/*/builds/

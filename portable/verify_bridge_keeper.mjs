@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 const root=mkdtempSync(join(tmpdir(),'bridge-keeper-'));
 const project=join(root,'project');
-cpSync('games/bridge-keeper',project,{recursive:true});
+cpSync('games/bridge-keeper',project,{recursive:true,filter:p=>!p.endsWith('builds')});
 const {directory,warnings}=build(project);
 assert.deepEqual(warnings??[],[]);
 const app=await chromium.launch({executablePath:browser(),headless:true,chromiumSandbox:true});

@@ -1,6 +1,7 @@
 """Build an allowlisted Studio download with an independently built wheel."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
+import tempfile
 import hashlib
 import json
 from fetch import verify
@@ -15,7 +16,10 @@ if wheel.name != "abrain-0.6.1-py3-none-any.whl":
 with ZipFile(wheel) as ab:
     if ab.read("abrain-0.6.1.dist-info/licenses/LICENSE").splitlines() != (root/"LICENSE").read_bytes().splitlines():
         sys.exit("ABrain license mismatch")
-names = set("""LICENSE THIRD-PARTY.md package.json package-lock.json STUDIO_VERSION engine.js simulation.js
+names = set("""START-HERE.md AGENTS.md assets/DESIGN.md assets/recipes.json assets/api.json
+games/bridge-keeper/entry.js games/bridge-keeper/studio.json games/bridge-keeper/focus.json games/bridge-keeper/playtest.json
+portable/verify_bridge_keeper.mjs portable/verify_playground.mjs
+LICENSE THIRD-PARTY.md package.json package-lock.json STUDIO_VERSION engine.js simulation.js
 player/THREE-LICENSE.txt player/index.html player/engine.js games/wrenlow-in-the-vale/entry.js
 hosting/server.mjs hosting/vision.mjs hosting/library.html skills/geppetto-studio/SKILL.md
 skills/geppetto-studio/agents/openai.yaml portable/brain.py portable/external.py portable/README.md portable/INSPECTION.md
@@ -34,7 +38,9 @@ with ZipFile(out, "x", compression=ZIP_DEFLATED) as archive:
         data = (root / name).read_bytes()
         if any(s in data.lower() for s in (b"192.168.", b"c:\\users\\", b"begin private key", b"ghp_")):
             sys.exit(f"Review local data in {name}")
-        archive.writestr("README.md" if name == "portable/README.md" else name, data)
+        archive.writestr(name, data)
+        if name == "portable/README.md":
+            archive.writestr("README.md", data.replace(b"](../", b"]("))
     archive.write(wheel, wheel.name)
     manifest = root/'portable/model.json'
     archive.write(manifest, 'models/potion-base-8M/model.json')
@@ -44,7 +50,22 @@ with ZipFile(out, "x", compression=ZIP_DEFLATED) as archive:
         archive.write(file, 'models/potion-base-8M/'+name)
     shelf = Path(sys.argv[3])
     archive.write(shelf / "catalog.json", "library/catalog.json")
-    for name in ("index.html", "engine.js", "scene.js", "THREE-LICENSE.txt", "cover.png", "offline.zip"):
-        path = Path("games/wrenlow") / name
-        archive.write(shelf / path, "library/" + path.as_posix())
+    entries = json.loads((shelf/'catalog.json').read_text())['games']
+    if sorted(g['id'] for g in entries)!=['adventure','playground','wrenlow']:
+        sys.exit('Expected three example games')
+    for game in entries:
+        for name in ("index.html", "engine.js", "scene.js", "THREE-LICENSE.txt", "cover.png", "offline.zip"):
+            path = Path("games") / game['id'] / name
+            archive.write(shelf/path, "library/"+path.as_posix())
+
+# Build from the exact packaged guides and bundled wheel in isolation.
+with tempfile.TemporaryDirectory() as tmp:
+    with ZipFile(out) as archive:
+        archive.extractall(tmp)
+    command = "import sys;sys.path.insert(0,'portable');import brain;print(brain.build_index(brain.MODEL,brain.INDEX)['passages'])"
+    subprocess.run([sys.executable,'-I','-B','-c',command],cwd=tmp,check=True)
+    with ZipFile(out,'a',compression=ZIP_DEFLATED) as archive:
+        for name in ('library.bin','library.json'):
+            path = Path('models/index') / name
+            archive.write(Path(tmp)/path,path.as_posix())
 print(hashlib.sha256(out.read_bytes()).hexdigest(), out.name)

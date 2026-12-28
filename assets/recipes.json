@@ -1,0 +1,353 @@
+[
+  {
+    "id": "plate",
+    "title": "Pressure plate puzzle",
+    "tags": "physics pickup cargo weight",
+    "requires": "world.bodies, x, z, radius, maxY",
+    "use": "Test a loose object after movement. Reuse for a dropped key.",
+    "code": "function plate(body,x=0,z=2,radius=1.25,maxY=1.4){return !!body && !body.carried && body.y<maxY && Math.hypot(body.x-x,body.z-z)<radius}",
+    "caution": "Pass a body, not the player. Limit checks to eligible cargo.",
+    "tests": [
+      {
+        "args": [
+          {
+            "x": 0,
+            "y": 0,
+            "z": 2
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "x": 0,
+            "y": 0,
+            "z": 2,
+            "carried": true
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "rescue",
+    "title": "Extinguish a burning building",
+    "tags": "water fire put out flames save door",
+    "requires": "Studio.combustion, fixed door, counter on entry",
+    "use": "Sample after fire.step(). Show Retry on collapse.",
+    "code": "function rescued(door,fire,baseline){return door?.fixed===true && fire.extinguished>baseline && fire.burning.size===0}",
+    "caution": "Save the baseline again after reset. Check only on simulation ticks.",
+    "tests": [
+      {
+        "args": [
+          {
+            "fixed": true
+          },
+          {
+            "extinguished": 3,
+            "burning": {
+              "size": 0
+            }
+          },
+          2
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "fixed": false
+          },
+          {
+            "extinguished": 3,
+            "burning": {
+              "size": 0
+            }
+          },
+          2
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "salvage",
+    "title": "Breach and salvage a wall",
+    "tags": "knock down house collapse building debris workshop",
+    "requires": "Studio.physics, support IDs, held body",
+    "use": "Set detach on supports and link dependents. Then unlock with the recovered piece.",
+    "code": "function salvage(wall,held,prefix=\"workshop-\"){return !wall?.fixed && !!held?.id.startsWith(prefix)}",
+    "caution": "Check the configured wall ID before play. Model a few structural members and attach visual trim.",
+    "tests": [
+      {
+        "args": [
+          {
+            "fixed": false
+          },
+          {
+            "id": "workshop-beam"
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "fixed": true
+          },
+          {
+            "id": "workshop-beam"
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "seals",
+    "title": "Ordered paint targets",
+    "tags": "puzzle sequence shoot paintball",
+    "requires": "Studio.equipment, hitBody from playground",
+    "use": "On actual impact set progress to the returned count.",
+    "code": "function advance(n,tool,id,order=[\"pier11\",\"pier01\",\"pier21\"]){return n<order.length && tool===\"paint\" && id===order[n]?n+1:n}",
+    "caution": "Ignore repeated hits. Compare one target per event.",
+    "tests": [
+      {
+        "args": [
+          0,
+          "paint",
+          "pier11"
+        ],
+        "expected": 1
+      },
+      {
+        "args": [
+          1,
+          "paint",
+          "pier11"
+        ],
+        "expected": 1
+      }
+    ]
+  },
+  {
+    "id": "key",
+    "title": "Inventory and locked gates",
+    "tags": "adventure quest collectible treasure",
+    "requires": "Set of collected item IDs",
+    "use": "Call only when interacting at the gate. Retain the key for other doors.",
+    "code": "function unlock(items,id=\"brass\"){return items.has(id)}",
+    "caution": "Give keys unique IDs. Reuse one Set rather than scanning the scene.",
+    "tests": [
+      {
+        "args": [
+          [
+            "brass"
+          ]
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          [
+            "iron"
+          ]
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "wave",
+    "title": "Tower defense wave",
+    "tags": "enemy waves strategy spawn",
+    "requires": "elapsed simulation ticks, spawned count",
+    "use": "Spawn one enemy when true. Increment spawned and reuse defeated units.",
+    "code": "function wave(tick,spawned,count=6,period=90){return spawned<count && tick>=spawned*period}",
+    "caution": "Reset both counters between waves. Cap active enemies.",
+    "tests": [
+      {
+        "args": [
+          90,
+          1
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          89,
+          1
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "ammo",
+    "title": "Ammunition and cooldown",
+    "tags": "melee weapons combat damage reload",
+    "requires": "simulation ticks, stock, last shot time",
+    "use": "When allowed, subtract one charge and record the tick. Use zero stock for empty.",
+    "code": "function ready(tick,last,stock,interval=9){return stock>0 && tick-last>=interval}",
+    "caution": "Choose a single cooldown owner. Avoid creating timers per shot.",
+    "tests": [
+      {
+        "args": [
+          20,
+          11,
+          1
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          20,
+          11,
+          0
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "lap",
+    "title": "Racing checkpoints",
+    "tags": "race laps vehicle course",
+    "requires": "next gate index and directed crossing event",
+    "use": "Increment on an in-order forward crossing. At the gate count, record a lap and reset to zero.",
+    "code": "function checkpoint(next,gate,forward){return forward && next===gate?next+1:next}",
+    "caution": "Use edge crossings, not overlap every tick. Only track the next gate.",
+    "tests": [
+      {
+        "args": [
+          1,
+          1,
+          true
+        ],
+        "expected": 2
+      },
+      {
+        "args": [
+          1,
+          1,
+          false
+        ],
+        "expected": 1
+      }
+    ]
+  },
+  {
+    "id": "talk",
+    "title": "NPC conversation",
+    "tags": "exploration village dialogue proximity",
+    "requires": "player and villager positions",
+    "use": "On interaction, offer the nearest eligible speaker.",
+    "code": "function talk(p,n,r=2){return Math.hypot(p.x-n.x,p.z-n.z)<=r}",
+    "caution": "Require an explicit tap. Check nearby speakers only.",
+    "tests": [
+      {
+        "args": [
+          {
+            "x": 0,
+            "z": 0
+          },
+          {
+            "x": 2,
+            "z": 0
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "x": 0,
+            "z": 0
+          },
+          {
+            "x": 3,
+            "z": 0
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "retry",
+    "title": "Victory and checkpoint retry",
+    "tags": "game management failure replay restart",
+    "requires": "current stage, victory flag",
+    "use": "Reset temporary bodies and fire before entering the returned stage.",
+    "code": "function retry(stage,victory,first=1){return victory?first:stage}",
+    "caution": "Keep the seed stable for retries. Dispose temporary geometry at transitions.",
+    "tests": [
+      {
+        "args": [
+          5,
+          false
+        ],
+        "expected": 5
+      },
+      {
+        "args": [
+          5,
+          true
+        ],
+        "expected": 1
+      }
+    ]
+  },
+  {
+    "id": "touch",
+    "title": "Thumbstick dead zone",
+    "tags": "mobile joystick touch controls",
+    "requires": "normalized stick axes",
+    "use": "Use the result as an input gate. Reset on pointercancel.",
+    "code": "function moving(x,z,dead=0.16){return Math.hypot(x,z)>dead}",
+    "caution": "Track the controlling pointer ID. Update movement once per tick.",
+    "tests": [
+      {
+        "args": [
+          0.5,
+          0
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          0.05,
+          0
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "flood",
+    "title": "Flood switch",
+    "tags": "environment water rising escape timed",
+    "requires": "level, tick, switch",
+    "use": "Raise the water mesh to the new height and check the exit.",
+    "code": "function tide(y,active,ceiling=2,rate=0.01){return active?Math.min(ceiling,y+rate):y}",
+    "caution": "Move one surface. Keep drowning and splash checks separate.",
+    "tests": [
+      {
+        "args": [
+          1.999,
+          true
+        ],
+        "expected": 2
+      },
+      {
+        "args": [
+          1,
+          false
+        ],
+        "expected": 1
+      }
+    ]
+  }
+]

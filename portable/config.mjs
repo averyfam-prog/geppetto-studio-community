@@ -24,7 +24,7 @@ export function doctor(){
   });
   const executable=browser();
   const problems=[];
-  let localEmbeddings=null;
+  let localEmbeddings=null,preindexed=null;
   if(bundled){
     const target=require('../runtime/target.json').target;
     if(target!==process.platform+'-'+process.arch)problems.push('Expected '+target);
@@ -35,9 +35,10 @@ export function doctor(){
       const status=JSON.parse(check);
       if(!status.hits.length)throw Error('Empty guide index');
       localEmbeddings=status.engine==='local';
+      preindexed=localEmbeddings&&status.index==='preindexed';
     }catch(e){problems.push('ABrain check failed: '+e.message);}
   }
   const ready=!problems.length&&Number(process.versions.node.split('.')[0])>=22&&!missing.length;
-  return {version,bundled,localEmbeddings,problems,node:process.version,ready,missing,browser:executable&&existsSync(executable)?executable:null,
+  return {version,bundled,localEmbeddings,preindexed,problems,node:process.version,ready,missing,browser:executable&&existsSync(executable)?executable:null,
     python,advice:!ready?(bundled?'Extract the complete ZIP for this computer into a fresh folder.':'Use Node 22+ and run npm ci in the toolkit.'):'Run test on a project to verify WebGPU. Set GEPPETTO_BROWSER if needed.'};
 }

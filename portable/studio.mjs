@@ -11,6 +11,17 @@ try{
       [...(host?['-I','-B',join(root,'portable/brain.py'),'--host']:[join(root,'assets/cli.js')]),...args],{stdio:'inherit'});
     if(result.error)throw result.error;
     process.exitCode=result.status??1;
+  }else if(['recipe','api','plan','validate','review','playtest'].includes(command)){
+    const kit=await import('./author.mjs');
+    if(command==='recipe'||command==='api')console.log(JSON.stringify(kit.lookup(command==='recipe'?'recipes':'api',args.join(' ')),null,2));
+    else{
+      if(args.length!==1)throw Error('Expected one project directory');
+      const output=command==='playtest'?await (await import('./playtest.mjs')).playtest(args[0]):kit[command](args[0]);
+      console.log(JSON.stringify(output,null,2));
+      if(output.valid===false)process.exitCode=1;
+    }
+  }else if(command==='focus'){
+    console.log((await import('./focus.mjs')).focus(...args));
   }else if(command==='start'){
     await (await import('./desktop.mjs')).start({open:!args.includes('--no-open')});
   }else if(command==='menu'){
@@ -19,11 +30,11 @@ try{
     const {library}=await import('./library.mjs');
     console.log(JSON.stringify(await library(args)));
   }else if(['connect','mcp'].includes(command)){
-    const inspect=args.length===2&&args[1]==='--inspect'&&args[0]!=='--inspect';
-    if((args.length>1&&!inspect)||args[0]==='--inspect')throw Error('Expected [DIR [--inspect]]');
+    const inspect=args.includes('--inspect'),canPlan=args.includes('--plan');
+    if(args.length&&(!args[0]||args[0].startsWith('--')||args.length!==1+Number(inspect)+Number(canPlan)))throw Error('Expected [DIR [--inspect] [--plan]]');
     const {connection,serve}=await import('./mcp.mjs');
-    if(command==='connect')console.log(JSON.stringify(connection(args[0],inspect),null,2));
-    else await serve(args[0],inspect);
+    if(command==='connect')console.log(JSON.stringify(connection(args[0],inspect,canPlan),null,2));
+    else await serve(args[0],inspect,canPlan);
   }else if(command==='publish-lan'){
     if(args.length!==2)throw Error('Use publish-lan PROJECT LIBRARY');
     const {publishLan}=await import('./preview.mjs');
@@ -58,6 +69,6 @@ try{
     console.log(JSON.stringify(report,null,2));
     if(!report.ready)process.exitCode=1;
   }else if(command==='--version')console.log(version);
-  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect]] | mcp [DIR [--inspect]] | publish-lan PROJECT LIBRARY | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [village|drive|world|wrenlow|characters|workshop|playground] | build DIR | test DIR | export DIR FILE.zip');
+  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect] [--plan]] | mcp [DIR [--inspect] [--plan]] | publish-lan PROJECT LIBRARY | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [village|drive|world|wrenlow|characters|workshop|playground|adventure] | recipe [topic] | api [method] | plan DIR | validate DIR | review DIR | playtest DIR | focus DIR [topic] [--lines=N-M] [--seen=ids] [--limit=N] | build DIR | test DIR | export DIR FILE.zip');
   else throw Error('Unknown command. Try --help.');
 }catch(error){console.error(error.message);process.exitCode=1;}

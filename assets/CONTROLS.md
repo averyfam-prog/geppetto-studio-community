@@ -24,6 +24,8 @@ Each supplied array replaces that action's keyboard bindings. An empty array dis
 
 ## Flight
 
+To fly an airplane, jetliner or glider through clouds, start with the flight preset. Give the pilot space to climb and turn. Keep the horizon visible and check terrain clearance during a dive.
+
 Create one pilot per aircraft. Use a -Z nose, +Y up, YXZ rotation and positive Three.js yaw to turn left. Provide x, y, z, yaw and forward speed in metres per second. The game chooses acceleration and scoring. The pilot integrates position, bank, pitch and vertical speed at fixed dt. With the v0.7.2 defaults, releasing input eases out the turn and vertical speed. It never steers toward an objective.
 
 ```js
@@ -38,6 +40,8 @@ plane.rotation.set(state.pitch,state.yaw,state.bank,'YXZ');
 Turn is the maximum heading change in radians per second, bank is radians, climb is metres per second and response controls how quickly steering builds. Lower response for gentler input. Restore spawn state and call pilot.reset() on restart.
 
 ## Boat
+
+To navigate a boat, ship or other vessel, match steering to speed. Check turns close to shore and reverse away from a dock.
 
 Use a navigation heading measured rightward from -Z. Keep the model bow pointing along local -Z. A Three.js mesh turns in the opposite angular convention, so use meshYaw only when orienting it. For a +Z bow add π to meshYaw. Use the same direction for motion, the wake and the camera.
 

@@ -1,0 +1,8 @@
+{
+  "goal": "Guide the last boat home through six physics trials. Keep desktop and touch play equivalent.",
+  "part": "Quest rules in entry.js. Keep art and input independent of quest progress.",
+  "contracts": "enter(n) resets progress. checkQuestStage reads body state each tick. questImpact handles paint and flame hits. retryQuest restores a trial or replays after victory.",
+  "verified": "Original route passed on desktop and touch. Source verifier portable/verify_bridge_keeper.mjs checks the bundled game, not a modified copy.",
+  "next": "After edits check incorrect targets, retry, victory and replay on the edited project.",
+  "revision": "cbed18d489e2bed4"
+}
