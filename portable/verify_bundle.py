@@ -29,7 +29,23 @@ def run(*args):
 
 report = json.loads(run('doctor'))
 assert report['ready'] and report['bundled'] and Path(report['python']).is_relative_to(root)
-assert report['localEmbeddings']
+assert report['localEmbeddings'] and report['preindexed']
+info=json.loads(run('brain','status'))['index']
+assert info['state']=='preindexed' and info['records']>100 and info['passages']>=info['records']
+for query,expected in [('Studio.equipment','api-2'),('pressure plate','recipes-0'),('tower defense','recipes-5')]:
+    answer=json.loads(run('brain','explain',query))
+    assert answer['engine']=='local' and answer['index']=='preindexed',answer
+    assert answer['hits'][0]['citation']['record_id']==expected,answer
+run('init','Island','adventure')
+run('init','Sandbox','playground')
+assert 'unverified for this revision' not in run('focus','Island','--lines=246-267')
+assert json.loads(run('validate','Island'))['valid']
+assert json.loads(run('recipe','salvage'))['id']=='salvage'
+assert json.loads(run('api','Studio.combustion'))['id']=='combustion'
+for name in ['Island','Sandbox']:
+    run('build',name)
+if '--browser' in sys.argv:
+    assert len(json.loads(run('playtest','Island'))['runs'])==2
 for query in ('airplane','aviation'):
     result = json.loads(run('brain','explain',query))
     assert result['engine']=='local' and result['hits'][0]['citation']['record_id']=='controls-2'
@@ -53,7 +69,9 @@ with subprocess.Popen([node,*config['args']],env=env,cwd=workspace,stdin=subproc
             return reply['result']
     rpc('initialize',dict(protocolVersion='2025-06-18',capabilities={},clientInfo=dict(name='test',version='1')),1)
     rpc('notifications/initialized',{})
-    assert len(rpc('tools/list',{},2)['tools'])==6
+    names={t['name'] for t in rpc('tools/list',{},2)['tools']}
+    assert {'studio_recipe','studio_api','studio_info','studio_start','studio_validate','studio_focus','studio_plan','studio_review','studio_build'}<=names
+    assert not names.intersection({'studio_save_plan','studio_playtest','studio_inspect'})
     for key,name,args in [(3,'abrain_search',{'query':'airplane'}),(4,'studio_build',{})]:
         result=rpc('tools/call',dict(name=name,arguments=args),key)
         assert not result.get('isError'),result

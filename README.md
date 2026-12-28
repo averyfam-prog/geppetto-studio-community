@@ -10,6 +10,10 @@ Geppetto Studio is for people who want to make games with an AI coding agent, es
 
 Studio is **agent-first**. Your agent drives a toolkit that handles rendering, procedural worlds, controls, audio and packaging. That leaves more of the conversation for game design. If steering a boat feels too abrupt, ask your agent to soften the turns, keep the course the same and give you both versions to compare.
 
+## New in v0.26.0
+
+Read [START-HERE.md](START-HERE.md) or ask an MCP agent to call studio_start. Try the adventure or playground starters. Every desktop ZIP includes an offline ABrain vector index, tested [gameplay recipes](assets/recipes.json), [design guide](assets/DESIGN.md), and opt-in browser playtests. See [authoring commands](portable/README.md). Existing games keep their original toolkit version. Extract a new kit alongside earlier versions.
+
 ## Play your first game
 
 1. [Download a desktop ZIP](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest). Choose Windows, macOS or Linux and x64 for Intel or AMD, arm64 for Apple silicon or other ARM64 hardware. Linux needs glibc. GitHub's automatic source archives omit the runtimes.

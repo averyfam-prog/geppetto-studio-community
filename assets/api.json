@@ -1,0 +1,42 @@
+[
+  {
+    "id": "physics",
+    "call": "Studio.physics({gravity:18,ground:(x,z)=>0})",
+    "returns": "Returns add, damage, remove, step, launch, strike and bodies (Map). Step once per 60 Hz tick.",
+    "use": "Supports, craters, rotating debris. Add supports before dependents.",
+    "recipe": "salvage",
+    "guide": "ENVIRONMENT.md"
+  },
+  {
+    "id": "combustion",
+    "call": "Studio.combustion(world,{growthTicks:60,maxLevel:3})",
+    "returns": "Returns ignite, wet, level, step, burning and extinguished. Step before world.step().",
+    "use": "Wood fire rescue. Water cools one level per hit.",
+    "recipe": "rescue",
+    "guide": "CHARACTERS.md"
+  },
+  {
+    "id": "equipment",
+    "call": "Studio.equipment({player,scene,interval:9,limit:80,onImpact(spec,hit){}})",
+    "returns": "Returns select, equip, step, state, reset and dispose. Set presets.flame.radius for spread at impact.",
+    "use": "Hammer, gravity, demolition and water. Damage belongs in impact handling.",
+    "recipe": "ammo",
+    "guide": "CHARACTERS.md"
+  },
+  {
+    "id": "paintball",
+    "call": "Studio.paintball({player,scene,interval:9,limit:80})",
+    "returns": "Returns a marker with state, equip, step and reset. Update after player movement.",
+    "use": "Paint splats on moving targets. Use the example aim point and surface list.",
+    "recipe": "seals",
+    "guide": "CHARACTERS.md"
+  },
+  {
+    "id": "player",
+    "call": "Studio.player({character:spec})",
+    "returns": "Returns a character controller with step, follow and setSolids. Preserve the character definition.",
+    "use": "Walk, carry and throw. Use the player hands on simulation ticks.",
+    "recipe": "plate",
+    "guide": "CHARACTERS.md"
+  }
+]

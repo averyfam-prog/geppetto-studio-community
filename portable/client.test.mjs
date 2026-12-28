@@ -10,7 +10,8 @@ test('read-only MCP session with cited retrieval',async t=>{
   await client.connect(new StdioClientTransport(connection().mcpServers.geppetto));
   t.after(()=>client.close());
   const names=(await client.listTools()).tools.map(t=>t.name);
-  assert.equal(names.length,5);
+  for(const tool of ['studio_start','studio_recipe','studio_api','studio_info','studio_assets','studio_context','abrain_search','abrain_read'])assert(names.includes(tool));
+  assert(!names.includes('studio_plan'));
   assert(!names.includes('studio_build'));
   async function call(name,args={}){
     const result=await client.callTool({name,arguments:args});

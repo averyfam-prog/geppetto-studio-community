@@ -1,6 +1,6 @@
 {
-  "version": "v0.25.0",
-  "template": "playground",
+  "version": "v0.26.0",
+  "template": "adventure",
   "mode": "world",
   "assets": [],
   "music": null,

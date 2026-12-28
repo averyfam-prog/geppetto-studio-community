@@ -4,6 +4,13 @@ from pathlib import Path
 sys.path.insert(0,str(Path(sys.argv[1]).resolve()/'portable'))
 import brain
 trials = [
+ ('Studio.equipment',['api-2']),
+ ('Studio.player',['api-4']),
+ ('Studio.combustion',['api-1']),
+ ('Studio.paintball',['api-3']),
+ ('pressure plate',['recipes-0']),
+ ('knock down a house',['recipes-2']),
+ ('tower defense',['recipes-5']),
  ('jetliner', ['controls-2']),
  ('navigate a vessel', ['controls-3','water-7']),
  ('motorcar', ['drive-1','drive-2']),

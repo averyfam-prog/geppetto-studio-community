@@ -1,6 +1,20 @@
-# Geppetto Studio v0.25.0
+# Geppetto Studio v0.26.0
 
 Download the ZIP for your operating system and CPU. Choose x64 for Intel or AMD, arm64 for Apple silicon and other ARM64 devices. Linux builds target glibc. Extract the whole archive to a writable folder. On Windows use a short location such as C:\Games\Studio to avoid long paths. Keep the folder together when moving it. GitHub's automatic source archives do not include the runtimes.
+
+## First game with an AI assistant
+
+Read [START-HERE.md](../START-HERE.md). The bundled skill works with any agent that can read files. MCP clients can call studio_start. Try `init island adventure`, `validate island`, `playtest island` and `preview island` with the launcher. The local library includes Wrenlow, Physics Playground and The Bridge Keeper's Debt.
+
+- `recipe` lists reusable gameplay functions. Try `recipe salvage` or `recipe tower defense`. Adapt thresholds and identifiers to your project. Each includes dependencies, examples, failure cases and performance advice. For inventory use a Set as shown in the recipe description.
+- `api` lists concise reference cards. Try `api Studio.combustion`. Other topics use guide search. See [game design](../assets/DESIGN.md) for pacing, level design and feedback.
+- `plan DIR` reads project notes and their digest. `focus DIR` reports the current revision. Record decisions, interfaces, the last verified state and the next test in focus.json. A project is never added to the bundled embedding index.
+- `validate DIR` checks syntax and common API mistakes without executing game code. `review DIR` combines these checks with a design checklist. These cannot grade fun, visual polish or frame rate. Use inspect, screenshots and playtesting.
+- `playtest DIR` runs a trusted playtest.json at 960?620 and 390?844 with touch emulation. Use a list of up to 80 actions. Include at least one assertion. Use {"button":"Gravity"}, {"tap":[300,373],"mobile":[71,430]}, {"key":"KeyW","ticks":30}, {"wait":10}, {"text":"Retry"} or {"stage":2}. Stage checks require window.quest.stage. The browser advances a tick after each action or the requested wait. The adventure route tests the first two puzzles. For the complete example route, from the kit root run `runtime/node portable/verify_bridge_keeper.mjs` (Windows `.\\runtime\\node.exe portable/verify_bridge_keeper.mjs`). Use portable/verify_playground.mjs for the sandbox.
+
+For MCP use studio_start, studio_recipe, studio_api and studio_context. Pass seen as an array of passage IDs and limit as a character count for context. abrain_search supports count (1?5) and exclude (prior record IDs). With a trusted project connection use studio_plan, studio_focus, studio_validate, studio_review and studio_build. Browser tools studio_inspect and studio_playtest require --inspect. Use `connect DIR --plan` only to permit studio_save_plan to update focus.json using the current digest. These permissions are independent and can be combined. Keep one writer at a time. Other editing requires an editor.
+
+The default offline ABrain library includes precomputed vectors for every passage across the bundled guides, design advice, recipes, asset descriptions and parameters, API cards and authoring notes. `brain status` reports the record and passage counts. `brain explain` reports preindexed for a verified local lookup. The first search encodes the query alone. A missing or stale index uses live encoding, with lexical fallback when embedding fails. Read original source for complete examples.
 
 ## Live preview from another computer
 
@@ -109,9 +123,9 @@ Use a fresh folder and ZIP name. Use playground for arcade physics, throwing loo
 
 Give your editor access to the extracted folder and your project. Install skills/geppetto-studio as a folder in your agent's skill directory, or ask it to read skills/geppetto-studio/SKILL.md. Try asking it to create a village study, change the season and test the result. A shell and file editor suffice. You supply the model and its permissions.
 
-For MCP run `./studio connect`. Merge the printed server entry into the client's stdio configuration. For clients with other schemas copy command, args and env. Regenerate it after moving the folder. The command leaves your profiles alone. Restart the client and call studio_info. Read-only tools include studio_context, studio_assets, abrain_search and abrain_read. `connect valley` also grants studio_build on that specific trusted project. Use a separate entry per project. Use `connect valley --inspect` only if you also want to grant browser execution through studio_inspect. Exports and file editing stay in your agent's normal workspace permissions.
+For MCP run `./studio connect`. Merge the printed server entry into the client's stdio configuration. For clients with other schemas copy command, args and env. Regenerate it after moving the folder. The command leaves your profiles alone. Restart the client and call studio_start. Read-only tools include studio_context, studio_assets, abrain_search and abrain_read. `connect valley` also grants studio_build on that specific trusted project. Use a separate entry per project. Use `connect valley --inspect` only if you also want to grant browser execution through studio_inspect and studio_playtest. Exports and file editing stay in your agent's normal workspace permissions.
 
-ABrain reads the bundled wheel with the included isolated Python runtime. Try `./studio abrain --help` for its standalone host CLI. Your host supplies approved documents and grants. Git-backed collections additionally require Git. Studio's built-in guide search works without Git and indexes seven bundled guides in memory with section digests and revision IDs.
+ABrain reads the bundled wheel with the included isolated Python runtime. Try `./studio abrain --help` for its standalone host CLI. Your host supplies approved documents and grants. Git-backed collections additionally require Git. Studio's built-in guide search works without Git and uses the bundled reference library with section digests and revision IDs.
 
 ```sh
 ./studio brain search village
@@ -131,7 +145,7 @@ Run `./studio brain status` to see the configured mode without contacting a serv
 
 ### Optional external engine
 
-Only enable this for a service you trust. **External mode sends your search text and passages from all seven packaged guides to your chosen endpoint on each semantic search.** It does not scan game projects or send conversation history. Each request contains up to 64 strings. No remote vector cache is kept. Exact reads and doctor checks do not contact the endpoint.
+Only enable this for a service you trust. **External mode sends your search text and passages from the entire bundled reference library to your chosen endpoint on each semantic search.** It does not scan game projects or send conversation history. Each request contains up to 64 strings. No remote vector cache is kept. Exact reads and doctor checks do not contact the endpoint.
 
 Create `~/.geppetto-studio/embeddings.json` in your user home (Windows `%USERPROFILE%\\.geppetto-studio\\embeddings.json`). Replace the example URL and model with your server's full OpenAI-compatible embeddings endpoint and model ID.
 
@@ -188,7 +202,7 @@ receives a fixed prompt and PNG without the source file, labels or tools.
 
 ## The Bridge Keeper's Debt
 
-This source checkout includes a six-trial [physics adventure](../games/bridge-keeper) built with Geppetto from the playground. Copy that folder to a working directory and run `node portable/studio.mjs preview DIR` from the repository root, replacing `DIR` with the copy. Move with WASD or the stick, choose equipment and tap a target. Hint reveals the next step. Retry resets the current trial.
+This toolkit includes a six-trial [physics adventure](../games/bridge-keeper) built with Geppetto from the playground. Copy that folder to a working directory and run `node portable/studio.mjs preview DIR` from the repository root, replacing `DIR` with the copy. Move with WASD or the stick, choose equipment and tap a target. Hint reveals the next step. Retry resets the current trial.
 
 Run `node portable/verify_bridge_keeper.mjs` from the root to play through the adventure in desktop and touch layouts using a temporary project copy.
 
