@@ -34,7 +34,7 @@ Studio.start(({scene,camera,random})=>{
     return el;
   }
   const tabs=['Compare','Explorer','Fox'].map((name,i)=>button(pick,'Digit'+i,name));
-  tabs[0].setAttribute('aria-pressed','true');
+
   button(moves,'KeyR','Reset');
   button(moves,'KeyC','Duck');
   button(moves,'Space','Jump').id='jump';
@@ -139,30 +139,32 @@ Studio.start(({scene,camera,random})=>{
     shadow(rig,rig===runner);
     bench.add(base,rig.group);
   }
-  camera.position.set(0,1.65,-4.2);
-  camera.lookAt(0,.76,0);
+  function select(next){
+    active?.dispose();
+    selection=next;
+    tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===next)));
+    document.body.classList.toggle('playing',!!next);
+    scene.background.set(next?0xffe8ba:0x26344a);
+    scene.fog=next?new T.Fog(0xffe8ba,9,45):null;
+    bench.visible=!next;
+    floor.visible=!!next;
+    if(next){
+      active=Studio.player({ground,solids,...(next===1?{}:{character:{skeleton:'quadruped'},walk:.85,run:4.1})});
+      shade=shadow(active,next===2);
+      scene.add(active.group);
+      active.follow(camera,0,{snap:true,lift:1.15});
+    }else{
+      active=null;
+      camera.position.set(0,1.65,-4.2);
+      camera.lookAt(0,.76,0);
+    }
+  }
+  // Prepare the trail before the first render, including paused inspections.
+  select(1);
   return (dt,keys,tick)=>{
     const next=keys.has('Digit1')?1:keys.has('Digit2')?2:keys.has('Digit0')?0:selection;
     const changed=selection!==next;
-    if(changed){
-      active?.dispose();
-      selection=next;
-      tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===next)));
-      document.body.classList.toggle('playing',!!next);
-      scene.background.set(next?0xffe8ba:0x26344a);
-      scene.fog=next?new T.Fog(0xffe8ba,9,45):null;
-      bench.visible=!next;
-      floor.visible=!!next;
-      if(next){
-        active=Studio.player({ground,solids,...(next===1?{}:{character:{skeleton:'quadruped'},walk:.85,run:4.1})});
-        shade=shadow(active,next===2);
-        scene.add(active.group);
-      }else{
-        active=null;
-        camera.position.set(0,1.65,-4.2);
-        camera.lookAt(0,.76,0);
-      }
-    }
+    if(changed)select(next);
     if(active){
       const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
       active.step(dt,{forward:axis('KeyW','KeyS'),right:axis('KeyD','KeyA'),

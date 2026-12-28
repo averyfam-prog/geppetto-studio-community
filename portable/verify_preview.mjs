@@ -23,6 +23,9 @@ try{
  await page.goto(url);
  const ready=()=>page.waitForFunction(()=>document.querySelector('#info').innerText.includes('Playing'));
  await ready();
+ const game=page.frameLocator('#game');
+ assert.equal(await game.getByText('Explorer',{exact:true}).getAttribute('aria-pressed'),'true');
+ assert.ok(await game.locator('#jump').isVisible());
  await page.screenshot({path:out+'dashboard.png'});
  const download=async(id,file)=>{
   const promise=page.waitForEvent('download');

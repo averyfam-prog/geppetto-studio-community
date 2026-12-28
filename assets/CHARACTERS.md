@@ -17,8 +17,8 @@ node portable/studio.mjs test motion
 ```
 
 In a desktop kit use `./studio` or `.\studio.cmd` in place of `node portable/studio.mjs`.
-The example starts with a comparison loop. Press 1 for the explorer, 2 for the
-fox or 0 for the loop. W/S move, A/D strafe, Q/E turn, left Shift sprints,
+The example opens on the woodland trail. Press 1 for the explorer, 2 for the
+fox or 0 for the comparison loop. W/S move, A/D strafe, Q/E turn, left Shift sprints,
 Space jumps, C crouches and R resets. Switching modes starts at the origin.
 
 ## Player
