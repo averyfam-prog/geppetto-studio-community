@@ -349,19 +349,47 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
   };
   const ideas=['A short stocky blue robot with gold trim and a big head','A lean silver wolf with long legs and a bushy tail',
     'A little orange cat with a long tail','A tall green explorer with a yellow scarf and long arms','A 185 cm brown horse with a black mane'];
-  let idea=0;
-  $('#brief').value=ideas[0];
+  let idea=-1,lastBody,generated='',draft='';
+  const brief=$('#brief');
+  function sync(){
+    const body=getBody(),style=nameFor(body.style),name=$('#name').value.trim();
+    const model=body.style==='explorer'?nameFor(body.meshMode)+' ':'';
+    $('#currentCharacter').textContent=(name&&name!==style?name+' · ':'')+model+style+' · '+Math.round(body.height*100)+' cm';
+    const signature=JSON.stringify(body);
+    if(signature===lastBody)return;
+    lastBody=signature;
+    if(brief.value!==generated&&brief.value.trim())draft=brief.value;
+    generated=tools.summary(body);
+    brief.value=generated;
+    $('#resumeDraft').hidden=!draft;
+    // A different body loaded outside Create invalidates the previous fit.
+    if($('#create').hidden){
+      if(mode==='Examples')change('Describe');
+      else invalidate();
+      history.length=0;$('#undoEdit').disabled=true;
+    }
+  }
+  $('#resumeDraft').onclick=()=>{
+    const previous=brief.value;
+    brief.value=draft;draft=previous===generated?'':previous;
+    $('#resumeDraft').hidden=!draft;
+    brief.focus();
+  };
   function describe(){
-    const request=$('#brief').value.trim();
+    const request=brief.value.trim();
+    if(request===generated){say('This character is already in the preview.');return;}
     if(/^(?:please )?(?:add|give|remove|take off|make|change|put|delete)\b/i.test(request)&&tools.edit(request,getBody()).traits.length){
-      change('Edit');editBox.value=request;editActive();return;
+      brief.value=generated;change('Edit');editBox.value=request;editActive();return;
     }
     const {body,traits}=tools.describe($('#brief').value,$('#modify').checked?getBody():null);
     if(!traits.length){say('Try a supported character, size or color.',true);return;}
-    result=null;use(body);say('Matched · '+traits.join(' · '));
+    brief.value=generated;result=null;use(body);say('Matched · '+traits.join(' · '));
   }
   $('#makeText').onclick=describe;
-  $('#idea').onclick=()=>{idea=(idea+1)%ideas.length;$('#brief').value=ideas[idea];describe();};
+  $('#idea').onclick=()=>{
+    if(brief.value!==generated&&brief.value.trim())draft=brief.value;
+    idea=(idea+1)%ideas.length;brief.value=ideas[idea];describe();
+  };
   const editBox=$('#editText'),history=[];
   function editActive(){
     const current=getBody(),name=$('#name').value;
@@ -404,4 +432,7 @@ function sketchPanel({$,tab,tools,getBody,apply,chooseLook}){
   }
   for(const [key,el] of Object.entries(modes))el.onclick=()=>change(key);
   change('Draw');
+  $('#name').oninput=sync;
+  sync();
+  return sync;
 }

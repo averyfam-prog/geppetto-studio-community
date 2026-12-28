@@ -174,6 +174,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       <small>Saved copies stay in this browser. Export the character to use it in another project.</small>
     </section>
     <section hidden id="create">
+      <small id="currentCharacter" aria-live="polite"></small>
       <div class="row"><button id="sketchMode">Draw</button><button id="promptMode">Describe</button><button id="testMode">Examples</button><button id="editMode">Edit</button></div>
       <div class="column" id="editingTools" hidden>
         <label>Edit current character<input id="editText" type="text" maxlength="240" placeholder="Add a red scarf" enterkeyhint="done"></label>
@@ -182,11 +183,12 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
         <small>Try “give her blue eyes and a smile”, “add a green hat” or “remove the cape”. Edits run on this device.</small>
       </div>
       <div class="column" id="words" hidden>
-        <textarea id="brief" maxlength="360" placeholder="A stocky blue robot with gold trim and a big head"></textarea>
+        <textarea id="brief" maxlength="360" aria-label="Character description" placeholder="Describe a character"></textarea>
         <label><input type="checkbox" id="modify" style="width:18px;height:18px;vertical-align:middle"> Keep my current proportions</label>
         <button id="makeText" class="primary">Build from description</button>
+        <button hidden id="resumeDraft">Restore draft</button>
         <button id="idea">Another example</button>
-        <small>Try explorer, robot, fox, wolf, dog, horse or cat. Add height in cm or m, build, head, legs, arms or tail, then two colors. The first color is the base.</small>
+        <small>Describe a character, height, build and colors. Use Edit to change the current character.</small>
       </div>
       <div class="column" id="drawing">
         <div id="galleryRow" hidden><button id="prev" aria-label="Previous example">‹</button><select id="examples" aria-label="Drawing examples"></select><button id="next" aria-label="Next example">›</button></div>
@@ -362,6 +364,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     }));
     $('#details').textContent=(animal()?'Four legs':'Two legs')+' · '+joints.length+' joint markers · 60 ticks/s';
   }
+  let syncCreate;
   function rebuild(){
     const make=character=>Studio.player({character,walk:3.65*body.height,run:3.65*body.height,jumpHeight:.36*body.height});
     const next=make(body);
@@ -380,6 +383,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     actions();
     seek(Math.floor(frame));
     dirty=false;
+    syncCreate?.();
   }
   function values(){
     for(const k of measures){
@@ -584,7 +588,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   }
   back.onclick=enter;
   load(defaults.biped);
-  sketchPanel({$,tab,tools,chooseLook,getBody:()=>body,apply:(spec,name)=>{
+  syncCreate=sketchPanel({$,tab,tools,chooseLook,getBody:()=>body,apply:(spec,name)=>{
     load(spec,name);
     angle=portrait? .06:animal()?1.15:.32;
     tilt=portrait? .035:.13;

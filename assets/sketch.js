@@ -264,5 +264,29 @@ export function sketchTools(){
       legFraction:clip(legFraction,0,1),bounds:{x0,x1,y0,y1},split:y0+Math.floor(split*H),
       feet:legRow.map(([l,r])=>[(l+r)/2,y0+rows.indexOf(legRow)])};
   }
-  return {read,describe,styles,preset,edit,details};
+  // Describe the fitted definition, including changes from sliders and edits.
+  function summary(body){
+    const color=hex=>{
+      const names={'#16786f':'teal','#ffcf72':'gold','#45668b':'steel blue','#6deee2':'cyan',
+        '#c25732':'rust','#68798d':'gray','#736180':'purple','#b57642':'brown','#895340':'brown'};
+      return names[hex]||Object.keys(palette).find(k=>palette[k]===hex)||hex;
+    };
+    const type=body.style==='explorer'&&body.meshMode?body.meshMode+' explorer':body.style;
+    const traits=[color(body.accent)+' trim'];
+    const size=(value,small,big)=>{if(value<.91)traits.push(small);else if(value>1.09)traits.push(big);};
+    size(body.width,'a lean build','a stocky build');
+    size(body.headSize,'a small head','a big head');
+    size(body.legs,'short legs','long legs');
+    if(body.skeleton==='quadruped')size(body.reach,'a short tail','a long tail');
+    else size(body.reach,'short arms','long arms');
+    const d=body.details||{};
+    for(const [key,value] of Object.entries(d)){
+      if(key==='coat'||key==='hairLength')continue;
+      const length=key==='hair'?(['','','shoulder-length ','long '][d.hairLength]||''):'';
+      const label=key==='longNeck'?'a long neck':key==='fluffy'?'a fluffy tail':key;
+      traits.push(typeof value==='string'?length+color(value)+' '+label:label);
+    }
+    return Math.round(body.height*100)+' cm '+color(body.color)+' '+type+' with '+traits.join(', ')+'.';
+  }
+  return {read,describe,styles,preset,edit,details,summary};
 }
