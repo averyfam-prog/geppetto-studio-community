@@ -86,3 +86,21 @@ agent.restore(saved);
 ~~~
 
 step accepts up to 1/30 second and returns live state, including mode, waypoint index, speed and yaw. reset() restores spawn. Save snapshots with configuration and replay inputs. Speed .01..500 m/s, accel .01..1000 m/s², turn .01..100 rad/s, arrive .001..10000 m, spacing 0..10000 m, sense 0..1e6 m, fov 0..2π, memory 0..3600 s. Choose arrival tolerance and turn rate for your speed. Large crowds need a spatial query for neighbors.
+## Arcade physics and support loss
+
+Use the playground template for a small throw and collapse study. Click or tap the island to throw. Keys 1–4 choose Rubber, Iron, Crater or Lift. Lift a loose crate on the sand and tap again to throw it. Space aims at the centre target. P pauses and R resets. Reset restores the starting terrain and bodies.
+
+~~~js
+const sim = Studio.physics({gravity:18, ground:(x,z)=>0});
+sim.add({id:'post',material:'brick',fixed:true,x:0,y:1,z:0,size:[1,2,1]});
+sim.add({id:'beam',y:2.25,size:[3,.5,1],supports:['post']});
+sim.add({id:'ball',radius:.32,material:'iron',y:1,z:3,velocity:[0,2,-10]});
+// Call once per Studio update. Copy positions from sim.bodies to your meshes.
+const events = sim.step();
+~~~
+
+Physics bodies use string IDs, Y-up centre positions, full box size or a positive sphere radius, and XYZ velocity per second. Choose wood, brick, rubber or iron. Override mass (>0), bounce (0..1) or strength (>0, Infinity for unbreakable) on a body or via materials in Studio.physics. Start with rubber for rebound and iron for breaking supports. For craters, pass a ground function sampling the same Studio.relief patch you stamp and sync.
+
+Add fixed supports first. Losing the last listed support releases a body and its dependents. Call sim.damage(id, amount) to reduce strength or sim.remove(id) to remove a body. Each sim.step() advances 1/60 second and returns hit, break and fall events since the previous step. A hit has id, other (null for terrain), speed, impulse and the first body's centre. Above 3 units/s both bodies take impulse damage. Ground contact samples the centre of the footprint. Four substeps reduce tunnelling but do not guarantee fast or thin collisions. Use small groups of axis-aligned boxes and spheres. There is no rotation, load distribution or automatic conversion of existing assets.
+
+For pointer replay, return string commands from controls.actions in the standard preset. Include a sequence number and resolved world coordinates. Retain a command until the update reads it and ignore duplicates across batched ticks. See assets/examples/playground.js.

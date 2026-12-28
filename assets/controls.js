@@ -22,6 +22,7 @@ export function controls(options={}){
   const pointers=new Map();
   function read(keys){
     const out=new Set(keys);
+    for(const action of options.actions?.()??[])out.add(action);
     // With explicit remaps remove the original aliases before inserting logical codes.
     if(Object.keys(bindings).length)for(const k of reserved)out.delete(k);
     for(const [action,list] of Object.entries(mapping)){

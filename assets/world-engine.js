@@ -1,4 +1,8 @@
 import './water-engine.js';
+import {physics} from './physics.js';
+import {Raycaster} from 'three/webgpu';
+window.Studio.physics=physics;
+window.Studio.THREE.Raycaster=Raycaster;
 import * as villageKit from './village/index.js';
 Object.assign(window.Studio,villageKit);
 window.Studio.village=options=>villageKit.village({...window.Studio.defaults?.village,...options});

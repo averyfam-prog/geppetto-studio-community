@@ -40,6 +40,7 @@ const topics=[
   ['room rooms shadows roof lighting interior cutaway','Studio.room('],
   ['spatial occlusion distance footsteps positional','audio.spatial('],
   ['weather particles rain dust spray snowfall wind','Studio.particles('],
+  ['physics playground collapse destruction craters bounce','Studio.physics({gravity','Physics bodies use','Add fixed supports'],
   ['surface surfaces snow tracks grip relief terrain','Studio.surfaces(', 'Studio.relief('],
   ['controls bindings touch keyboard', 'Studio.start options', 'Flight preset', 'Boat preset'],
   ['audio music soundtrack score', 'Add --music=racing', 'Assets.sound.intensity(', 'Assets.sound.mix('],

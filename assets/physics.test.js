@@ -1,0 +1,70 @@
+﻿import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {physics} from './physics.js';
+import {relief} from './environment.js';
+import {controls} from './controls.js';
+import {clock} from '../simulation.js';
+
+test('two supports, cascading collapse and reset by reconstruction',()=>{
+  const w=physics();
+  for(const id of ['a','b'])w.add({id,fixed:true,x:id==='a'?1:-1});
+  const span=w.add({id:'span',y:3,supports:['a','b']});
+  const top=w.add({id:'top',y:4,supports:['span']});
+  w.damage('a',12);
+  assert.ok(span.fixed&&top.fixed);
+  w.damage('b',12);
+  assert.ok(!span.fixed&&!top.fixed);
+  w.step();
+  assert.ok(top.y<4&&span.y<3);
+});
+
+test('rubber rebounds but iron breaks the same support',()=>{
+  for(const material of ['iron','rubber']){
+    const w=physics();
+    w.add({id:'wall',fixed:true,y:1,material:'brick'});
+    const b=w.add({id:'ball',material,radius:.32,y:1,z:1,velocity:[0,0,-9]});
+    const events=Array.from({length:3},()=>w.step()).flat();
+    assert.ok(b.velocity[2]>0);
+    assert.equal(events.some(e=>e.type==='break'),material==='iron');
+    assert.equal(w.bodies.has('wall'),material==='rubber');
+  }
+});
+
+test('terrain depth immediately changes the resting height of a dynamic box',()=>{
+  const field=relief({size:8,cells:16});
+  const w=physics({ground:(x,z)=>field.sample(x,z).height});
+  const b=w.add({id:'box',y:.5,material:'iron'});
+  w.step();
+  assert.equal(b.y,.5);
+  field.stamp(0,0,{radius:2,amount:.75});
+  for(let i=0;i<90;i++)w.step();
+  assert.ok(Math.abs(b.y+.25)<1e-6);
+  field.dispose();
+});
+
+test('body momentum transfers and recorded actions repeat across frame rates',()=>{
+  function run(fps,replay){
+    const w=physics({gravity:0});
+    w.add({id:'a',material:'rubber',radius:.5,x:-2});
+    const b=w.add({id:'b',material:'rubber',radius:.5});
+    const input=controls({touch:false,actions:()=>['throw:5']});
+    const sim=clock((dt,keys,tick)=>{
+      if(!tick&&keys.has('throw:5'))w.bodies.get('a').velocity[0]=5;
+      w.step();
+    },replay);
+    for(let i=0;i<fps;i++)sim.advance(1/fps,input.read(new Set()));
+    assert.ok(b.x>1);
+    return [sim.trace,[...w.bodies.values()]];
+  }
+  const first=run(30);
+  assert.deepEqual(run(120,first[0]),first);
+});
+
+test('reject invalid bodies and missing supports',()=>{
+  const w=physics();
+  w.add({id:'one'});
+  for(const options of [{id:'one'},{mass:-1},{velocity:[Infinity,0,0]},
+    {bounce:2},{supports:['missing']},{supports:['one']},{material:'unknown'}]){
+    assert.throws(()=>w.add({id:'next',...options}));
+  }
+});
