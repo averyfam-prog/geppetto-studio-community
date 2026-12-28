@@ -27,6 +27,10 @@ The desktop kit includes Node.js, Python, ABrain with local embeddings, a game b
 - **Repeat experiments.** A seed recreates a landscape. Project versions and separate builds make it easy to compare changes.
 - **Play offline.** Extract a game ZIP and open index.html in a WebGPU browser. Players need no server, Studio installation or AI model.
 
+## Inspect a scene without a vision model
+
+Run `./studio inspect valley` on a trusted project to get a compact report about the current view, lighting, geometry and performance budgets. Define named solids, terrain and navigation checks in inspection.json. For MCP, use `./studio connect valley --inspect` to opt into browser execution for one project. See [Scene inspection](portable/INSPECTION.md) for the schema, coverage and limits.
+
 ## Guides
 
 [Desktop guide](portable/README.md) · [Agent skill](skills/geppetto-studio/SKILL.md) · [Build from source](portable/BUILD.md) · [ABrain](abrain/README.md)

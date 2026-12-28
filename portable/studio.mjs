@@ -19,10 +19,15 @@ try{
     const {library}=await import('./library.mjs');
     console.log(JSON.stringify(await library(args)));
   }else if(['connect','mcp'].includes(command)){
-    if(args.length>1)throw Error('Expected one optional project directory');
+    const inspect=args.length===2&&args[1]==='--inspect'&&args[0]!=='--inspect';
+    if((args.length>1&&!inspect)||args[0]==='--inspect')throw Error('Expected [DIR [--inspect]]');
     const {connection,serve}=await import('./mcp.mjs');
-    if(command==='connect')console.log(JSON.stringify(connection(args[0]),null,2));
-    else await serve(args[0]);
+    if(command==='connect')console.log(JSON.stringify(connection(args[0],inspect),null,2));
+    else await serve(args[0],inspect);
+  }else if(command==='inspect'){
+    if(!args[0])throw Error('Expected inspect DIR');
+    const {inspectProject,argumentsFor}=await import('./inspect.mjs');
+    console.log(JSON.stringify(await inspectProject(args[0],argumentsFor(args.slice(1)))));
   }else if(command==='brain'){
     const {knowledge}=await import('./knowledge.mjs');
     const search=args[0]==='search';
@@ -44,6 +49,6 @@ try{
     console.log(JSON.stringify(report,null,2));
     if(!report.ready)process.exitCode=1;
   }else if(command==='--version')console.log(version);
-  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR] | mcp [DIR] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [village|drive|world|wrenlow] | build DIR | test DIR | export DIR FILE.zip');
+  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect]] | mcp [DIR [--inspect]] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [village|drive|world|wrenlow] | build DIR | test DIR | export DIR FILE.zip');
   else throw Error('Unknown command. Try --help.');
 }catch(error){console.error(error.message);process.exitCode=1;}

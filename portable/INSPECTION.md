@@ -1,0 +1,60 @@
+# Scene inspection
+
+Use this when an agent can read text but cannot see screenshots. The inspector runs a fresh build in a temporary **headless Chrome or Edge with WebGPU**. No vision service, model or image input is required. Use only projects you trust. Inspection executes their JavaScript. A computer without a working headless WebGPU adapter will need a suitable browser and GPU.
+
+## First check
+
+Run from the extracted Studio folder. On Windows use `.\studio.cmd` in place of `./studio`.
+
+```sh
+./studio init valley wrenlow
+./studio inspect valley
+./studio inspect valley --ticks 120 --seed 42 --limit 4 --timing
+```
+
+Each call writes a fresh build under the project's builds directory. The browser loads inspection code from a temporary loopback response. No diagnostic script or settings file is copied to the player or ZIP. The inspector does not change project source. Use the same seed, fixed tick and replay when comparing builds. Projects using clocks, network requests or unseeded randomness can still vary.
+
+The default snapshot follows 60 simulation ticks. Set ticks from 0 to 3600 and seed from 0 to 4294967295. Without an override Studio uses the game's normal seed. Reports show up to eight issues by default. Limit can be 1 to 50. Use **total** and **omitted** to tell whether more exist. A completed inspection exits successfully even with warnings. A setup, configuration or runtime failure exits with an error. Use total in automation to enforce your own policy.
+
+## What the numbers mean
+
+- **counts** measures visible-layer mesh nodes, boxes intersecting the camera frustum, estimated mesh instances and triangles in those boxes, and active lights. A regular mesh counts as one instance. Instanced batches are counted together. Hidden ancestors and camera layers matter. Frustum inclusion does not establish occlusion, texture quality or which pixels reached the screen. Shaders, level of detail, draw groups and transparent effects can affect real cost.
+- **coverage** counts the solid bounds, successful terrain samples, framing targets, route searches, building footprints and doorways tested. Zero means that check supplied no evidence. A clean report covers only the checks performed. A village automatically checks generated plot positions, footprint overlaps, terrain at each building origin and approach clearance through each doorway using its collision model.
+- **issues** contains short codes, object IDs and measurements. **tips** provides one suggested next step per displayed code. Unnamed nodes use a child-index path beginning at root. Verify approximate bounds before making changes. Light checks flag shaded meshes without a light or environment and cannot judge artistic intent.
+- **timing** is optional. analysisMs measures the snapshot checks alone. medianSubmitMs measures CPU time for five extra render submissions at the same tick. It is not GPU frame time or FPS. elapsedMs measures build, browser startup and sampling before shutdown. Omit timing for repeatable comparisons.
+
+## Give the agent specific checks
+
+Create an optional `inspection.json` beside studio.json. Use unique Three.js object or group names assigned by the game, such as `gate.name = "Gate"`. This example assumes a level ground plane and three named objects. Replace the names and coordinates with your own.
+
+```json
+{
+  "ticks": 60,
+  "groundY": 0,
+  "groundTolerance": 0.1,
+  "overlapTolerance": 0.05,
+  "doorRadius": 0.3,
+  "objects": [
+    {"name":"Gate", "focus":true, "grounded":true},
+    {"name":"Pillar", "solid":true, "grounded":true},
+    {"name":"Tree", "solid":true, "grounded":true, "offset":-0.15}
+  ],
+  "paths": [
+    {"id":"approach", "from":[0,8], "to":[0,1], "radius":0.3, "step":0.5, "padding":4}
+  ],
+  "budgets": {"triangles":750000, "instances":25000, "inFrustum":300}
+}
+```
+
+- **focus** checks whether the whole world-axis-aligned bounding box fits within the current view. **solid** opts into pairwise overlap and camera containment checks. Tag separate obstacles rather than a whole room, doorway or decorative group. Bounding boxes can overestimate curved and rotated geometry.
+- **grounded** compares the bottom of the bounds at their XZ center with ground height plus an optional offset. A positive gap indicates floating, negative indicates burial. Instead of groundY, set terrain to a mesh or group name for a downward ray test. With neither option, a single recognized Studio world or village supplies its height function. Missing or ambiguous terrain produces a warning.
+- **paths** uses XZ coordinates and a four-direction grid. The search area covers the endpoints plus padding. It treats specified solids as full-height rectangles expanded by radius and checks movement between adjacent cells. Specify at least one solid. No grid route means no route within that model and search area. Adjust spacing or padding before concluding an object is unreachable. Slopes, bridges, jumps and moving obstacles need separate gameplay checks. Each search is limited to 16,384 cells. The village door check is independent and uses doorRadius from 0.1 to 0.55.
+- Distances use scene units. Set up to 128 named objects and 16 paths. Keep the file below 64 KiB. Missing budgets disable those warnings. CLI or MCP sampling options override the file. Fix one issue and rerun with identical settings.
+
+## MCP setup
+
+Run `./studio connect valley --inspect` and install the generated server configuration only for a trusted project. Restart the client. The additional **studio_inspect** tool accepts optional ticks, seed, limit and timing fields. It can create builds and execute game code in a browser. It cannot select another project. The ordinary read-only connection and project build-only connection do not gain this permission.
+
+Try this agent prompt.
+
+> Inspect the project at seed 42 and tick 60. Summarize coverage first. Identify the most important warning, propose a small change and repeat the same check after editing. Tell me what still needs a human playtest.

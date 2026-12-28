@@ -9,19 +9,20 @@ import {guide} from '../assets/context-guide.js';
 import {search,catalog,card} from '../assets/library.js';
 import {build,templates} from './project.mjs';
 
-export function connection(project){
+export function connection(project,inspect=false){
   const args=[join(root,'portable','studio.mjs'),'mcp'];
   if(project)args.push(realpathSync(project));
+  if(project&&inspect)args.push('--inspect');
   const env=!bundled&&process.env.GEPPETTO_PYTHON?{GEPPETTO_PYTHON:process.env.GEPPETTO_PYTHON}:{};
   return {mcpServers:{geppetto:{command:process.execPath,args,env}}};
 }
-export async function serve(project){
+export async function serve(project,inspect=false){
   const server=new McpServer({name:'geppetto-studio',version:version.slice(1)+'.0'});
   const query={query:z.string().trim().min(1).max(300)};
   function tool(name,description,inputSchema,fn,readOnlyHint=true){
     server.registerTool(name,{description,inputSchema,annotations:{readOnlyHint,destructiveHint:false,openWorldHint:name==='abrain_search'}},async input=>{
       try{
-        const value=fn(input);
+        const value=await fn(input);
         if(name==='abrain_search'){
           const {hits,...status}=value;
           const content=[{type:'text',text:JSON.stringify(hits)}];
@@ -33,7 +34,7 @@ export async function serve(project){
     });
   }
   tool('studio_info','Show toolkit release, starter names and CLI commands.',{},()=>({
-    version,templates:Object.keys(templates),commands:['init DIR TEMPLATE','build DIR','test DIR','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
+    version,templates:Object.keys(templates),commands:['init DIR TEMPLATE','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
   }));
   tool('studio_context','Look up toolkit usage by method or topic.',query,({query})=>guide([query]));
   tool('studio_assets','Find up to five matching parametric asset cards.',query,({query})=>search(catalog(),query,5).map(item=>card(item)));
@@ -41,7 +42,7 @@ export async function serve(project){
   tool('abrain_read','Read a cited Studio section by record ID.',{id:z.string().regex(/^[a-z]+-\d+$/)},({id})=>knowledge('read',id));
   if(project){
     const folder=realpathSync(resolve(project));
-    tool('studio_build','Write a fresh build in the configured project.',{},()=>{
+    function checkProject(){
       if(realpathSync(folder)!==folder)throw Error('Project moved');
       for(const name of ['entry.js','studio.json','builds']){
         const path=join(folder,name);
@@ -49,8 +50,18 @@ export async function serve(project){
         const stat=lstatSync(path);
         if(name==='builds'?!stat.isDirectory():!stat.isFile())throw Error('Use regular project files and directories.');
       }
+    }
+    tool('studio_build','Write a fresh build in the configured project.',{},()=>{
+      checkProject();
       return build(folder);
     },false);
+    if(inspect){
+      const {flags,inspectProject}=await import('./inspect.mjs');
+      tool('studio_inspect','Build and run this trusted project in headless Chrome or Edge. Return scene checks, coverage and suggested fixes.',flags,async options=>{
+        checkProject();
+        return inspectProject(folder,options);
+      },false);
+    }
   }
   await server.connect(new StdioServerTransport());
 }

@@ -1,4 +1,4 @@
-# Geppetto Studio v0.23
+# Geppetto Studio v0.24
 
 Download the ZIP for your operating system and CPU. Choose x64 for Intel or AMD, arm64 for Apple silicon and other ARM64 devices. Linux builds target glibc. Extract the whole archive to a writable folder. On Windows use a short location such as C:\Games\Studio to avoid long paths. Keep the folder together when moving it. GitHub's automatic source archives do not include the runtimes.
 
@@ -31,6 +31,10 @@ You supply the agent and model. Studio builds offline. Play and browser tests ne
 
 Run `./studio library serve library 8090` and open the printed address in Chrome or Edge. The included Wrenlow-in-the-Vale is Geppetto's original village explorer rebuilt with this release. Walk with W/S or up/down, turn with A/D or left/right, sidestep with Q/E and drag to look. Use Back to return to the shelf. Download ZIP preserves the player and Three.js notice together. Press Ctrl+C to stop. The library runs locally.
 
+## Inspect a game without vision
+
+Run `./studio inspect valley` on a trusted project to get a compact text report from a headless WebGPU browser. See `portable/INSPECTION.md` for named objects, routes, thresholds, timing and MCP permissions. In a source checkout the guide is beside this file.
+
 ## Make a game
 
 Use a new folder for each project.
@@ -50,7 +54,7 @@ Use a fresh folder and ZIP name. Replace wrenlow with village, world or drive fo
 
 Give your editor access to the extracted folder and your project. Install skills/geppetto-studio as a folder in your agent's skill directory, or ask it to read skills/geppetto-studio/SKILL.md. Try asking it to create a village study, change the season and test the result. A shell and file editor suffice. You supply the model and its permissions.
 
-For MCP run `./studio connect`. Merge the printed server entry into the client's stdio configuration. For clients with other schemas copy command, args and env. Regenerate it after moving the folder. The command leaves your profiles alone. Restart the client and call studio_info. Read-only tools include studio_context, studio_assets, abrain_search and abrain_read. `connect valley` also grants studio_build on that specific trusted project. Use a separate entry per project. Browser testing, exports and file editing stay in your agent's normal workspace permissions.
+For MCP run `./studio connect`. Merge the printed server entry into the client's stdio configuration. For clients with other schemas copy command, args and env. Regenerate it after moving the folder. The command leaves your profiles alone. Restart the client and call studio_info. Read-only tools include studio_context, studio_assets, abrain_search and abrain_read. `connect valley` also grants studio_build on that specific trusted project. Use a separate entry per project. Use `connect valley --inspect` only if you also want to grant browser execution through studio_inspect. Exports and file editing stay in your agent's normal workspace permissions.
 
 ABrain reads the bundled wheel with the included isolated Python runtime. Try `./studio abrain --help` for its standalone host CLI. Your host supplies approved documents and grants. Git-backed collections additionally require Git. Studio's built-in guide search works without Git and indexes seven bundled guides in memory with section digests and revision IDs.
 

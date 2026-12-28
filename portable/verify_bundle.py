@@ -61,8 +61,26 @@ with subprocess.Popen([node,*config['args']],env=env,cwd=workspace,stdin=subproc
             assert result['structuredContent']['engine']=='local'
             assert 'controls-2' in result['content'][0]['text']
         print(name,result['content'][0]['text'][:85],flush=True)
+    if '--browser' in sys.argv:
+        assert 'studio_inspect' not in [t['name'] for t in rpc('tools/list',{},5)['tools']]
     server.stdin.close()
     server.wait(timeout=12)
+if '--browser' in sys.argv:
+    config=json.loads(run('connect','First Game','--inspect'))['mcpServers']['geppetto']
+    assert config['args'][-1]=='--inspect'
+    with subprocess.Popen([node,*config['args']],env=env,cwd=workspace,stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE,text=True,encoding='utf8') as server:
+        rpc('initialize',dict(protocolVersion='2025-06-18',capabilities={},clientInfo=dict(name='check',version='1')),1)
+        rpc('notifications/initialized',{})
+        tools=rpc('tools/list',{},2)['tools']
+        assert any(t['name']=='studio_inspect' and not t['annotations']['readOnlyHint'] for t in tools)
+        result=rpc('tools/call',dict(name='studio_inspect',arguments={'ticks':30,'seed':99}),3)
+        assert not result.get('isError'),result
+        report=json.loads(result['content'][0]['text'])
+        assert report==json.loads(run('inspect','First Game','--ticks','30','--seed','99'))
+        assert report['seed']==99 and report['ticks']==30 and report['coverage']['doors']==7
+        server.stdin.close()
+        server.wait(timeout=12)
 run('export','First Game','First Game.zip')
 with zipfile.ZipFile(root/'First Game.zip') as z:
     assert z.testzip() is None and len(z.namelist())==4
