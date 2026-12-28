@@ -39,13 +39,36 @@ const hero = Studio.player({character:{
 ```
 
 Each new measurement ranges from 0.85 to 1.15 and defaults to 1. Definitions
-without meshMode retain Classic for compatibility. Robots and quadrupeds
-keep their existing geometry. The Sculpted generator makes a connected quad
+without meshMode retain Classic for compatibility. Robots keep their
+existing geometry. The Sculpted generator makes a connected quad
 cage, refines positions and weights twice with Catmull-Clark subdivision,
 then binds 20,032 body triangles to the existing skeleton with up to four
 bone influences per vertex. Accessories and facial accents are separate
 meshes and can intersect at extreme settings. Comparison runs both rigs.
 Use one character for gameplay or to reduce mobile rendering cost.
+
+## Adventure quadrupeds
+
+Pick Body → Four legs, then choose a fox, wolf, cat, dog or horse. Compare
+side by side shows Classic on the left and Adventure on the right. Face view
+centers each head. Motion offers Idle, Walk, Trot, Gallop, Sidestep, Stalk
+and Leap. Use Try on trail to drive the selected animal.
+
+```js
+const companion = Studio.player({character:{
+  skeleton:'quadruped', style:'wolf', meshMode:'adventure',
+  height:1.3, color:'#68798d', width:1, back:1, reach:1
+}});
+```
+
+The Adventure surface joins four leg openings to the torso and continues
+through the neck, muzzle and tail. Its 27,136 triangles use the existing
+two-link leg solver. Hocks are shaped into the silhouette and do not have
+independent joint controls. The shoulders, waist and hips adjust the chest,
+loin and haunches. Coat markings are painted into the mesh. Eyes, ears and
+accessories move with their parent joints. Antlers and long necks use the
+horse base. Older animal saves marked Adventure now show the new mesh.
+Use Classic to restore the old appearance.
 
 ## Character Workshop
 
@@ -222,6 +245,7 @@ options as the player's character field. Omit any field for its default.
 | Field | Meaning |
 | --- | --- |
 | skeleton | biped (default) or quadruped |
+| meshMode | classic (API default), adventure, or sculpted for explorers |
 | height | approximate standing height in metres, .2 to 10, default 1.8 or 1.1 |
 | legs | relative leg length .75 to 1.25, default 1 |
 | width | torso and hip width multiplier .8 to 1.3, default 1 |

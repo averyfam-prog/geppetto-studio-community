@@ -368,7 +368,7 @@ function sketchPanel({$,tab,setLiteral,tools,getBody,apply,chooseLook}){
     const body=getBody(),style=nameFor(body.style),name=$('#name').value.trim();
     if(body.drawing)likeness.value=body.drawing.literal;
     displayLiteral();
-    const model=body.style==='explorer'?nameFor(body.meshMode)+' ':'';
+    const model=body.style!=='robot'?nameFor(body.meshMode)+' ':'';
     $('#currentCharacter').textContent=(name&&name!==style?name+' · ':'')+model+style+' · '+Math.round(body.height*100)+' cm';
     const signature=JSON.stringify(body);
     if(signature===lastBody)return;

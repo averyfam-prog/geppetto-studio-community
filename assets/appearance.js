@@ -3,7 +3,7 @@ import {CylinderGeometry,TorusGeometry,Shape,ExtrudeGeometry} from 'three/webgpu
 
 // All coordinates are local to the animated rig. Materials and primitives
 // are shared within one character and released with the rig.
-export function dressRig({details:d,sculpted,joints,part,paint,width:w,back,quad,robot,neck,length,extras}){
+export function dressRig({details:d,animal=false,sculpted,joints,part,paint,width:w,back,quad,robot,neck,length,extras}){
   const {head,spine}=joints;
   const custom=g=>{extras.push(g);return g;};
   const dot=(parent,color,...args)=>part(parent,paint(color),...args);
@@ -13,7 +13,7 @@ export function dressRig({details:d,sculpted,joints,part,paint,width:w,back,quad
   if(d.scarf){
     const wrap=contour([[-.045,0,0],[-.04,.84,.78],[-.028,1,.96],[.006,.94,.97],
       [.027,.99,.91],[.043,.85,.8],[.045,0,0]],extras);
-    dot(spine,d.scarf,0,quad?neck*.55:.257,quad?-.47*back:0,quad? .177:.157*w,1,quad? .176:.129,wrap);
+    dot(spine,d.scarf,0,quad?neck*.55:.257,quad?(animal?-.565:-.47)*back:0,quad? .177:.157*w,1,quad? .176:.129,wrap);
     dot(spine,d.scarf,.083,quad? .02:.153,quad?-.62*back:-.137,.045,.136,.024).rotation.z=.33;
     if(!quad)dot(spine,d.scarf,-.066,.15,.139,.053,.151,.025).rotation.z=-.4;
   }
@@ -67,7 +67,7 @@ export function dressRig({details:d,sculpted,joints,part,paint,width:w,back,quad
   const face=quad?-.177:robot?-.132:-.144;
   const dx=quad? .078:.052,eyeY=quad? .046:0;
   if(d.mask)dot(head,d.mask,0,eyeY,face+.006,.134,.043,.023);
-  if(d.eyes||d.mask||d.smile||d.glasses)for(const side of sides){
+  if(!animal&&(d.eyes||d.mask||d.smile||d.glasses))for(const side of sides){
     const z=face-(d.mask? .022:.007);
     dot(head,light,side*dx,eyeY,z,.027,.032,.011);
     dot(head,d.eyes||dark,side*dx,eyeY,z-.009,.016,.022,.008);
@@ -119,8 +119,8 @@ export function dressRig({details:d,sculpted,joints,part,paint,width:w,back,quad
   if(quad){
     const mane=d.mane||d.hair;
     if(mane){
-      for(let i=0;i<7;i++)dot(spine,mane,0,.14+i*(neck-.074)/6,(-.245-i*.028)*back,.076,.091,.088);
-      for(const side of sides)dot(head,mane,.057*side,.147,-.099,.054,.104,.056).rotation.z=.45;
+      for(let i=0;i<7;i++)dot(spine,mane,0,.14+i*(neck-.074)/6,(animal?-.35-i*.056:-.245-i*.028)*back,.076,.091,.088);
+      for(const side of sides)dot(head,mane,.057*side,animal? .129:.147,-.099,.054,animal? .066:.104,.056).rotation.z=.45;
       if(d.hairLength>1)dot(head,mane,0,-.038,.175,.117,.109*d.hairLength,.081);
     }
 

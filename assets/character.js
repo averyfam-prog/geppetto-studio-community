@@ -1,3 +1,4 @@
+import {animals,animalSurface} from './quadruped.js';
 import {sketchTools} from './sketch.js';
 import {outfit} from './adventure.js';
 import {humanSurface} from './human.js';
@@ -36,6 +37,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   const robot=style==='robot',horse=style==='horse',cat=style==='cat',dog=style==='dog',wolf=style==='wolf';
   if(!['classic','sculpted','adventure'].includes(meshMode))throw Error('Invalid mesh mode');
   const sculpted=meshMode!=='classic'&&!quad&&!robot;
+  const animal=quad&&meshMode==='adventure';
   const adventure=sculpted&&meshMode==='adventure';
   for(const [name,n] of Object.entries({shoulders,waist,hips}))range(name,n,.85,1.15);
   range('headSize',headSize,.75,1.35);
@@ -88,7 +90,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     return paints.get(hex);
   }
   function joint(parent,name,x=0,y=0,z=0){
-    const node=joints[name]=sculpted?new Bone():new Group();
+    const node=joints[name]=sculpted||animal?new Bone():new Group();
     node.name=name;
     node.position.set(x,y,z);
     parent.add(node);
@@ -103,22 +105,24 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     return mesh;
   }
 
-  const length=(quad ? .61:.51)*legs, sole=quad ? .05:.04;
+  const length=animal?animals[style].length*(1+(legs-1)*(.52+.48*literal)):(quad ? .61:.51)*legs, sole=quad ? .05:.04;
   const rest=sole+.98*length;
   const d=details||{};
   const stick=!quad&&!robot&&thickness<.45;
   const inkLegs=d.pants?paint(d.pants):stick?0:adventure?paint('#353439'):2;
   const footwear=adventure&&d.boots?paint(d.boots):stick?0:adventure?paint('#482919'):2;
-  const neck=d.longNeck&&horse ? .82:horse ? .38:.22;
+  const neck=d.longNeck&&horse ? .82:animal?animals[style].neck:horse ? .38:.22;
   const headY=adventure? .407+Math.max(0,headSize-.6)*.139:.37;
   const scale=height/(rest+(quad?neck+.24*headSize:headY+.15*headSize));
   const root=joint(group,'root');
   root.scale.setScalar(scale);
   const pelvis=joint(root,'pelvis'), spine=joint(pelvis,'spine');
-  const head=joint(spine,'head',0,quad?neck:headY,quad?-.53*back:0);
+  const head=joint(spine,'head',0,quad?neck:headY,animal?-.74*back:quad?-.53*back:0);
   head.scale.setScalar(headSize);
   let tail;
-  if(quad){
+  if(animal){
+    tail=joint(spine,'tail',0,.12,.544*back);
+  }else if(quad){
     const trunk=contour([[-.57,0,0],[-.51,.112,.14],[-.39,.178,.213],[-.26,.184,.225],
       [-.09,.164,.19],[.12,.149,.17,.02],[.25,.151,.179,.017],[.37,.171,.192],
       [.48,.143,.15],[.55,.078,.088],[.57,0,0]],extras,32);
@@ -173,8 +177,8 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   }
   for(const side of [-1,1]){
     const name=side<0?'left':'right';
-    if(!adventure&&!(d.eyes||d.mask||d.smile||d.glasses))part(head,robot?1:2,side*(quad ? .079:.052),quad? .046:0,quad?-.183:robot?-.136:-.146,.016,.023,.016);
-    if(quad){
+    if(!animal&&!adventure&&!(d.eyes||d.mask||d.smile||d.glasses))part(head,robot?1:2,side*(quad ? .079:.052),quad? .046:0,quad?-.183:robot?-.136:-.146,.016,.023,.016);
+    if(quad&&!animal){
       if(dog){
         part(head,1,side*.171,-.025,.01,.055,.17,.105).rotation.z=side*.27;
       }else{
@@ -184,7 +188,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
       if(cat)for(const sign of [-1,1]){
         part(head,3,side*.145,-.067+sign*.018,-.205,.107,.006,.006).rotation.z=side*sign*.19;
       }
-    }else{
+    }else if(!quad){
       const arm=joint(spine,name+'Shoulder',side*(adventure? .166:.146)*width*(sculpted?shoulders:1),adventure? .267:.201);
       arm.scale.setScalar(reach);
       // Keep the arm thickness independent of length.
@@ -202,10 +206,10 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     }
     for(const front of quad?[false,true]:[false]){
       const id=name+(quad?(front?'Front':'Rear'):'');
-      const hip=joint(pelvis,id+'Hip',side*(quad ? .125:.074)*width*(sculpted?hips:1),0,quad?(front?-.33:.33)*back:0);
+      const hip=joint(pelvis,id+'Hip',side*(animal? .111:quad ? .125:.074)*width*(animal?(front?shoulders:hips):sculpted?hips:1),0,quad?(front?-.33:.33)*back:0);
       const knee=joint(hip,id+'Knee',0,-length/2);
       const foot=joint(knee,id+'Foot',0,-length/2);
-      if(!sculpted){
+      if(!sculpted&&!animal){
         const r=(quad ? .065:.052)*thickness;
         const trouser=quad?0:inkLegs;
         if(!robot)sleeve(hip,knee,(quad? .084:.065)*thickness,trouser,part,extras,updates);
@@ -221,13 +225,18 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     }
   }
 
+  if(animal){
+    const mesh=animalSurface({style,literal,joints,headSize,width,back,reach,length,thickness,shoulders,hips,waist,
+      d,part,paint,extras,materials:[palette[0],palette[3],palette[2],palette[d.mane?paint(d.mane):1]]});
+    extras.push(mesh.geometry,mesh.skeleton);
+  }
   if(sculpted){
     const mesh=humanSurface({adventure,thickness,joints,width,headSize,reach,length,shoulders,waist,hips,
       materials:[palette[0],palette[inkLegs],palette[3],palette[footwear]]});
     extras.push(mesh.geometry,mesh.skeleton);
   }
   if(adventure)outfit({literal,stick,joints,part,paint,width,shoulders,waist,hips,length,reach,extras,d,accent,color});
-  else if(details)dressRig({details:d,sculpted,joints,part,paint,width,back,quad,robot,neck,length,extras});
+  else if(details||animal)dressRig({details:animal?{...d,spots:undefined,smile:false,eyes:undefined,mane:d.mane||(horse&&!d.antlers?accent:undefined)}:d,animal,sculpted,joints,part,paint,width,back,quad,robot,neck,length,extras});
   let phase,time,crouch,forward,right,fast,gallop,air,landing;
   function pose(foot){
     const speed=Math.hypot(forward,right);
