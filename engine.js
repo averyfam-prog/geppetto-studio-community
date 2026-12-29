@@ -1,3 +1,4 @@
+import {fitPlayerView,qualityPlan} from './assets/quality.js';
 import {character,player} from './assets/character.js';
 import {surfaces,relief} from './assets/environment.js';
 import {particles} from './assets/particles.js';
@@ -22,7 +23,10 @@ addEventListener('unhandledrejection', e => log('promise', e.reason));
 
 async function start(build, options = {}) {
   const seed = Number(query.get('seed') ?? options.seed ?? window.Studio.defaults?.seed ?? 42) >>> 0;
-  const renderer = new T.WebGPURenderer({powerPreference: 'high-performance', antialias:true});
+  const mobile=matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<1100;
+  const mode=options.quality??'auto';
+  const renderer = new T.WebGPURenderer({powerPreference: 'high-performance',
+    antialias:mode!=='mobile'&&!(mobile&&mode==='auto')});
   if(options.shadows===true)renderer.shadowMap.enabled=true;
   await renderer.init();
   if (!renderer.backend.isWebGPUBackend) throw Error('WebGPU required');
@@ -32,13 +36,29 @@ async function start(build, options = {}) {
     timestamps:device.features.has('timestamp-query'), resolution:[1920,1080]});
   device.addEventListener('uncapturederror', e => log('device', e.error.message));
   device.lost.then(e => log('lost', e.message));
-  renderer.setSize(1920,1080,false);
+  const quality=qualityPlan({mode,mobile,fallback:isFallbackAdapter,
+    fixed:query.has('inspect')||query.has('benchmark')||!!options.replay});
+  report.quality=quality.tier;
   document.body.append(renderer.domElement);
   const scene = new T.Scene();
   const camera = options.orthographic
     ? new T.OrthographicCamera(-8,8,4.5,-4.5,0.05,1000)
     : new T.PerspectiveCamera(55,16/9,0.05,1000);
   camera.position.z = 8;
+  const fit=mobile&&camera.isPerspectiveCamera&&options.controls?.preset==='player';
+  function resize(){
+    report.resolution=fit?fitPlayerView(quality.size,innerWidth,innerHeight):quality.size;
+    if(fit&&innerWidth>0&&innerHeight>0){
+      camera.aspect=innerWidth/innerHeight;
+      camera.updateProjectionMatrix();
+    }
+    renderer.setSize(...report.resolution,false);
+  }
+  if(fit){
+    Object.assign(renderer.domElement.style,{width:'100vw',height:'100dvh'});
+    addEventListener('resize',resize);
+  }
+  resize();
   const update = build({scene,camera,seed,random:random(seed),scatter});
   // Benchmark inputs follow simulation ticks even when display delivery varies.
   const route = ['ArrowRight','ArrowUp','ArrowLeft','ArrowDown'];
@@ -54,6 +74,8 @@ async function start(build, options = {}) {
   });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
+  const pipeline=window.Studio.createPipeline?.(renderer,scene,camera,quality.tier);
+  report.storybook=!!pipeline;
   const timer = new T.GPUTimer(renderer);
   device.pushErrorScope('validation');
   await renderer.compileAsync(scene,camera);
@@ -61,7 +83,7 @@ async function start(build, options = {}) {
   if (error) throw Error(error.message);
   function draw(cpuStart, interval) {
     timer.begin();
-    renderer.render(scene,camera);
+    if(pipeline)pipeline.render();else renderer.render(scene,camera);
     const timing = {cpu:performance.now()-cpuStart,interval};
     report.frames.push(timing);
     if (report.frames.length > 10000) report.frames.splice(0,1000);
@@ -72,6 +94,7 @@ async function start(build, options = {}) {
     const start = performance.now();
     const interval = prev == null ? 0 : now-prev;
     prev = now;
+    if(!document.hidden&&quality.sample(interval))resize();
     const before=sim.trace.length;
     sim.advance(Math.min(interval / 1000, .25),input.read(keys));
     if(sim.trace.length!==before)input.consume?.();

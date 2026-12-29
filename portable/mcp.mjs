@@ -12,6 +12,12 @@ import {guide} from '../assets/context-guide.js';
 import {search,catalog,card} from '../assets/library.js';
 import {build,templates} from './project.mjs';
 
+export function checkVersion(project){
+  const installed=readFileSync(join(root,'STUDIO_VERSION'),'utf8').trim();
+  const file=project&&join(project,'studio.json');
+  const pin=file&&existsSync(file)?JSON.parse(readFileSync(file,'utf8')).version:null;
+  return {installed,pin,restart:installed!==version,needsMatchingKit:!!pin&&pin!==installed};
+}
 export function connection(project,inspect=false,canPlan=false){
   const args=[join(root,'portable','studio.mjs'),'mcp'];
   if(project)args.push(realpathSync(project));
@@ -56,7 +62,7 @@ export async function serve(project,inspect=false,canPlan=false){
   tool('studio_recipe','Get a tested gameplay function, dependencies and examples. Omit query for the list.',{query:query.query.optional()},a=>lookup('recipes',a.query));
   tool('studio_api','Look up an exact Studio API card or guide passage.',query,a=>lookup('api',a.query));
   tool('studio_info','Show toolkit release, starter names and CLI commands.',{},()=>({
-    version,first:'Call studio_start',templates:Object.keys(templates),commands:['init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','validate DIR','review DIR','playtest DIR','scenario DIR [FILE.json|RUN_ID]','journey test DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
+    version,compatibility:checkVersion(project),first:'Call studio_start',templates:Object.keys(templates),commands:['init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','validate DIR','review DIR','playtest DIR','scenario DIR [FILE.json|RUN_ID]','journey test DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
   }));
   tool('studio_context','Look up toolkit usage by method or topic. Pass prior seen IDs to omit duplicates.',{...query,...help},a=>guide(options(a)));
   tool('studio_assets','Find up to five matching parametric asset cards.',query,({query})=>search(catalog(),query,5).map(item=>card(item)));

@@ -60,7 +60,19 @@ if '--browser' in sys.argv:
     assert json.loads(run('journey','test','Journey'))['results'][0]['goals']==1
 run('init','Island','adventure')
 run('init','Sandbox','playground')
-assert 'unverified for this revision' not in run('focus','Island','--lines=246-267')
+# The bundled source may intentionally retain an earlier game pin.
+# Calculate freshness independently for the copy, including its active pin.
+import hashlib
+island = root/'Island'
+manifest = json.loads((island/'studio.json').read_text('utf8'))
+assert manifest['version'] == (root/'STUDIO_VERSION').read_text().strip()
+source = (island/'entry.js').read_text('utf-8-sig')
+canonical = json.dumps(manifest, separators=(',', ':'), ensure_ascii=False)
+revision = hashlib.sha256((canonical + chr(0) + source).encode()).hexdigest()[:16]
+notes = json.loads((island/'focus.json').read_text('utf8'))
+summary = run('focus','Island','--lines=246-267')
+assert 'revision ' + revision in summary
+assert ('unverified for this revision' in summary) == (notes['revision'] != revision)
 assert json.loads(run('validate','Island'))['valid']
 assert json.loads(run('recipe','salvage'))['id']=='salvage'
 assert json.loads(run('api','Studio.combustion'))['id']=='combustion'

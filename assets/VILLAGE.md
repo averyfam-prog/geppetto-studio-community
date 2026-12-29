@@ -1,4 +1,4 @@
-# Village and countryside | Studio v0.13
+# Village and countryside
 
 Build an offline component study with `node assets/cli.js world assets/examples/village.js evidence/study`. Open index.html. Switch between street, cottage, hearth, hills and rooftop views. Try `?seed=126&season=autumn`. The five views also run under `python -B assets/village_probe.py evidence/study` using the Studio runtime. A first study on the RTX 3080 Laptop GPU took about 1.1 seconds to first picture at 1920x1080. Measure the actual game separately.
 
@@ -20,6 +20,13 @@ Studio.start(({scene,camera,seed})=>{
 },{shadows:true});
 ~~~
 
+For third-person village exploration use Studio.player({...v.playerOptions(),character:{meshMode:'adventure'}}).
+This supplies ground, wall and furniture solids, trees and the outer radius
+for player.step and player.follow. Set player.group.position from v.start at
+spawn and after reset. Call player.reset() first, then player.group.position.copy(v.start). Let the controller handle movement. Never clamp the
+player to the street or apply v.move a second time. Query v.locate(x,z) to
+check which house the character entered.
+
 v.move(p,dx,dz,r=.3) returns a NEW {x,y,z} feet position after sweeping walls, furniture, tree trunks and the outer boundary with sliding. Keep your heading separately. Start at {...v.start}. Use metres per tick, forward (sin(yaw),-cos(yaw)), right (cos(yaw),sin(yaw)), radius .1 to .55 m. v.height(x,z) is bare terrain. Place first-person eyes 1.6 m above feet. Walk directly through open doors. Only ground floors are accessible. Upper storeys are architectural details.
 
 v.step(dt,p) once per tick animates residents, hides anyone too close to the viewpoint, eases the interior light and returns the current house or null. v.locate(x,z) queries the same bounds. v.houses contains {id,kind,group,inside:{x,z,w,d},door:{x,z},approach:{x,z},yaw}. The yaw faces inward from approach, two metres outside. v.people contains {name,trade,state:{x,z,yaw,speed,...},group,...}. Villagers are nonblocking. v.radius is the walkable radius. v.reset() resets people and the lamp. v.dispose() retires the settlement. Keep gameplay, discoveries, interaction and camera in the game entry.
@@ -33,3 +40,39 @@ Studio.building({kind:'cottage',seed,width:8,depth:7,storeys,pitch:.78,door:1.95
 Studio.villager({seed,trade,coat,skin,scale:1,speed:1.22,x:0,z:0,yaw:0,route}) returns {group,trade,state,step,reset,dispose}. Choose miller, gardener, merchant, baker, weaver or forester. Scale .65..1.4, speed .01..500 m/s. Add the group to the scene and call step(dt,height) with a height(x,z) function. The NPC walks a closed route of {x,z} points with articulated arms and legs. Omit route to stand still. Keep points and straight segments clear of walls. This is local steering without pathfinding or crowd collision.
 
 Studio.countryside({seed,clearing:38,relief:1,trees:440,season:'summer'}) returns {group,height,trunks,radius,fog,dispose}. The flat central clearing has a radius of 20..90 m. Relief .25..1.65 scales foothills and ridges. Trees 0..1400 sets placement attempts. Season is summer or autumn. The walkable meadow extends 78 m past the clearing. Distant snowy peaks are scenery. The group owns its directional and hemisphere lights. Assign fog separately. Limit shadows to the village area for performance.
+
+## Storybook rendering
+
+A landscaped village now includes golden sunlight, cooler shadow fill, a
+layered sky, luminous windows, tone mapping, contact shading and bloom.
+Add the village group during setup and assign scene.fog=v.fog. Pass
+style:'classic' to retain the earlier daylight and direct rendering.
+
+Timber, plaster, metal, roof tiles, masonry and terrain use generated
+mipmapped detail. Cloth, grain and masonry use separate roughness and
+color patterns with stable offsets per part. The palette stays procedural. Material instances are
+cached per village and released by village.dispose().
+
+Storybook adds shutter slats, ivy, moss, flower clusters and grass along
+road edges. Distant grass clusters retire at 33 metres with hysteresis.
+Decorative instances have no collision and use a separate seed stream.
+
+The usual village.step(dt,focus) animates firelight, embers, chimney smoke, grass, clouds,
+swifts, sunlight and pollen. Optional weather:'rain' or weather:'snow'
+replaces pollen. Rain darkens exposed paths and roofs. Desktop high and
+ultra also reflect the village on wet paving. Snow dusts roofs and gentle slopes.
+Storybook uses a diffuse bounce approximation, soft foot shadows, animated
+hearths and layered tree crowns. Desktop atmosphere integrates haze up to
+the visible surface. Reset rewinds the environment with the residents.
+
+## Automatic quality
+
+Studio.start defaults to automatic resolution. Sustained expensive frames
+lower pixel count. Recovery requires several good measurement windows.
+Explicit quality:'mobile', 'high' or 'ultra' locks the budget for comparison.
+Mobile uses direct rendering with tone mapping, smaller shadows and closer
+grass cutoffs. High uses half-resolution ambient occlusion and bloom. Ultra
+uses full-resolution occlusion with more samples. Inspect, benchmark and
+recorded replay do not change resolution during a run. window.report records
+the selected tier and current internal resolution. The phone player preset fits
+perspective views to the viewport. Simulation timing and speed stay fixed.

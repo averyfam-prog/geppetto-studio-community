@@ -10,7 +10,15 @@ Geppetto Studio is for people who want to make games with an AI coding agent, es
 
 Studio is **agent-first**. Your agent drives a toolkit that handles rendering, procedural worlds, controls, audio and packaging. That leaves more of the conversation for game design. If steering a boat feels too abrupt, ask your agent to soften the turns, keep the course the same and give you both versions to compare.
 
-## New in v0.28.0
+## New in v0.40.0
+
+[Storybook villages](assets/VILLAGE.md) get textured stone and timber, animated fireplaces, layered trees and weather effects automatically. Try Wrenlow in the Vale from the library. Walk into a furnished building to see the firelight. Use `style:'classic'` for the earlier look.
+
+[Third-person players](assets/CHARACTERS.md) can steer with a stick or arrow keys, guard, and swing a sword while moving. The Workshop previews the poses. Use `v.playerOptions()` for doorways and camera collision.
+
+Extract the new kit into its own folder. Keep older projects with their pinned Studio version until you have tested a separate copy.
+
+## Game specialists
 
 [Game specialists](specialists/README.md) gives your AI nine role prompts and a read-only team planner. **Automatic is the default.** Start with one developer and ask for focused reviews when tests fail repeatedly, controls are confusing or visuals need attention. Your AI host handles delegation with your agreement. Solo, small and full teams are also available.
 

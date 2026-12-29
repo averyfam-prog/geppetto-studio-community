@@ -114,3 +114,23 @@ test('both rigs clear the log, climb and pass the gate with recorded inputs',()=
     assert.deepEqual(run(),first);
   }
 });
+
+test('camera widens in motion, frames combat and resets without changing player movement',()=>{
+  const p=player(),camera=new PerspectiveCamera(55);
+  p.follow(camera,1/60);
+  for(let i=0;i<45;i++){
+    p.step(1/60,{forward:1,sprint:true});
+    p.follow(camera,1/60);
+  }
+  assert(camera.fov>59&&camera.fov<=60);
+  p.step(1/60,{action:{name:'sword',attack:true}});
+  p.follow(camera,1/60,{snap:true});
+  near(camera.fov,57);
+  assert(camera.position.x>0);
+  p.follow(camera,1/60,{cinematic:false});
+  near(camera.fov,55);
+  p.reset();
+  p.follow(camera,1/60);
+  near(camera.position.z,3.6);
+  p.dispose();
+});

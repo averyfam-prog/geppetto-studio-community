@@ -163,6 +163,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     </section>
     <section hidden>
       <div id="actions"></div>
+      <div class="row"><button data-view="0">Front</button><button data-view="1.57">Side</button><button data-view="3.14">Rear</button></div>
       <div class="row"><button data-rate=".25">¼×</button><button data-rate=".5">½×</button><button data-rate="1">1×</button></div>
       <label>Inspect a joint <output id="reading"></output></label>
       <select id="joint" aria-label="Joint to inspect"></select>
@@ -345,7 +346,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   let body,rig,joints,action='Walk',rate=1,frame=0,playing=true,dirty=false;
   let angle=.34,tilt=.12,zoom=1,editing=true,ratio=1;
   const animal=()=>body.skeleton==='quadruped';
-  const names=()=>animal()?['Idle','Walk','Trot','Gallop','Sidestep','Stalk','Leap']:['Idle','Walk','Jog','Run','Strafe','Duck','Jump'];
+  const names=()=>animal()?['Idle','Walk','Trot','Gallop','Sidestep','Stalk','Leap']:['Idle','Walk','Jog','Run','Strafe','Duck','Jump','Sword','Guard','Slash'];
   function tick(n){
     animate(rig,n);
     if(otherRig)animate(otherRig,n);
@@ -353,7 +354,9 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   function animate(rig,n){
     rig.group.position.x=rig.group.position.z=0;
     const index=names().indexOf(action);
-    rig.step(1/60,{forward:[0,.72,1.65,animal()?3.65:2.35,0,animal()?1:0,0][index]/3.65,
+    const sword=index>=7?{name:'sword',ready:index>7,progress:index===9?Math.max(0,n%60)/30:0}:undefined;
+    if(sword)sword.progress=Math.min(1,sword.progress);
+    rig.step(1/60,{action:sword,forward:[0,.72,1.65,animal()?3.65:2.35,0,animal()?1:0,0,0,0,0][index]/3.65,
       right:index===4 ? .2:0,crouch:index===5,jump:index===6&&n===20});
     rig.group.position.x=rig.group.position.z=0;
   }
@@ -437,6 +440,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     angle=animal()?1.15:.32;zoom=1;
   };
   $('#resetBody').onclick=()=>load(defaults[body.skeleton]);
+  for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{angle=Number(b.dataset.view);};
   $('#motion').onclick=()=>tab(1);
   $('#bones').onclick=()=>{
     ghost.visible=!ghost.visible;
@@ -583,6 +587,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       }
     }else if(!otherRig)rig.group.position.x=rig.group.position.z=0;
     const y=portrait?rig.joints.head.getWorldPosition(a).y-.02*h:h*(names().indexOf(action)===6 ? .67:body.details?.antlers ? .59:.48);
+    if(!portrait&&names().indexOf(action)>=7)d*=Math.max(1.42,1.9/ratio);
     camera.position.set(d*Math.cos(tilt)*Math.sin(angle),y+d*Math.sin(tilt),-d*Math.cos(tilt)*Math.cos(angle));
     camera.lookAt(0,y,0);
     if(otherRig){

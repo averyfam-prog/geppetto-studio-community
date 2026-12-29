@@ -27,6 +27,9 @@ export function init(folder,template='village'){
   }else copyFileSync(join(root,templates[template]),join(folder,'entry.js'));
   if(template==='adventure')for(const file of ['focus.json','playtest.json'])copyFileSync(join(root,'games/bridge-keeper',file),join(folder,file));
   const project=template==='adventure'?JSON.parse(readFileSync(join(root,'games/bridge-keeper/studio.json'),'utf8')):{version,template,...(template==='playground'?{name:'Physics Playground',description:'Test structural collapse, fire, water and throwable debris.',controls:'WASD or stick to walk. Select equipment and tap a target.'}:{}),...(template==='wrenlow'?{name:'Wrenlow-in-the-Vale',description:'Explore a mountain village.',controls:'W/S to walk, A/D to turn, Q/E to sidestep. Drag to look.'}:{}),mode:template==='drive'?'drive':'world',assets:[],music:template==='wrenlow'?'ambient':null};
+  // The example manifest is a pinned source. Only the newly created copy
+  // uses the running toolkit, just like the other templates.
+  if(template==='adventure')project.version=version;
   writeFileSync(join(folder,'studio.json'),JSON.stringify(project,null,2)+'\n',{flag:'wx'});
   writeFileSync(join(folder,'README.md'),[
     '# Studio '+version+' / '+template,'',

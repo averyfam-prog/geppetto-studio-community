@@ -101,3 +101,8 @@ Ripples affect the surface normal. They leave heightAt unchanged. To repeat a se
 **Reefs.** Pack coral-garden to add a patch of branching corals, seagrass and sponges. Make it with Assets.make('coral-garden',seed), set its x,z, add to the scene, then call reef.userData.plant(setting.userData.groundAt). The setting provides groundAt. Its surface provides heightAt for waves. Options include width, depth, colonies and growth. Use Assets.snap('coral-garden',options) for random numeric controls before make, since pack warnings cover literals only. Daylit ocean and beach settings include animated light on the bed. Place patches along the edges of a swim route so the centers stay clear.
 
 **Interaction proof.** Hidden effects only appear in the probe when in use. Pass --inputs with a JSON file of keyboard or mouse actions, --tick for the active moment and --visible --require underwater-haze or water-splash. See USE.md. Test the return above water separately.
+
+A waterscape accepts update(tick,player.group.position) to add shallow
+footstep ripples. For a raw surface use surface.userData.footsteps(position,tick)
+after update(tick). This uses the existing impact pool and leaves buoyancy
+unchanged. Use clearImpacts() on restart.

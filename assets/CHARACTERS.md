@@ -189,11 +189,7 @@ const player = Studio.player({
 });
 scene.add(player.group);
 return (dt,keys)=>{
-  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
-  player.step(dt,{
-    forward:axis('KeyW','KeyS'), right:axis('KeyD','KeyA'),
-    steer:axis('KeyE','KeyQ'), sprint:keys.has('ShiftLeft'), crouch:keys.has('KeyC'), jump:keys.has('Space')
-  });
+  player.step(dt,player.input(keys));
   if(keys.has('KeyR')) player.reset();
   player.follow(camera,dt,{snap:keys.has('KeyR')});
 };
@@ -299,11 +295,39 @@ uses the same surface for rendering, movement and foot placement.
 ### Phone controls
 
 Use {controls:{preset:'player'}} as the second Studio.start argument.
-The stick produces W/S and A/D with Shift at its outer edge. Drag on the
+Use player.step(dt,player.input(keys)) for proportional left/right steering.
+Perspective games with this preset fill phone screens in either orientation.
+Desktop Up/Down walk forward/backward and Left/Right turn. Set
+{controls:{preset:'player',arrows:true}} for clickable desktop arrows
+with the regular touch stick on phones. In villages spread v.playerOptions()
+into Studio.player to preserve doorway entry and camera collision.
+Stick left turns counterclockwise (Q), right clockwise (E). Forward/back
+produces W/S and pushing vertically past 84% adds Shift. Horizontal travel
+has a 20% dead zone. Partial turns record Turn1 through Turn99 alongside
+Q/E. Manual Q/E handlers still turn digitally. Keyboard A/D still strafe.
+Use {controls:{preset:'player',stick:'strafe'}} for legacy A/D stick
+movement with radial sprint. Drag on the
 canvas and hold left or right to turn with Q/E. Add buttons during setup with
 data-player-key set to a KeyboardEvent code such as Space or KeyC. Input
 is recorded with keyboard actions before each simulation tick. Set touch
 to false to omit the stick and canvas gestures.
+
+## Sword and melee
+
+For a biped supply the sword action every tick while equipped. The grip,
+blade and carry pose are built in. Use ready:false for upright carry. With ready:true the blade angles across the chest toward the left shoulder. The knees flex and the left forearm rises behind the blade.
+Holding attack repeats after 0.5 seconds. The blade cuts from high right to low left on ticks 9 to 16. Check distance and line of sight
+before applying damage at contact.
+
+~~~js
+player.step(dt,{...player.input(keys),action:{name:'sword',ready:keys.has('KeyG'),attack:keys.has('KeyF')}});
+if(player.melee.contact) checkHit(player.bladeTip);
+~~~
+
+bladeTip is a Three.js object while equipped, otherwise null. Explicit
+progress from 0 to 1 previews the pose without emitting a hit. Workshop
+Motion has Sword, Guard and Slash. Inspect frames 0, 9, 13, 16 and 30
+from front, side and rear. The controller keeps moving during the swing.
 
 ## Rig
 
@@ -336,3 +360,10 @@ Both APIs expose `joints` for attachments such as `joints.head`,
 `joints.leftHand` (biped) or `joints.tail` (quadruped). Rig reset restores
 the initial pose and preserves external placement. Dispose removes the group
 and releases generated geometry and materials. Callers own any added attachments.
+
+### Follow camera
+
+player.follow(camera,dt) eases heading changes before collision checks,
+widens the perspective view during a sprint and frames a sword attack.
+Use snap:true after teleports. Pass cinematic:false for immediate heading
+and the original field of view. Explicit orbit controls remain immediate.

@@ -1,3 +1,9 @@
+import {forest} from './foliage.js';
+import {contacts} from './lighting.js';
+import {hearths} from './hearth.js';
+import {weatherLayer} from './weather.js';
+import {verge} from './detail.js';
+import {materialBank} from './materials.js';
 import {Group,PointLight} from 'three/webgpu';
 import {random} from '../../simulation.js';
 import {point,range} from '../environment.js';
@@ -11,11 +17,19 @@ function overlaps(b,x,z,r){
   return Math.abs(x-b.x)<r+b.w/2&&Math.abs(z-b.z)<r+b.d/2;
 }
 export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
-  kinds=styles,architecture={},landscape=true,season='summer',trees=440,relief=1}={}){
+  kinds=styles,architecture={},landscape=true,style='storybook',weather='clear',season='summer',trees=440,relief=1}={}){
+  if(!['storybook','classic'].includes(style))throw Error('Unknown village style');
+  if(!['clear','rain','snow'].includes(weather))throw Error('Unknown village weather');
+  const chimneys=[];
+  const story=style==='storybook'&&landscape;
   range('seed',seed,0,4294967295,true);range('rows',rows,1,5,true);
   range('lane',lane,10,18);range('spacing',spacing,13,18);range('residents',residents,0,30,true);
   if(!Array.isArray(kinds)||!kinds.length||kinds.some(k=>!styles.includes(k)))throw Error('Invalid building kinds');
-  const rng=random(seed),group=new Group(),decor=craft(),houses=[],people=[],blocks=[];
+  const material=story?materialBank(weather):null;
+  const decor=craft(material,c=>c===0xc1a68a?'paving':c===0xb29a80?'stone':
+    c===0xb69773?'soil':
+    [0x4f3225,0x563624,0x7a4b29,0x9d6332].includes(c)?'wood':null);
+  const rng=random(seed),group=new Group(),houses=[],people=[],blocks=[];
   const half=(rows-1)*spacing/2,head=-half-12,edge=lane/2;
   const clearing=Math.ceil(Math.hypot(half+22,edge+11))+4;
 
@@ -23,11 +37,12 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
   function plot(kind,x,z,side,width,depth){
     const cottage=kind==='cottage'||kind==='smithy';
     const {plaster,roof,trim,storeys,door:opening,pitch,furnished}=architecture[kind]??{};
-    const h=building({kind,width,depth,plaster,roof,trim,door:opening,furnished,seed:(seed+houses.length*37)>>>0,
+    const h=building({kind,story,material,width,depth,plaster,roof,trim,door:opening,furnished,seed:(seed+houses.length*37)>>>0,
       storeys:storeys??(cottage?1:2),pitch:pitch??(.59+rng()*.43)});
     h.group.position.set(x,0,z);h.group.rotation.y=side*Math.PI/2;
     group.add(h.group);
     const place=(u,v)=>side?{x:x+side*v,z:z-side*u}:{x:x+u,z:z+v};
+    chimneys.push({...place(h.chimney.x,h.chimney.z),y:h.chimney.y});
     const inside={x,z,w:side?depth:width,d:side?width:depth};
     for(const b of h.blocks)blocks.push({...place(b.x,b.z),w:side?b.d:b.w,d:side?b.w:b.d});
     const door=place(0,depth/2),approach=place(0,depth/2+2);
@@ -55,11 +70,15 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
   }
   plot(kinds.includes('hall')?'hall':kinds[0],0,head-4,0,10,8);
   const roadEnd=half+12,roadWidth=lane*.57;
+  const chips=random(seed^0x541732);
   box(0xb29a80,0,.002,(head+roadEnd)/2,roadWidth,.019,roadEnd-head+.1);
   for(let i=0;i<(roadEnd-head)/.54;i++){
     for(let j=-4;j<=4;j++){
       const w=roadWidth/9;
-      box(0xc1a68a,(j+(i%2?.21:-.21))*w,.012,head+.25+i*.54,w-.031,.02,.5,0,0,0,.68+rng()*.43);
+      if(story){
+        decor.part('paving',0xc1a68a,(j+(i%2?.21:-.21))*w,.014,head+.25+i*.54,
+          w-.019-chips()*.018,.032,.51,0,0,(chips()-.5)*.036,.68+rng()*.43);
+      }else box(0xc1a68a,(j+(i%2?.21:-.21))*w,.012,head+.25+i*.54,w-.031,.02,.5,0,0,0,.68+rng()*.43);
     }
   }
   for(let i=0;i<rows;i++)for(const sign of [-1,1]){
@@ -87,17 +106,21 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
     decor.part('cone',0x4c882d,x,h/2,z,.18,h,.18,rng()-.5);
     if(i%3)decor.part('rock',[0xff8050,0xffec99,0xf682bf,0xe9defc][i%4],x,h,z,.18,.15,.17);
   }
+  const laneTrees=[];
   for(const s of [-1,1])for(const z of [half+7,head+2]){
     const x=s*(edge+1.3);
     blocks.push({x,z,w:.72,d:.72});
     decor.part('barrel',0x643b2d,x,2.3,z,.76,4.8,.76);
-    for(let i=0;i<9;i++){
+    if(story)laneTrees.push({x,y:0,z,h:8.8,color:season==='autumn'?0xca6126:0x748f28,fir:false});
+    else for(let i=0;i<9;i++){
       const a=i*2.4;
       decor.part('rock',season==='autumn'?0xca6126:0x748f28,x+Math.sin(a)*1.65,4.1+.35*i,z+Math.cos(a)*1.33,
         3.5,3.3,3.7,.1,0,a,.74+.055*i);
     }
   }
+  forest(group,laneTrees);
   group.add(decor.finish());
+  if(story)group.add(verge({seed,edge,head,roadEnd,roadWidth,houses,material,season}));
   // Each resident follows a closed, unobstructed street circuit in world space.
   const names=['Edith','Giles','Nell','Oswin','Agnes','Hugh','Mabel','Wren','Elin','Rowan','Maud','Alden'];
   for(let i=0;i<residents;i++){
@@ -111,13 +134,23 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
     walker.name=names[i%names.length]+(i>=names.length?' '+(1+Math.floor(i/names.length)):'');
     people.push(walker);group.add(walker.group);
   }
-  const land=landscape?countryside({seed,clearing,trees,season,relief}):null;
+  const land=landscape?countryside({seed,clearing,trees,season,relief,story,material,snowCover:story&&weather==='snow'}):null;
   if(land)group.add(land.group);
+  if(story)group.userData.storybook=true;
+  const air=story?weatherLayer(group,land,chimneys,seed,weather):null;
   const height=land?.height??(()=>0),radius=land?.radius??clearing;
-  const lamp=new PointLight(0xffbc70,0,8);
+  const feet=story?contacts(group,people):null;
+  const fires=story?hearths(group,houses,seed):null;
+  const lamp=new PointLight(story?0xffdbaf:0xffbc70,0,8);
   group.add(lamp);
   const locate=(x,z)=>houses.find(h=>overlaps(h.inside,x,z,0))??null;
   const trunks=land?.trunks??[];
+  // Use the same obstacles for player movement and camera retraction.
+  // Return fresh boxes so editing a game's copy cannot change v.move().
+  function playerOptions(){
+    const solids=[...blocks,...trunks].map(b=>({...b,bottom:-1000,top:1000}));
+    return {ground:(x,z)=>height(x,z)+.04,solids,worldRadius:radius};
+  }
   function blocked(x,z,r=.3){
     point(x,z);range('radius',r,.1,.55);
     return Math.hypot(x,z)>radius-r||blocks.some(b=>overlaps(b,x,z,r))||trunks.some(b=>overlaps(b,x,z,r));
@@ -138,13 +171,16 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
       const s=person.step(dt);
       person.group.visible=Math.hypot(s.x-focus.x,s.z-focus.z)>.66;
     }
+    feet?.();
     const house=locate(focus.x,focus.z);
+    air?.step(dt,focus,!!house);
+    fires?.step(dt,house,focus);
     if(house)lamp.position.set(house.inside.x,2.6,house.inside.z);
-    lamp.intensity+=((house?18:0)-lamp.intensity)*(1-Math.exp(-dt*10));
+    lamp.intensity+=((house?(story?6:18):0)-lamp.intensity)*(1-Math.exp(-dt*10));
     return house;
   }
-  return {group,houses,people,move,step,blocked,locate,height,radius,fog:land?.fog,
+  return {group,houses,people,playerOptions,move,step,blocked,locate,height,radius,fog:land?.fog,
     start:{x:0,z:half+6,y:.04,yaw:0},
-    reset(){for(const person of people){person.reset();person.group.visible=true;}lamp.intensity=0;},
-    dispose(){lamp.dispose();land?.dispose();release(group);}};
+    reset(){fires?.reset();air?.reset();for(const person of people){person.reset();person.group.visible=true;}feet?.();lamp.intensity=0;},
+    dispose(){fires?.dispose();lamp.dispose();land?.dispose();release(group);}};
 }

@@ -36,7 +36,10 @@ test('bounded playtest requires an assertion and rejects arbitrary commands',()=
 test('author tools keep browser execution and note changes opt in',async t=>{
   const dir=join(mkdtempSync(join(tmpdir(),'studio-author-')),'island');
   init(dir,'adventure');
-  assert.doesNotMatch(focus(dir),/unverified/);
+  // Reusing notes from a different toolkit must never assert fresh validation.
+  const original=JSON.parse(readFileSync('games/bridge-keeper/studio.json','utf8'));
+  const copy=JSON.parse(readFileSync(join(dir,'studio.json'),'utf8'));
+  assert.equal(focus(dir).includes('unverified'),original.version!==copy.version);
   assert.ok(validate(dir).valid);
   routeSchema.parse(JSON.parse(readFileSync(join(dir,'playtest.json'))));
   for(const enabled of [false,true]){
