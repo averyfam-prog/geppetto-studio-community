@@ -17,7 +17,15 @@ Use the host's own controls within the agreed limits. Keep one editor per file. 
 - Solo. One AI outlines the loop as producer, writes QA checks before coding, implements as gameplay engineer and rechecks the integrated build. Lowest cost. Call this self-review.
 - Small. A producer integrates, a gameplay engineer implements, and independent QA tests. Good for one feature. The tester gets the original player brief before seeing any patch.
 - Full. Add creative direction and architecture before dividing world, gameplay and character work. Visual inspection and playability review join independent QA on the integrated build. Nine roles can work in waves. More handoffs and context, broader review.
-- Automatic. Prefer solo for fixes or lean budgets, full for expanded whole games and small otherwise. With unknown or unavailable delegation, one AI follows the selected responsibilities sequentially. Load extra roles only as needed.
+- Automatic. Start solo. Keep the same developer and request specific reviews as evidence emerges. With unknown or unavailable delegation one AI follows the selected responsibilities in sequence and labels all checks as self-review. Explicit solo, small and full choices stay fixed.
+
+## When to ask for help
+
+The host supplies current signals. Studio cannot see your test results automatically. After each test or repair, call team-setup again with unresolved signals only. Reuse active reviewers and close finished reviews. An empty list returns to solo. Honor the agreed limits and ask before expanding them.
+
+- Use repeated-failure after two unsuccessful attempts, regression when a passing check breaks, or independent-check for a required separate verdict. Give QA the original player brief before the patch. Keep QA until the failed case and a separate edge case are checked.
+- Use visual for clipping, contrast or framing concerns. Provide matched screenshots or measurements. Use playability for unclear controls, difficulty or long idle stretches. Provide input traces and timings. Reviewers suggest changes. The original developer checks API support and edits the game.
+- Lean stays solo. Balanced proposes up to two reviewers at once, expanded up to three. Prioritize QA, then visual inspection, then playability. Keep deferred checks visible and revisit them as capacity frees up. Only a game with an expanded budget and an explicit complex signal for multiple independent workstreams suggests a full team.
 
 ## Get one prompt
 
@@ -26,11 +34,13 @@ Open catalog.json and read the matching ID.md file here, or run these commands w
 ```text
 specialists
 specialist qa
-team-setup automatic --scope=game --budget=expanded --delegation=available
+team-setup automatic --scope=game --delegation=available
+team-setup automatic --scope=game --delegation=available --signals=regression,playability
+team-setup automatic --scope=game --budget=expanded --delegation=available --signals=complex
 team-setup small --delegation=unavailable
 ```
 
-MCP equivalents are studio_specialists, studio_specialist with {"id":"qa"} and studio_team_setup with {"team":"automatic","scope":"game","budget":"expanded","delegation":"available"}. Defaults are automatic, feature, balanced and unknown. A plan starts no workers and writes no files.
+MCP equivalents are studio_specialists, studio_specialist with {"id":"qa"} and studio_team_setup with {"team":"automatic","scope":"game","delegation":"available","signals":["regression","playability"]}. Defaults are automatic, feature, balanced and unknown. A plan starts no workers and writes no files.
 
 ## Handoff template
 

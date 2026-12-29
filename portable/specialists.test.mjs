@@ -29,14 +29,45 @@ test('solo preserves the intended responsibilities without claiming independent 
   assert.equal(teamSetup({team:'solo',delegation:'available'}).mode,'solo');
 });
 
-test('automatic scales by scope and budget and keeps QA separate',()=>{
-  for(const [scope,budget,mode] of [['fix','expanded','solo'],['game','lean','solo'],['game','balanced','small'],['feature','balanced','small'],['game','expanded','full']]){
-    const plan=teamSetup({scope,budget,delegation:'available'});
-    assert.equal(plan.mode,mode);
+const propose=(signals=[],options={})=>teamSetup({scope:'game',delegation:'available',signals,...options});
+test('automatic starts and returns solo and reserves full teams for complex games',()=>{
+  assert.equal(propose().mode,'solo');
+  assert.equal(propose([],{budget:'expanded'}).mode,'solo');
+  assert.equal(propose(['complex']).mode,'solo');
+  assert.equal(propose(['complex'],{scope:'feature',budget:'expanded'}).mode,'solo');
+  assert.equal(propose(['complex'],{budget:'expanded'}).assignments.length,9);
+  for(const team of ['small','solo','full'])assert.equal(propose(['regression'],{team}).mode,team);
+});
+
+test('automatic keeps one author and isolates only requested reviewers',()=>{
+  for(const signal of ['repeated-failure','independent-check','regression']){
+    const plan=propose([signal,'regression']);
+    assert.equal(plan.mode,'targeted');
     assert.equal(plan.proposalOnly,true);
-    assert.equal(plan.assignments.length,{solo:1,small:3,full:9}[mode]);
-    if(mode!=='solo')assert.deepEqual(plan.assignments.filter(a=>a.roles.includes('qa')),[{owner:'qa',roles:['qa']}]);
+    assert.deepEqual(plan.assignments,[{owner:'self',roles:['producer','gameplay-engineer']},{owner:'qa',roles:['qa']}]);
   }
+  for(const [signal,role] of [['visual','visual-inspector'],['playability','playability-reviewer']]){
+    const plan=propose([signal]);
+    assert.deepEqual(plan.assignments.map(a=>a.owner),['self',role]);
+    assert.match(plan.workflow.join(' '),/self-review/);
+  }
+  assert.equal(propose().assignments.length,1);
+});
+
+test('review priority, budget and isolation fallback are explicit',()=>{
+  const signals=['playability','visual','regression'];
+  const plan=propose(signals);
+  assert.deepEqual(plan.assignments.map(a=>a.owner),['self','qa','visual-inspector']);
+  assert.deepEqual(plan.deferred,['playability-reviewer']);
+  assert.equal(propose(signals,{budget:'expanded'}).assignments.length,4);
+  assert.equal(propose(signals,{budget:'lean'}).mode,'solo');
+  for(const delegation of ['unknown','unavailable']){
+    const p=propose(signals,{delegation});
+    assert.equal(p.mode,'solo');
+    assert(p.assignments[0].roles.includes('visual-inspector'));
+    assert.match(p.workflow.join(' '),/self-review/);
+  }
+  assert.throws(()=>propose(['other']));
 });
 
 test('launcher and planner agree and reject invalid options',()=>{
@@ -45,7 +76,9 @@ test('launcher and planner agree and reject invalid options',()=>{
   assert.equal(run('specialist','qa').trim(),specialist({id:'qa'}));
   assert.deepEqual(JSON.parse(run('team-setup','automatic','--scope=game','--delegation=available','--budget=expanded')),
     teamSetup({scope:'game',budget:'expanded',delegation:'available'}));
-  for(const args of [['solo','full'],['--budget=free'],['--launch'],['--delegation=true'],['manager']]){
+  assert.deepEqual(JSON.parse(run('team-setup','automatic','--scope=game','--delegation=available','--signals=visual,regression')),
+    propose(['visual','regression']));
+  for(const args of [['--signals=bogus'],['solo','full'],['--budget=free'],['--launch'],['--delegation=true'],['manager']]){
     assert.throws(()=>specialistCommand('team-setup',args));
   }
 });

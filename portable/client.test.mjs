@@ -22,7 +22,7 @@ test('read-only MCP session with cited retrieval',async t=>{
   assert.match(await call('studio_start'),/studio_team_setup/);
   assert.deepEqual(JSON.parse(await call('studio_specialists')),specialists());
   assert.equal(await call('studio_specialist',{id:'qa'}),specialist({id:'qa'}));
-  const request={scope:'game',budget:'expanded',delegation:'available'};
+  const request={scope:'game',budget:'balanced',delegation:'available',signals:['regression','playability']};
   assert.deepEqual(JSON.parse(await call('studio_team_setup',request)),teamSetup(request));
   assert.equal(JSON.parse(await call('studio_team_setup')).mode,'solo');
   assert((await client.callTool({name:'studio_specialist',arguments:{id:'../README'}})).isError);

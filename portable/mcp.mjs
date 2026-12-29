@@ -49,7 +49,7 @@ export async function serve(project,inspect=false,canPlan=false){
   const options=a=>[...(a.query?[a.query]:[]),...(a.limit?['--limit='+a.limit]:[]),...(a.seen?.length?['--seen='+a.seen.join(',')]:[])];
   tool('studio_specialists','List game specialist roles and IDs. Read only the prompt you need.',{},specialists);
   tool('studio_specialist','Read one portable Markdown role prompt by ID. Starts no agent.',roleSchema,specialist);
-  tool('studio_team_setup','Propose a team after checking host capabilities. Delegation means isolated workers are supported. Get user agreement before delegating. No agents are started.',teamSchema,teamSetup);
+  tool('studio_team_setup','Start solo. Replan with current signals to request targeted reviews. Full automatic teams require complex game scope and expanded budget. Delegation means isolated workers are supported. Confirm limits with the user. Starts no agents.',teamSchema,teamSetup);
   tool('studio_start','Start here for a concise game design, discovery and verification workflow.',{},()=>start);
   tool('studio_testing','Read the agent test guide. Learn how to observe state, reproduce input and verify repairs.',{},()=>
     readFileSync(join(root,'assets','TESTING.md'),'utf8'));

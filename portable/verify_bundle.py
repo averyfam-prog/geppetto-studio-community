@@ -35,6 +35,8 @@ roles=json.loads(run('specialists'))
 assert len(roles)==9 and 'replayCheck.verified' in run('specialist','qa')
 assert json.loads(run('team-setup','full'))['mode']=='solo'
 assert json.loads(run('team-setup','small','--delegation=available'))['mode']=='small'
+assert json.loads(run('team-setup','automatic','--delegation=available'))['mode']=='solo'
+assert json.loads(run('team-setup','automatic','--delegation=available','--signals=visual'))['mode']=='targeted'
 info=json.loads(run('brain','status'))['index']
 assert info['state']=='preindexed' and info['records']>100 and info['passages']>=info['records']
 for query,expected in [('Studio.equipment','api-2'),('pressure plate','recipes-0'),('tower defense','recipes-5')]:
