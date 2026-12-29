@@ -2,7 +2,7 @@
 
 Extract the full desktop ZIP into a writable folder. On Windows use .\studio.cmd in PowerShell. On macOS and Linux use ./studio. In a source checkout use node portable/studio.mjs after following portable/BUILD.md.
 
-For optional team help see [Game specialists](specialists/README.md). Ask your AI to check its host, propose a team and agree on costs before delegating. Solo works too.
+[Game specialists](specialists/README.md) defaults to Automatic. Start with one developer. After tests, pass current issues to team-setup or studio_team_setup. Check host capabilities and agree on costs and access before delegating. Without separate workers, label checks as self-review.
 
 Give your agent this request.
 

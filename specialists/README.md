@@ -17,7 +17,7 @@ Use the host's own controls within the agreed limits. Keep one editor per file. 
 - Solo. One AI outlines the loop as producer, writes QA checks before coding, implements as gameplay engineer and rechecks the integrated build. Lowest cost. Call this self-review.
 - Small. A producer integrates, a gameplay engineer implements, and independent QA tests. Good for one feature. The tester gets the original player brief before seeing any patch.
 - Full. Add creative direction and architecture before dividing world, gameplay and character work. Visual inspection and playability review join independent QA on the integrated build. Nine roles can work in waves. More handoffs and context, broader review.
-- Automatic. Start solo. Keep the same developer and request specific reviews as evidence emerges. With unknown or unavailable delegation one AI follows the selected responsibilities in sequence and labels all checks as self-review. Explicit solo, small and full choices stay fixed.
+- Automatic (default). Start solo. Keep the same developer and request specific reviews as evidence emerges. With unknown or unavailable delegation one AI follows the selected responsibilities in sequence and labels all checks as self-review. Explicit solo, small and full choices stay fixed.
 
 ## When to ask for help
 

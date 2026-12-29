@@ -1,7 +1,5 @@
 # Geppetto Studio
 
-In this checkout, try [Game specialists](specialists/README.md) for solo workflows, team planning and independent QA.
-
 **Install with your coding agent** — Copy this prompt into an agent that can run commands on your computer.
 
 ```text
@@ -12,7 +10,11 @@ Geppetto Studio is for people who want to make games with an AI coding agent, es
 
 Studio is **agent-first**. Your agent drives a toolkit that handles rendering, procedural worlds, controls, audio and packaging. That leaves more of the conversation for game design. If steering a boat feels too abrupt, ask your agent to soften the turns, keep the course the same and give you both versions to compare.
 
-## New in v0.27.0
+## New in v0.28.0
+
+[Game specialists](specialists/README.md) gives your AI nine role prompts and a read-only team planner. **Automatic is the default.** Start with one developer and ask for focused reviews when tests fail repeatedly, controls are confusing or visuals need attention. Your AI host handles delegation with your agreement. Solo, small and full teams are also available.
+
+## Campaigns and testing
 
 Build [multi-zone campaigns](portable/CAMPAIGNS.md) that load one area at a time, or use [Journey](assets/JOURNEY.md) to describe objectives, puzzles, travel and checkpoints in JSON. Give your AI a [browser test harness](assets/TESTING.md) to reproduce a defect, check scene measurements and compare screenshots after a repair. Run these checks locally without a vision model.
 

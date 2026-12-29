@@ -35,7 +35,11 @@ roles=json.loads(run('specialists'))
 assert len(roles)==9 and 'replayCheck.verified' in run('specialist','qa')
 assert json.loads(run('team-setup','full'))['mode']=='solo'
 assert json.loads(run('team-setup','small','--delegation=available'))['mode']=='small'
-assert json.loads(run('team-setup','automatic','--delegation=available'))['mode']=='solo'
+default_plan=json.loads(run('team-setup','--delegation=available'))
+assert default_plan['team']=='automatic' and default_plan['mode']=='solo'
+assert json.loads(run('team-setup','--delegation=available','--signals=regression'))['assignments'][1]['owner']=='qa'
+for guide in ('START-HERE.md','skills/geppetto-studio/SKILL.md','specialists/README.md'):
+    assert 'Automatic' in (root/guide).read_text('utf8')
 assert json.loads(run('team-setup','automatic','--delegation=available','--signals=visual'))['mode']=='targeted'
 info=json.loads(run('brain','status'))['index']
 assert info['state']=='preindexed' and info['records']>100 and info['passages']>=info['records']
