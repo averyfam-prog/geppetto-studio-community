@@ -20,6 +20,9 @@ try{
       console.log(JSON.stringify(output,null,2));
       if(output.valid===false)process.exitCode=1;
     }
+  }else if(command==='journey'){
+    const {journeyCommand}=await import('./journey-test.mjs');
+    console.log(JSON.stringify(await journeyCommand(...args),null,2));
   }else if(command==='focus'){
     console.log((await import('./focus.mjs')).focus(...args));
   }else if(command==='start'){
@@ -69,6 +72,6 @@ try{
     console.log(JSON.stringify(report,null,2));
     if(!report.ready)process.exitCode=1;
   }else if(command==='--version')console.log(version);
-  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect] [--plan]] | mcp [DIR [--inspect] [--plan]] | publish-lan PROJECT LIBRARY | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [village|drive|world|wrenlow|characters|workshop|playground|adventure|campaign] | recipe [topic] | api [method] | plan DIR | validate DIR | review DIR | playtest DIR | focus DIR [topic] [--lines=N-M] [--seen=ids] [--limit=N] | build DIR | test DIR | export DIR FILE.zip');
+  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect] [--plan]] | mcp [DIR [--inspect] [--plan]] | publish-lan PROJECT LIBRARY | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [village|drive|world|wrenlow|characters|workshop|playground|adventure|campaign|journey] | journey check|test|zone|replace|restore DIR [ARGS] | recipe [topic] | api [method] | plan DIR | validate DIR | review DIR | playtest DIR | focus DIR [topic] [--lines=N-M] [--seen=ids] [--limit=N] | build DIR | test DIR | export DIR FILE.zip');
   else throw Error('Unknown command. Try --help.');
 }catch(error){console.error(error.message);process.exitCode=1;}

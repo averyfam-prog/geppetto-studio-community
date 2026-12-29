@@ -2,6 +2,7 @@ import {readFileSync,writeFileSync,lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {Script} from 'node:vm';
 import {createHash,randomUUID} from 'node:crypto';
+import {compileJourney} from './journey.mjs';
 import {z} from 'zod';
 
 const id=z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
@@ -9,8 +10,13 @@ const schema=z.object({
   id, start:id, zones:z.array(z.object({id,chapter:id,seed:z.number().int().min(0).max(4294967295)}).strict()).min(1)
 }).strict();
 
-export function campaignFiles(folder){
+export function campaignFiles(folder,journey=false){
   const config=schema.parse(JSON.parse(readFileSync(join(folder,'campaign.json'),'utf8')));
+  if(journey){
+    const {scripts,runtime}=compileJourney(folder,config);
+    const digest=createHash('sha256').update(JSON.stringify(scripts)).digest('hex');
+    return {scripts,bootstrap:'\n// Zone digest '+digest+'\n'+runtime+';('+launch.toString()+')('+JSON.stringify(config)+');'};
+  }
   const ids=new Set(config.zones.map(zone=>zone.id));
   if(ids.size!==config.zones.length||!ids.has(config.start))throw Error('Use unique zone IDs and a valid start zone');
   const scripts={};
@@ -21,6 +27,8 @@ export function campaignFiles(folder){
     if(!lstatSync(path).isFile())throw Error('Expected a regular file '+name);
     const source=readFileSync(path,'utf8');
     new Script(source,{filename:name});
+    if(/\bStudio\.(travel|checkpoint|restart)\s*\(/.test(source.replace(/\/\/[^\n]*/g,'')))
+      throw Error(name+' uses a campaign operation on Studio. Call campaign.travel, checkpoint or restart on the builder context.');
     scripts[name]=source;
     hash.update(JSON.stringify([name,source]));
   }

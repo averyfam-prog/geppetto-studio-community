@@ -67,7 +67,7 @@ export async function preview({folders,port=0,watch=true}){
   function stamp(folder){
     let zones;
     try{zones=zoneFiles(folder);}catch{return 'missing';}
-    return ['entry.js','studio.json','campaign.json',...zones].map(name=>{
+    return ['entry.js','studio.json','campaign.json','journey.json',...zones].map(name=>{
       try{const s=statSync(join(folder,name));return name+':'+s.mtimeMs+':'+s.size;}
       catch{return 'missing';}
     }).join('/');

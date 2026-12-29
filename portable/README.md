@@ -4,6 +4,8 @@ Download the ZIP for your operating system and CPU. Choose x64 for Intel or AMD,
 
 For multi-zone projects in this source checkout see [Campaigns](CAMPAIGNS.md). Try `init DIR campaign` for a three-zone loading study.
 
+For data-driven campaigns use `init DIR journey`, then `journey check DIR` and `journey test DIR`. See [Journey authoring](../assets/JOURNEY.md) for controls, checkpoints and recovery.
+
 ## First game with an AI assistant
 
 Read [START-HERE.md](../START-HERE.md). The bundled skill works with any agent that can read files. MCP clients can call studio_start. Try `init island adventure`, `validate island`, `playtest island` and `preview island` with the launcher. The local library includes Wrenlow, Physics Playground and The Bridge Keeper's Debt.

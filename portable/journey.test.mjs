@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,writeFileSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {init,build} from './project.mjs';
+import {readJourney,validateJourney,saveJourney,digest,revise} from './journey.mjs';
+import {encounter} from './journey-runtime.mjs';
+import {traceZone} from './journey-test.mjs';
+
+const sample=()=>({title:'Study',cloak:'#ab3040',start:'a',zones:[
+  {id:'a',title:'A',seed:13,mode:'walk',biome:'grove',next:'b',hazards:[],
+    goals:[{kind:'strike',label:'Tag',x:1,d:8,hits:2,gives:'token'}]},
+  {id:'b',title:'B',seed:7,mode:'sail',biome:'coast',next:null,hazards:[{x:0,d:9}],
+    goals:[{kind:'gate',x:0,d:24,label:'Cross',needs:'token'}]}]});
+function setup(){
+  const folder=join(mkdtempSync(join(tmpdir(),'journey-')),'project');
+  init(folder,'journey');saveJourney(folder,sample());return folder;
+}
+
+test('diagnose missing item, destination, overlap, cycle and unreachable area',()=>{
+  for(const [mutate,re] of [
+    ([a])=>a.goals[0].needs='token',
+    ([a])=>a.next='unbuilt',
+    ([a])=>a.goals.push(a.goals[0]),
+    ([a,b])=>b.next='a',
+    ([a])=>a.next=null
+  ].map((fn,i)=>[fn,[/unavailable/,/Missing destination/,/separate/,/Cycle/,/Unreachable/][i]])){
+    const doc=sample();mutate(doc.zones);assert.throws(()=>validateJourney(doc),re);
+  }
+});
+
+test('hazards route around blocked lane and missing item fails at gate',()=>{
+  const [a,b]=sample().zones;
+  assert.throws(()=>traceZone(b),/Missing token/);
+  const trace=traceZone(b,traceZone(a).items);
+  assert.ok(trace.actions.some(x=>x.keys.includes('ArrowLeft')||x.keys.includes('ArrowRight')));
+});
+
+test('restoring a defeated encounter preserves reward and position',()=>{
+  const c={local:{},player:{},checkpoint(){}};
+  const zone=sample().zones[0],game=encounter(zone,c);
+  for(let i=0;i<150;i++)game.step(new Set(['ArrowUp','Space']));
+  assert.equal(game.state.cleared,true);
+  const restored=encounter(zone,structuredClone({...c,checkpoint:null}));
+  assert.deepEqual(restored.state.bag,['token']);
+  assert.equal(restored.state.d,game.state.d);
+  assert.equal(restored.target(),null);
+});
+
+test('course rejects absent height and detects missed plane only at crossing',()=>{
+  const doc=sample(),b=doc.zones[1];b.mode='glide';b.hazards=[];
+  assert.throws(()=>validateJourney(doc),/h required/);
+  b.goals[0].h=12;validateJourney(doc);
+  const game=encounter(b,{player:{},local:{}});
+  game.step(new Set(['ArrowUp']));
+  assert.equal(game.state.failed,'');
+  for(let i=0;i<200;i++)game.step(new Set());
+  assert.match(game.state.failed,/Missed/);
+  assert.ok(traceZone(b,['token']).actions.length);
+});
+
+test('snapshot recovery, stale writer and separate compiled scripts',()=>{
+  const f=setup(),data=readJourney(f);
+  const rev=saveJourney(f,data,'journey.verified.json');
+  const next=revise(f,rev,{...data.zones[0],title:'Edited'});
+  assert.throws(()=>revise(f,rev),/Stale/);
+  assert.equal(revise(f,next),rev);
+  const out=build(f).directory;
+  assert.ok(readFileSync(join(out,'zone-a.js'),'utf8').includes('strike'));
+  assert.ok(!readFileSync(join(out,'zone-b.js'),'utf8').includes('strike'));
+});
+
+test('bad author method reported in the zone',()=>{
+  const f=join(mkdtempSync(join(tmpdir(),'journey-')),'game');
+  init(f,'campaign');
+  writeFileSync(join(f,'zone-forest.js'),"Studio.travel('next')");
+  assert.throws(()=>build(f),/zone-forest.js uses a campaign/);
+});

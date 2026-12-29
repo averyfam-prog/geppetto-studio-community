@@ -1,0 +1,19 @@
+# Journey authoring
+
+Use Studio init DIR journey for an ordered campaign with generated environments and keyboard controls. Author only journey.json. No JavaScript or imports required. The renderer and test runner use the same fixed tick rules.
+
+## Journey schema
+
+Return one JSON object with title (string), cloak ("#rrggbb"), start (first zone id), zones (array). Each zone has id (lowercase slug), title, seed (unsigned integer), mode ("walk", "glide" or "sail"), biome ("grove", "alpine", "coast" or "dusk"), goals (ordered array), hazards (optional array of {x,d}), next (following zone id, null at victory). No other fields. Use unique IDs. All zones must form one chain.
+
+Every goal has kind, label (brief player instruction), x (lateral -8 to 8), d (forward distance 1 to 2000). Include h (height 2 to 14) only for glide, on every gliding goal. Optional color "#rrggbb", gives (item slug), needs (required earlier item slug). Kinds are "touch" for a waypoint, "use" for Space interaction, "strike" for a patrolling enemy with optional hits (1 to 8), "ring" or "gate" for crossing a target. Only walk supports use and strike. Walk goals must be at least 2.5 apart. Label the actions clearly. A sequence puzzle is an ordered series of different colored targets. Give rewards when the corresponding objective completes.
+
+## Reachability and checkpoints
+
+Start x=0 d=0 h=6. Walk at 4.8 units/second with arrows. Glide advances at 7.8 and sail at 6.6 units/second after Up. Left and Right steer, Up and Down adjust flight height. On moving courses use increasing d with gaps at least 20, including from spawn. Allow time for the player to steer. Keep hazards spaced out, at least 3 from goals and away from spawn. Hazards are solid columns at any altitude. R retries the saved checkpoint. Enter advances a completed chapter or replays after victory.
+
+Run journey check DIR before journey test DIR. The latter executes trusted project code in a browser. It writes inputs, screenshots and a player archive in a fresh build directory. Verify restored objectives, item prerequisites, failure and replay. A steering search failure is a diagnostic, not proof a route is impossible. Keep prior browser saves separate when changing objective order.
+
+## Focused repairs
+
+Use journey zone DIR ID to read one zone and the current revision. Use journey replace DIR REVISION FILE with a corrected zone JSON object, then repeat the checks. Use journey restore DIR REVISION to recover the most recent passing journey.json in this project. Version history covers the journey document only. Review custom entry.js changes separately.
