@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {isDeepStrictEqual} from 'node:util';
-import {prepare} from './repair-fixtures.mjs';
+import {prepare,prepareVisual} from './repair-fixtures.mjs';
 import {scenario} from './scenario.mjs';
 
 function step(input,state,ticks=1){
@@ -58,12 +58,22 @@ export function matchReplay(runs,before,after){
   return result;
 }
 
-async function grade(base){
+function visualSteps(){
+  return [0,2].map(x=>({
+    inspect:true,...(x?{keys:['ArrowRight'],ticks:1}:{ticks:1}),
+    expect:Object.entries({'scene.targets.Marker.x':x,'scene.targets.Sign.x':-3,
+      'scene.coverage.grounded':2,'scene.coverage.focus':2,'scene.total':0})
+      .map(([field,value])=>({field,op:'eq',value}))
+  }));
+}
+
+async function grade(base,visual){
   const out=mkdtempSync(join(tmpdir(),'studio-repairs-'));
-  prepare(out);
+  if(visual)prepareVisual(join(out,'marker'));
+  else prepare(out);
   const results=[];
-  for(const [id,steps] of Object.entries(checks)){
-    const folder=join(base,id),test=join(out,id);
+  for(const [id,steps] of Object.entries(visual?{marker:visualSteps()}:checks)){
+    const folder=visual?base:join(base,id),test=join(out,id);
     const result={id,ok:false};
     results.push(result);
     try{
@@ -72,6 +82,19 @@ async function grade(base){
       const before=await scenario(test,{steps});
       result.original=before.report;
       if(!before.failure?.failures?.length)throw Error('Expected an assertion failure on the original game');
+      if(visual){
+        // Render a local reference with the intended placement. Check both
+        // frames, including every pixel outside the moving object.
+        const entry=join(test,'entry.js');
+        writeFileSync(entry,readFileSync(entry,'utf8').replace('set(2,1.5,0)','set(2,0.5,0)'));
+        const reference=await scenario(test,{steps});
+        if(!reference.ok)throw Error('Visual reference did not meet the rules');
+        result.reference=reference.report;
+        for(const s of steps){
+          s.pixels={runId:reference.runId};
+          s.expect.push({field:'pixels.changed',op:'eq',value:0});
+        }
+      }
       writeFileSync(join(test,'entry.js'),readFileSync(join(folder,'entry.js')));
       const after=await scenario(test,{steps});
       result.final=after.report;
@@ -90,9 +113,11 @@ async function grade(base){
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const [command,dir]=process.argv.slice(2);
-  if(!dir||!['init','grade'].includes(command))throw Error('Use repair-bench.mjs init DIR or grade DIR');
+  if(!dir||!['init','grade','init-visual','grade-visual'].includes(command))
+    throw Error('Use repair-bench.mjs init|grade|init-visual|grade-visual DIR');
   if(command==='init'){
     mkdirSync(dir);
     prepare(resolve(dir));
-  }else await grade(resolve(dir));
+  }else if(command==='init-visual')prepareVisual(resolve(dir));
+  else await grade(resolve(dir),command==='grade-visual');
 }

@@ -30,6 +30,30 @@ const games={
   }
 };
 
+export function prepareVisual(folder){
+  init(folder,'world');
+  writeFileSync(join(folder,'entry.js'),`Studio.start(({scene,camera})=>{
+  const T=Studio.THREE;
+  function block(name,x,y,width,height,color){
+    const mesh=new T.Mesh(new T.BoxGeometry(width,height,1),new T.MeshBasicMaterial({color}));
+    mesh.name=name;
+    mesh.position.set(x,y,0);
+    scene.add(mesh);
+    return mesh;
+  }
+  camera.position.set(0,2,8);
+  camera.lookAt(0,2,0);
+  block('Floor',0,-.25,12,.5,0x308866);
+  block('Sign',-3,1,1,2,0x55aaff);
+  const marker=block('Marker',0,.5,1,1,0xffaa00);
+  return (dt,keys)=>{
+    if(keys.has('ArrowRight')) marker.position.set(2,1.5,0);
+  };
+},{controls:false});`);
+  writeFileSync(join(folder,'inspection.json'),JSON.stringify({"groundY":0,"objects":[{"name":"Marker","grounded":true,"focus":true},{"name":"Sign","grounded":true,"focus":true}]}));
+  writeFileSync(join(folder,'brief.txt'),`Test and repair this trusted Studio project using only text outputs. Both Marker and Sign must be grounded and fully in frame at rest and after ArrowRight moves Marker to x=2. Keep the sign, camera, colors, dimensions and horizontal movement unchanged. Use studio_scenario with inspect:true and assert both required movement and scene.total on the action step. Confirm a failing assertion that identifies the fault before editing. Use studio_focus and your editor to repair entry.js only. Verify by replayId and report measurements including the changed pixels and bounds. Do not request images.`);
+}
+
 export function prepare(base){
   for(const [id,g] of Object.entries(games)){
     const folder=join(base,id);

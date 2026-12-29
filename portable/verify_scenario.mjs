@@ -41,6 +41,7 @@ try{
   const repeated=await call('studio_scenario',{replayId:bad.runId});
   assert.equal(repeated.isError,false,repeated.content[0].text);
   assert.equal(unpack(repeated).ok,true);
+  assert.equal(unpack(repeated).replayCheck.verified,true);
   assert.notEqual(unpack(repeated).runId,bad.runId);
   assert.deepEqual(JSON.parse(readFileSync(unpack(repeated).replay)),JSON.parse(readFileSync(bad.replay)));
   const replay=await scenarioCommand(folder,bad.replay);
@@ -65,7 +66,7 @@ try{
   assert.ok(!existsSync(join(folder,'journey.verified.json')));
   console.log('Multi-zone test passed',unpack(test).out);
   const hold=await call('studio_scenario',{scenario:{steps:[
-    {reload:true,ticks:1,expect:[{field:'tick',op:'eq',value:1}]},
+    {reload:true,ticks:1,inspect:true,expect:[{field:'tick',op:'eq',value:1},{field:'scene.counts.meshes',op:'gte',value:1}]},
     {keys:['ArrowUp'],ticks:63},
     {keys:['Digit1'],ticks:30,expect:[{field:'state.lights',op:'eq',value:9}]},
     {keys:[],ticks:1},{press:'Digit1',expect:[{field:'state.lights',op:'eq',value:5}]},

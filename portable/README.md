@@ -12,7 +12,7 @@ Optionally place a reviewer-owned brief.json beside journey.json before testing.
 
 ## Testing with any agent
 
-Start with [the test harness guide](../assets/TESTING.md). Use `scenario DIR [FILE.json]` to replay input, inspect state and collect screenshots. MCP clients can read studio_testing without a project. For trusted projects connect DIR --inspect adds studio_scenario and studio_journey_test. The latter exports a passing build without updating the editable Journey snapshot. Use studio_journey_check without browser execution. No agent profile changes are needed to use the CLI.
+Start with [the test harness guide](../assets/TESTING.md). Use `scenario DIR [FILE.json|RUN_ID]` to replay input, inspect state and collect screenshots. MCP clients can read studio_testing without a project. For trusted projects connect DIR --inspect adds studio_scenario and studio_journey_test. The latter exports a passing build without updating the editable Journey snapshot. Use studio_journey_check without browser execution. No agent profile changes are needed to use the CLI.
 
 ## First game with an AI assistant
 

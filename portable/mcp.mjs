@@ -52,7 +52,7 @@ export async function serve(project,inspect=false,canPlan=false){
   tool('studio_recipe','Get a tested gameplay function, dependencies and examples. Omit query for the list.',{query:query.query.optional()},a=>lookup('recipes',a.query));
   tool('studio_api','Look up an exact Studio API card or guide passage.',query,a=>lookup('api',a.query));
   tool('studio_info','Show toolkit release, starter names and CLI commands.',{},()=>({
-    version,first:'Call studio_start',templates:Object.keys(templates),commands:['init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','validate DIR','review DIR','playtest DIR','scenario DIR [FILE.json]','journey test DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
+    version,first:'Call studio_start',templates:Object.keys(templates),commands:['init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','validate DIR','review DIR','playtest DIR','scenario DIR [FILE.json|RUN_ID]','journey test DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
   }));
   tool('studio_context','Look up toolkit usage by method or topic. Pass prior seen IDs to omit duplicates.',{...query,...help},a=>guide(options(a)));
   tool('studio_assets','Find up to five matching parametric asset cards.',query,({query})=>search(catalog(),query,5).map(item=>card(item)));
@@ -115,7 +115,7 @@ export async function serve(project,inspect=false,canPlan=false){
     },false);
     if(inspect){
       const {scenarioSchema,scenario,replayScenario}=await import('./scenario.mjs');
-      tool('studio_scenario','Run an isolated, fixed-tick browser scenario in this trusted project. Read ok, failure and last. Use {"press":"Space"} for a discrete press with release. Consecutive keys holds have no release tick. Wait with {"ticks":1}. Example step {"keys":["ArrowRight"],"ticks":60,"expect":[{"field":"state.x","op":"gte","value":1}]}. After editing, pass replayId with the earlier runId alone to repeat the exact test. Assert only stated rules. Preserve unspecified behavior. See studio_testing. Omit both for scenario.json. image returns the last screenshot.',{
+      tool('studio_scenario','Run an isolated, fixed-tick browser scenario in this trusted project. Read ok, failure and last. For visual checks set inspect:true on a step. Assert scene.total eq 0 plus required motion via scene.targets.NAME.x (world bounds center). Check scene.coverage. Replay reports pixels.changed, bounds and scene.changes. Require replayCheck.verified for a repair. See studio_testing for regions. Use {"press":"Space"} for a discrete press with release. Consecutive keys holds have no release tick. Wait with {"ticks":1}. Example step {"keys":["ArrowRight"],"ticks":60,"expect":[{"field":"state.x","op":"gte","value":1}]}. After editing, pass replayId with the earlier runId alone to repeat the exact test. Assert only stated rules. Preserve unspecified behavior. See studio_testing. Omit both for scenario.json. image returns the last screenshot.',{
         scenario:scenarioSchema.optional(),replayId:z.string().regex(/^run-[a-zA-Z0-9_-]{6}$/).optional(),image:z.boolean().optional()
       },({scenario:spec,replayId})=>{
         checkProject();

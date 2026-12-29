@@ -11,6 +11,10 @@ Use a trusted local checkout with dependencies installed and a WebGPU browser. T
 
 Keep session outcomes and interventions alongside the score. Inspect any remaining failed assertions for incorrect assumptions. The grader trusts the project history and observable state. It cannot determine whether the agent had assistance, tampered with reports or made a game enjoyable.
 
+### Evaluate a visual repair
+
+Use `node portable/repair-bench.mjs init-visual DIR` for a new standalone project, give a fresh text-only agent its brief and the same limited editor and Studio connection, then run `node portable/repair-bench.mjs grade-visual DIR`. The grader checks both a stationary and a moving frame against a separately rendered local reference. Run `node portable/verify_visual.mjs` for a browser regression without an agent.
+
 ## Build desktop bundles
 
 These instructions are for maintainers. Game authors use the [desktop guide](README.md). The compiled runtimes are release assets and stay out of Git. Build in a clean source checkout with Python 3.11+, Node, npm, curl and Git. Use an empty output folder. Build the included ABrain source with pip and setuptools 77 or newer. Do not include a developer environment in the distribution.

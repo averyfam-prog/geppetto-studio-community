@@ -29,6 +29,36 @@ A step can hold keys together for ticks, wait with ticks alone, tap [x,y], press
 
 Assert fields text, stage, tick, seed, zone or state using dotted paths such as state.bag or state.player.x. Comparisons are eq, contains, excludes, gte and lte. Missing fields always fail. Keys include arrows such as ArrowUp, KeyA to KeyZ, Digit0 to Digit9, Enter, Space and ShiftLeft or ShiftRight. Optionally expose a synchronous window.statusGame() returning a small JSON object of observable facts. Avoid secrets. HUD text and screenshots need no hook.
 
+## Visual repairs without a vision model
+
+Use scene measurements to test a layout rule and screenshots to check for changes outside the repair. Both run locally. Give the relevant Three.js objects unique names in the game. Put the following in inspection.json for an example with two objects on a flat floor at height zero. See portable/INSPECTION.md for terrain, paths, collision checks and budgets.
+
+```json
+{"groundY":0,"objects":[
+  {"name":"Marker","grounded":true,"focus":true},
+  {"name":"Sign","grounded":true,"focus":true}
+]}
+```
+
+Run studio_scenario with the following scenario if ArrowRight should move Marker to x=2. Assert the intended movement as well as the absence of warnings. A stationary object can pass a grounding check.
+
+```json
+{"seed":42,"steps":[
+  {"inspect":true,"keys":["ArrowRight"],"ticks":1,"expect":[
+    {"field":"scene.coverage.grounded","op":"eq","value":2},
+    {"field":"scene.coverage.focus","op":"eq","value":2},
+    {"field":"scene.targets.Marker.x","op":"eq","value":2},
+    {"field":"scene.total","op":"eq","value":0}
+  ]}
+]}
+```
+
+Each inspected step captures a PNG. Read last.scene or individual observations in report.json. Positions are world-space bounding box centers rounded to three decimals. Check gap, grounded and framed when those tests are configured. Framing checks the camera volume and cannot establish occlusion. Zero coverage offers no evidence. For other known warnings, assert the target property or use scene.codes with excludes instead of requiring a clean scene. Step timing and seed come from the scenario.
+
+Replay the original failing run after the edit. The CLI also accepts `scenario DIR run-ABC123`. Look for replayCheck.verified. This confirms a failed assertion became a pass with a changed build and the same saved test. It cannot establish that the assertion tested the right behavior. An inspected replay also reports scene.changes and pixels.changed with a bounding rectangle in pixels [left, top, width, height] or null for no change. Changes alone do not indicate improvement.
+
+To protect a region, add `"pixels":{"runId":"run-ABC123","region":[0,0,550,640],"tolerance":8}` to an action step and assert `{"field":"pixels.changed","op":"eq","value":0}`. Use an actual saved run with a screenshot at the same step. An explicit reference takes priority over automatic replay comparison. Omit region for the whole viewport. A pixel counts if any RGB channel changes by more than the tolerance (default 8). Alpha is ignored. Use the same viewport, seed, zone, tick and input sequence. Keep the browser, fonts and machine consistent. Animations outside the fixed simulation may vary. No screenshot is sent to the agent unless image is requested.
+
 ## Repair loop
 
 Before editing, confirm that ok is false and failure.failures identifies the intended rule. An upper bound alone cannot prove that a target is reachable. If a score should reach 10, assert equality to 10. A check for at most 10 would also pass at 9. If the test passes on the broken build, strengthen it first. A browser error is not evidence of an assertion failure.

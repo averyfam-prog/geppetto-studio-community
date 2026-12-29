@@ -55,6 +55,7 @@ export function analyze(scene,camera,cfg,villages=[]){
   const eye=camera.getWorldPosition(new Vector3());
   const counts={meshes:0,inFrustum:0,instances:0,triangles:0,lights:0};
   const coverage={solids:0,grounded:0,focus:0,paths:0,doors:0,plots:0};
+  const targets=new Map();
   const issues=[],names=new Map(),boxes=new Map(),solids=[],grounds=[];
   const warn=(code,id,detail={})=>issues.push({code,id,...detail});
   let needsLight=false;
@@ -154,23 +155,29 @@ export function analyze(scene,camera,cfg,villages=[]){
     const box=new Box3();
     node.traverse(child=>{if(boxes.has(child))box.union(boxes.get(child));});
     if(!valid(box)){warn('noVisibleBounds',id);continue;}
+    const center=box.getCenter(new Vector3());
+    const target={x:round(center.x),y:round(center.y),z:round(center.z)};
+    targets.set(id,target);
     if(spec.focus){
       coverage.focus++;
       if(!frustum.intersectsBox(box))warn('outsideFrame',id);
       else if(frustum.planes.some(p=>p.distanceToPoint(new Vector3(
         p.normal.x>0?box.min.x:box.max.x,p.normal.y>0?box.min.y:box.max.y,p.normal.z>0?box.min.z:box.max.z))<0))
         warn('partiallyFramed',id);
+      target.framed=!issues.some(i=>i.id===id&&['outsideFrame','partiallyFramed'].includes(i.code));
     }
     if(spec.solid){
       solids.push({id,box});
       if(box.containsPoint(eye))warn('cameraInsideBounds',id);
     }
     if(spec.grounded){
-      const center=box.getCenter(new Vector3()),height=groundAt(center.x,center.z);
+      const height=groundAt(center.x,center.z);
       if(!Number.isFinite(height))warn('noGroundSample',id);
       else{
         coverage.grounded++;
         const gap=box.min.y-height-(spec.offset??0);
+        target.gap=round(gap);
+        target.grounded=Math.abs(gap)<=cfg.groundTolerance;
         if(Math.abs(gap)>cfg.groundTolerance)warn(gap>0?'floating':'buried',id,{gap:round(gap)});
       }
     }
@@ -194,5 +201,5 @@ export function analyze(scene,camera,cfg,villages=[]){
     const max=cfg.budgets[key];
     if(max!==undefined&&counts[key]>max)warn('overBudget',key,{actual:counts[key],max});
   }
-  return {counts,coverage,issues};
+  return {counts,coverage,issues,targets:Object.fromEntries(targets)};
 }
