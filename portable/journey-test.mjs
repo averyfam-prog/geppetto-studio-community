@@ -69,7 +69,20 @@ export function traceZone(zone,items=[]){
 }
 
 export async function verify(folder){
-  const data=readJourney(folder),revision=digest(data);
+  const requirements={};
+  const data=readJourney(folder,{requirements}),revision=digest(data);
+  if(requirements.minimumSeconds){
+    let ticks=0,items=[];
+    for(let id=data.start;id;){
+      const zone=data.zones.find(s=>s.id===id);
+      const trace=traceZone(zone,items);
+      items=trace.items;
+      ticks+=trace.actions.reduce((sum,a)=>sum+a.ticks,0);
+      id=zone.next;
+    }
+    if(ticks<60*requirements.minimumSeconds)
+      throw Error('Route lasts '+(ticks/60).toFixed(1)+' seconds. Need at least '+requirements.minimumSeconds+' seconds. Extend forward distances with meaningful objectives, allowing 6.6 units/second sailing.');
+  }
   const {directory}=build(folder),out=dirname(directory);
   const routes=new Map(Object.entries(readGame(directory)).map(([name,data])=>['/'+name,{data,type:name.split('.').pop()}]));
   const {chromium}=await import('playwright-core');

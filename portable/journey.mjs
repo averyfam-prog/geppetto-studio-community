@@ -63,7 +63,9 @@ const requirement=z.object({
   zone:count.optional(),mode:zone.shape.mode.optional(),biome:zone.shape.biome.optional(),
   hazards:count.optional(),goal:match.optional(),min:count.default(1),max:count.optional()
 }).strict();
-const contract=z.object({title:label.optional(),zones:count.optional(),rules:z.array(requirement).max(100)}).strict();
+const contract=z.object({title:label.optional(),zones:count.optional(),
+  requireSteering:z.array(z.number().int().min(1).max(200)).optional(),
+  minimumSeconds:z.number().positive().optional(),rules:z.array(requirement).max(100)}).strict();
 
 export function checkBrief(data,input){
   const spec=contract.parse(input);
@@ -72,6 +74,20 @@ export function checkBrief(data,input){
   if(spec.zones!==undefined&&spec.zones!==data.zones.length)problems.push('Expected '+spec.zones+' zones');
   const ordered=[],byId=new Map(data.zones.map(s=>[s.id,s]));
   for(let id=data.start;id!==null;id=byId.get(id).next)ordered.push(byId.get(id));
+  for(const number of spec.requireSteering??[]){
+    const s=ordered[number-1];
+    if(!s||s.mode!=='sail'){
+      problems.push('Expected a sailing course at zone '+number);
+      continue;
+    }
+    // Simulate only geometry. Missing cargo or deadlines cannot stand in for steering.
+    const goals=s.goals.map(({x,d,kind})=>({x,d,kind}));
+    const {state,step}=encounter({...s,goals},{player:{},local:{},checkpoint(){}});
+    const forward=new Set(['ArrowUp']);
+    const cap=Math.ceil(goals.at(-1).d/.11)+2;
+    for(let t=0;t<cap&&!state.failed&&!state.cleared;t++)step(forward);
+    if(!state.failed)problems.push(s.id+' can be completed by going straight. Place a rock at x=0 between targets or offset a waypoint by at least 4.');
+  }
   for(const {zone,mode,biome,hazards,goal,min,max} of spec.rules){
     const selected=ordered.filter((s,i)=>(zone===undefined||zone===i+1)&&(!mode||s.mode===mode)&&
       (!biome||s.biome===biome)&&(hazards===undefined||s.hazards.length>=hazards));
@@ -82,9 +98,10 @@ export function checkBrief(data,input){
       problems.push(JSON.stringify({zone,mode,biome,hazards,goal})+' expected '+min+'..'+(max??'any')+', found '+n);
   }
   if(problems.length)throw Error('Brief mismatch:\n'+problems.join('\n'));
+  return spec;
 }
 
-export function readJourney(folder,{review=true}={}){
+export function readJourney(folder,{review=true,requirements}={}){
   const file=join(folder,'journey.json'),stat=lstatSync(file);
   if(!stat.isFile()||stat.size>2000000)throw Error('Expected regular journey.json up to 2 MB');
   const data=validateJourney(JSON.parse(readFileSync(file,'utf8')));
@@ -92,7 +109,8 @@ export function readJourney(folder,{review=true}={}){
   const st=review&&lstatSync(brief,{throwIfNoEntry:false});
   if(st){
     if(!st.isFile()||st.size>65536)throw Error('Expected regular brief.json up to 64 KiB');
-    checkBrief(data,JSON.parse(readFileSync(brief,'utf8')));
+    const spec=checkBrief(data,JSON.parse(readFileSync(brief,'utf8')));
+    if(requirements)Object.assign(requirements,spec);
   }
   return data;
 }

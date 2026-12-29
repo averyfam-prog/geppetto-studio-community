@@ -129,6 +129,17 @@ test('brief mismatch allows a focused repair with revision checking',()=>{
   assert.equal(readJourney(f).zones[0].goals[0].seconds,12);
 });
 
+test('straight line control detects avoidable steering even when counts and deadlines look right',()=>{
+  const data=validateJourney(sample()),brief={requireSteering:[2],rules:[]};
+  checkBrief(data,brief);
+  data.zones[1].hazards[0].x=4;
+  data.zones[1].goals[0].seconds=1;
+  assert.throws(()=>checkBrief(data,brief),/going straight/);
+  data.zones[1].goals[0].x=5;
+  checkBrief(data,brief);
+  assert.throws(()=>checkBrief(data,{...brief,requireSteering:[1]}),/sailing/);
+});
+
 test('bad author method reported in the zone',()=>{
   const f=join(mkdtempSync(join(tmpdir(),'journey-')),'game');
   init(f,'campaign');
