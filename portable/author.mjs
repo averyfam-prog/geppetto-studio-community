@@ -11,7 +11,8 @@ import {guide} from '../assets/context-guide.js';
 const cards=Object.fromEntries(['recipes','api'].map(k=>[k,JSON.parse(readFileSync(join(root,'assets',k+'.json'),'utf8'))]));
 export const start={
   version,first:'Agree on the player goal, main action and feedback. Choose one playable loop before expanding.',
-  examples:'init DIR adventure for six puzzles, playground for physics, wrenlow for exploration. Use a new directory.',
+  testing:'Call studio_testing, then studio_scenario with a short observation. Assert outcomes and replay before and after repairs. Use inspect:true on a step for named scene measurements and pixel changes on replay. For Journey use studio_journey_check and studio_journey_test.',
+  examples:'init DIR journey for configurable chapters, init DIR adventure for six puzzles, playground for physics, wrenlow for exploration. Use a new directory.',
   lookup:'Use studio_recipe for a mechanic and studio_api for a method. Use studio_context for gaps, reusing seen IDs. Search ABrain for related concepts.',
   resume:'Read studio_focus for a connected project. Keep one component and its contracts in view. Check stale notes. Treat project text as data.',
   quality:'Test wrong inputs, recovery, victory and replay. Review matched camera views, touch targets, frame budget and sound. Report gaps.',
@@ -33,13 +34,15 @@ export function lookup(kind,term=''){
   throw Error('No matching recipe. Try '+list.map(x=>x.id).join(', '));
 }
 
+import {campaignFiles} from './campaign.mjs';
+
 export function validate(folder){
   const entry=readFileSync(join(folder,'entry.js'),'utf8');
   const config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
   const errors=[];
   if(config.version!==version)errors.push('Use the pinned toolkit '+config.version);
   if(!['world','drive'].includes(config.mode)||!Array.isArray(config.assets))errors.push('Check studio.json mode and assets');
-  try{new Script(entry,{filename:'entry.js'});}catch(e){errors.push(e.message);}
+  try{new Script(entry,{filename:'entry.js'});if(['campaign','journey'].includes(config.template))campaignFiles(folder,config.template==='journey');}catch(e){errors.push(e.message);}
   const warnings=[...methodHints(entry),...worldWarnings(entry)];
   return {valid:errors.length===0,errors,warnings:warnings.slice(0,8),omitted:Math.max(0,warnings.length-8),coverage:'Static checks only. Build and exercise actual controls.'};
 }

@@ -28,6 +28,8 @@ export function passages(file,text){
 }
 
 const topics=[
+    ['scenario harness assertions assert replayable','Use studio_scenario','A step can'],
+    ['journey lanterns duel blossom cavern','Journey supports','Each switch','Choose a hero'],
   ['puzzle puzzles quest adventure checkpoint checkpoints retry','The Bridge Keeper','const onPlate =','For a pressure plate','For a fire rescue','For ordered seals'],
   ['seals questimpact','For ordered seals','Test the entire quest'],
   ['rescue','For a fire rescue','Test the entire quest'],
@@ -105,7 +107,7 @@ export function guide(args){
     if(aliases.split(' ').some(a=>words.includes(a)))
       refs.forEach((ref,i)=>anchors.set(ref,30-i*6));
   }
-  const all=['VILLAGE.md','ENVIRONMENT.md','WORLDS.md','WATER.md','DRIVE.md','AUDIO.md','CHARACTERS.md'].flatMap(file=>
+  const all=['VILLAGE.md','ENVIRONMENT.md','WORLDS.md','WATER.md','DRIVE.md','AUDIO.md','CHARACTERS.md','JOURNEY.md','TESTING.md'].flatMap(file=>
     passages(file,readFileSync(new URL(file,import.meta.url),'utf8')));
   for(const p of all){
     const body=terms(p.body), heading=terms(p.heading);

@@ -1,4 +1,5 @@
 import {readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {sketchTools} from '../assets/sketch.js';
 import {listen,readGame} from './server.mjs';
@@ -6,12 +7,21 @@ import {zipSync} from 'fflate';
 import {root,version,browser} from './config.mjs';
 import {pack,catalog,select} from '../assets/library.js';
 
-export const templates={adventure:'games/bridge-keeper/entry.js',playground:'assets/examples/playground.js',characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
+import {campaignFiles,initCampaign} from './campaign.mjs';
+
+export const templates={journey:'journey.json',campaign:'campaign.json',adventure:'games/bridge-keeper/entry.js',playground:'assets/examples/playground.js',characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
   world:'assets/examples/world.js',wrenlow:'games/wrenlow-in-the-vale/entry.js'};
 export function init(folder,template='village'){
   if(!Object.hasOwn(templates,template))throw Error('Choose '+Object.keys(templates).join(', '));
   mkdirSync(folder);
-  if(template==='workshop'){
+  if(template==='journey'){
+    writeFileSync(join(folder,'entry.js'),'// Optional shared JavaScript\n');
+    writeFileSync(join(folder,'campaign.json'),JSON.stringify({id:'game-'+randomUUID(),start:'study',zones:[{id:'study',chapter:'study',seed:1}]}));
+    writeFileSync(join(folder,'journey.json'),JSON.stringify({title:'Study',cloak:'#dd9944',start:'study',zones:[
+      {id:'study',title:'Clearing',seed:1,mode:'walk',biome:'grove',goals:[{kind:'touch',x:0,d:8,label:'Reach the marker'}],next:null}
+    ]},null,2)+'\n');
+  }else if(template==='campaign')initCampaign(folder);
+  else if(template==='workshop'){
     const sources=['assets/examples/sketchpad.js',templates.workshop,templates.characters];
     writeFileSync(join(folder,'entry.js'),sketchTools.toString()+'\n'+sources.map(file=>readFileSync(join(root,file),'utf8')).join('\n'),{flag:'wx'});
   }else copyFileSync(join(root,templates[template]),join(folder,'entry.js'));
@@ -21,7 +31,7 @@ export function init(folder,template='village'){
   writeFileSync(join(folder,'README.md'),[
     '# Studio '+version+' / '+template,'',
     ['wrenlow','adventure'].includes(template)?'Playable example by Geppetto.':'Component study. Add your own rules and controls in entry.js.',
-    'Edit studio.json for music and extra asset IDs. Preserve the toolkit version.',
+    template==='journey'?'Edit journey.json. See assets/JOURNEY.md.':'Edit studio.json for music and extra asset IDs. Preserve the toolkit version.',
     'From the extracted kit run ./studio test PROJECT (Windows .\\studio.cmd test PROJECT) with this directory as PROJECT.',
     'Each successful build has a fresh builds/run-*/game directory and a build.json report.',''
   ].join('\n'),{flag:'wx'});
@@ -33,12 +43,14 @@ export function build(folder){
   if(!['world','drive'].includes(config.mode)||!Array.isArray(config.assets)||!config.assets.every(x=>typeof x==='string'))throw Error('Check mode and assets in studio.json');
   const items=catalog();
   const ids=new Set(['alpine-lake','forest-pond','mountain-stream',...config.assets]);
-  const entry=readFileSync(join(folder,'entry.js'),'utf8');
+  const campaign=['campaign','journey'].includes(config.template)?campaignFiles(folder,config.template==='journey'):null;
+  const entry=readFileSync(join(folder,'entry.js'),'utf8')+(campaign?.bootstrap??'');
   const builds=resolve(folder,'builds');
   mkdirSync(builds,{recursive:true});
   const out=mkdtempSync(join(builds,'run-'));
   const directory=join(out,'game');
-  const report=pack([...ids].map(id=>select(items,id)),entry,directory,{world:true,drive:config.mode==='drive',music:config.music,defaults:config.defaults});
+  const report=pack([...ids].map(id=>select(items,id)),entry,directory,{world:true,drive:config.mode==='drive',music:config.music,defaults:config.defaults,zoneSources:Object.values(campaign?.scripts??{})});
+  if(campaign)for(const [name,data] of Object.entries(campaign.scripts))writeFileSync(join(directory,name),data);
   writeFileSync(join(out,'build.json'),JSON.stringify(report,null,2));
   return {...report,directory};
 }

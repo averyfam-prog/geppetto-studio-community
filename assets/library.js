@@ -113,9 +113,9 @@ export function bundle(items,audio=false,music=null) {
     (audio?','+gameAudio.toString()+','+JSON.stringify(music):'')+');\n'+
     'if(typeof window!=="undefined" && !("Assets" in window)) Object.defineProperty(window,"Assets",{value:Assets,configurable:true});\n';
 }
-export function pack(items,entry,destination,{drive=false,world=drive,music=null,defaults=null}={}) {
+export function pack(items,entry,destination,{drive=false,world=drive,music=null,defaults=null,zoneSources=[]}={}) {
   const dir=resolve(destination);
-  const header=bundle(items,/\bAssets\s*\.\s*audio\b/.test(entry),music);
+  const header=bundle(items,/\bAssets\s*\.\s*audio\b/.test(entry)||zoneSources.some(s=>/\bAssets\s*\.\s*audio\b/.test(s)),music);
   const entrySHA256=createHash('sha256').update(entry).digest('hex');
   const settings=defaults?'Studio.defaults='+JSON.stringify(defaults)+';\n':'';
   const combined=header+settings+'\n// Studio entry SHA256 '+entrySHA256+'\n'+entry+'\n';

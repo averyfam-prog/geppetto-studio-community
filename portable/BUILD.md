@@ -1,5 +1,22 @@
 # Maintaining desktop bundles
 
+## Evaluate an AI repair workflow from source
+
+Use a trusted local checkout with dependencies installed and a WebGPU browser. These small fixtures evaluate logic repairs. Keep the grading code outside the agent workspace.
+
+1. Run `node portable/repair-bench.mjs init evidence/my-trial` in the checkout with a new trial directory under an existing parent.
+2. For each of gate, dock and beacon, start a fresh agent without prior memory. Use `node portable/studio.mjs connect evidence/my-trial/gate --inspect` with the appropriate folder. Supply the resulting MCP connection and a separate editor limited to that project's entry.js. Give the agent only its brief.txt and no hints. Keep every builds directory intact.
+3. After the sessions finish, review the source changes before executing them. Run `node portable/repair-bench.mjs grade evidence/my-trial` with the same toolkit version. This executes each project's entry.js in a separate copy and prints the location of score.json, reports and screenshots.
+4. A complete case requires an assertion failure on the original build, a later pass of the identical saved scenario on the final build, and passing separate behavioral checks. The grader checks build hashes and uses report modification times for order. Extra assertions belong in a separate run. Incomplete cases return exit code 1.
+
+Keep session outcomes and interventions alongside the score. Inspect any remaining failed assertions for incorrect assumptions. The grader trusts the project history and observable state. It cannot determine whether the agent had assistance, tampered with reports or made a game enjoyable.
+
+### Evaluate a visual repair
+
+Use `node portable/repair-bench.mjs init-visual DIR` for a new standalone project, give a fresh text-only agent its brief and the same limited editor and Studio connection, then run `node portable/repair-bench.mjs grade-visual DIR`. The grader checks both a stationary and a moving frame against a separately rendered local reference. Run `node portable/verify_visual.mjs` for a browser regression without an agent.
+
+## Build desktop bundles
+
 These instructions are for maintainers. Game authors use the [desktop guide](README.md). The compiled runtimes are release assets and stay out of Git. Build in a clean source checkout with Python 3.11+, Node, npm, curl and Git. Use an empty output folder. Build the included ABrain source with pip and setuptools 77 or newer. Do not include a developer environment in the distribution.
 
 1. Check the pinned source URLs and digests in runtimes.json against the [Node distribution](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) and [Python standalone release](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215). The model revision, MIT notice and file hashes are pinned in model.json. The esbuild archives use the npm lockfile's integrity values. When updating Python, update executable paths, packaging selectors and version documentation together.

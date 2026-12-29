@@ -21,8 +21,8 @@ def sections():
     # Keep legacy heading IDs for citations. Split long sections on paragraph
     # boundaries, preserving complete fenced examples and verbatim text.
     for name in ("VILLAGE", "ENVIRONMENT", "WORLDS", "WATER", "DRIVE", "AUDIO",
-                 "CONTROLS", "CHARACTERS", "DESIGN"):
-        source = f"assets/{name}.md"
+                 "CONTROLS", "CHARACTERS", "DESIGN", "JOURNEY", "TESTING", "CAMPAIGNS"):
+        source = f"portable/{name}.md" if name=="CAMPAIGNS" else f"assets/{name}.md"
         text = (ROOT / source).read_text(encoding="utf-8")
         for index, body in enumerate(re.split(r"(?m)(?=^#{1,4} )", text)):
             if not body.strip():

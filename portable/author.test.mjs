@@ -44,9 +44,12 @@ test('author tools keep browser execution and note changes opt in',async t=>{
     await client.connect(new StdioClientTransport(connection(dir,enabled,enabled).mcpServers.geppetto));
     t.after(()=>client.close());
     const names=(await client.listTools()).tools.map(t=>t.name);
-    for(const name of ['studio_inspect','studio_playtest','studio_save_plan'])assert.equal(names.includes(name),enabled);
+    for(const name of ['studio_inspect','studio_playtest','studio_save_plan','studio_scenario','studio_journey_test'])assert.equal(names.includes(name),enabled);
     const out=await client.callTool({name:'studio_focus',arguments:{lines:'246-267',query:'fire rescue',limit:800}});
     assert.match(out.content[0].text,/stageFourDone/);
+    const large=await client.callTool({name:'studio_focus',arguments:{lines:'1-100000'}});
+    assert.ok(!large.isError,large.content[0].text);
+    assert.match(large.content[0].text,/entry.js 1-/);
     if(enabled){
       const args={digest:plan(dir).digest,update:{next:'Test the landing'}};
       const save=()=>client.callTool({name:'studio_save_plan',arguments:args});

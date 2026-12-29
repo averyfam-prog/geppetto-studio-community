@@ -1,10 +1,10 @@
 import {readFileSync,writeFileSync,mkdirSync,existsSync,copyFileSync,renameSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {files,version} from './config.mjs';
+import {version} from './config.mjs';
 import {build,archive,testGame} from './project.mjs';
 
-import {valid,listen,routes} from './server.mjs';
+import {valid,listen,routes,gameFiles} from './server.mjs';
 const read=path=>JSON.parse(readFileSync(path,'utf8'));
 export async function add(shelf,project,id,cover){
   if(!valid(id)||cover!==undefined&&cover!=='--cover')throw Error('Use a lowercase game ID and optional --cover');
@@ -25,6 +25,7 @@ export function publish(shelf,id,info,directory,cover){
   mkdirSync(games,{recursive:true});
   const dest=join(games,id);
   mkdirSync(dest);
+  const files=gameFiles(directory);
   for(const name of files)copyFileSync(join(directory,name),join(dest,name));
   archive(dest,join(dest,'offline.zip'));
   if(cover)copyFileSync(cover,join(dest,'cover.png'));

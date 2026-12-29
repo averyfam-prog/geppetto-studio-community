@@ -10,7 +10,9 @@ Geppetto Studio is for people who want to make games with an AI coding agent, es
 
 Studio is **agent-first**. Your agent drives a toolkit that handles rendering, procedural worlds, controls, audio and packaging. That leaves more of the conversation for game design. If steering a boat feels too abrupt, ask your agent to soften the turns, keep the course the same and give you both versions to compare.
 
-## New in v0.26.0
+## New in v0.27.0
+
+Build [multi-zone campaigns](portable/CAMPAIGNS.md) that load one area at a time, or use [Journey](assets/JOURNEY.md) to describe objectives, puzzles, travel and checkpoints in JSON. Give your AI a [browser test harness](assets/TESTING.md) to reproduce a defect, check scene measurements and compare screenshots after a repair. Run these checks locally without a vision model.
 
 Read [START-HERE.md](START-HERE.md) or ask an MCP agent to call studio_start. Try the adventure or playground starters. Every desktop ZIP includes an offline ABrain vector index, tested [gameplay recipes](assets/recipes.json), [design guide](assets/DESIGN.md), and opt-in browser playtests. See [authoring commands](portable/README.md). Existing games keep their original toolkit version. Extract a new kit alongside earlier versions.
 

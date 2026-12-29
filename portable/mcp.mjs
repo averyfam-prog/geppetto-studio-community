@@ -4,7 +4,7 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {z} from 'zod';
 import {join,resolve} from 'node:path';
-import {existsSync,lstatSync,realpathSync} from 'node:fs';
+import {existsSync,lstatSync,realpathSync,readFileSync} from 'node:fs';
 import {root,version,bundled} from './config.mjs';
 import {knowledge} from './knowledge.mjs';
 import {guide} from '../assets/context-guide.js';
@@ -26,6 +26,14 @@ export async function serve(project,inspect=false,canPlan=false){
     server.registerTool(name,{description,inputSchema,annotations:{readOnlyHint,destructiveHint:false,openWorldHint:name==='abrain_search'}},async input=>{
       try{
         const value=await fn(input);
+        if(name==='studio_scenario'){
+          const content=[{type:'text',text:JSON.stringify(value)}];
+          const image=value.failure?.image??value.images.at(-1);
+          if(input.image&&image)content.push({type:'image',mimeType:'image/png',data:readFileSync(image).toString('base64')});
+          // An assertion failure is a successful observation. Some clients suspend
+          // the entire server after repeated protocol errors.
+          return {content,isError:false};
+        }
         if(name==='abrain_search'){
           const {hits,...status}=value;
           const content=[{type:'text',text:JSON.stringify(hits)}];
@@ -39,10 +47,12 @@ export async function serve(project,inspect=false,canPlan=false){
   const help={limit:z.number().int().min(800).max(4000).optional(),seen:z.array(z.string().regex(/^[a-f0-9]{10}$/)).max(100).optional()};
   const options=a=>[...(a.query?[a.query]:[]),...(a.limit?['--limit='+a.limit]:[]),...(a.seen?.length?['--seen='+a.seen.join(',')]:[])];
   tool('studio_start','Start here for a concise game design, discovery and verification workflow.',{},()=>start);
+  tool('studio_testing','Read the agent test guide. Learn how to observe state, reproduce input and verify repairs.',{},()=>
+    readFileSync(join(root,'assets','TESTING.md'),'utf8'));
   tool('studio_recipe','Get a tested gameplay function, dependencies and examples. Omit query for the list.',{query:query.query.optional()},a=>lookup('recipes',a.query));
   tool('studio_api','Look up an exact Studio API card or guide passage.',query,a=>lookup('api',a.query));
   tool('studio_info','Show toolkit release, starter names and CLI commands.',{},()=>({
-    version,first:'Call studio_start',templates:Object.keys(templates),commands:['init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','validate DIR','review DIR','playtest DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
+    version,first:'Call studio_start',templates:Object.keys(templates),commands:['init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','validate DIR','review DIR','playtest DIR','scenario DIR [FILE.json|RUN_ID]','journey test DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
   }));
   tool('studio_context','Look up toolkit usage by method or topic. Pass prior seen IDs to omit duplicates.',{...query,...help},a=>guide(options(a)));
   tool('studio_assets','Find up to five matching parametric asset cards.',query,({query})=>search(catalog(),query,5).map(item=>card(item)));
@@ -63,12 +73,35 @@ export async function serve(project,inspect=false,canPlan=false){
         if(name==='builds'?!stat.isDirectory():!stat.isFile())throw Error('Use regular project files and directories.');
       }
     }
+    const isJourney=()=>{
+      checkProject();
+      const config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
+      if(config.template!=='journey')throw Error('Expected a Journey project. Use studio_scenario for other games.');
+      if(!lstatSync(join(folder,'campaign.json')).isFile())throw Error('Expected regular campaign.json');
+    };
+    tool('studio_journey_check','Check connected Journey objectives, item dependencies and reviewer rules. Supply a zone ID to read its definition.',{
+      zone:z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional()
+    },async({zone})=>{
+      isJourney();
+      const {journeyCommand}=await import('./journey-test.mjs');
+      return journeyCommand(zone?'zone':'check',folder,zone);
+    });
     tool('studio_focus','Read a project handoff and optionally one entry.js range plus a short guide excerpt.',{
       ...help,query:query.query.optional(),lines:z.string().regex(/^\d+-\d+$/).optional()
     },a=>{
       checkProject();
       plan(folder);
-      return focus(folder,...(a.query?options(a):[]),...(a.lines?['--lines='+a.lines]:[]));
+      const args=a.query?options(a):[];
+      if(!a.lines)return focus(folder,...args);
+      const [from,to]=a.lines.split('-').map(Number);
+      const lines=readFileSync(join(folder,'entry.js'),'utf8').replace(/^\uFEFF/,'').split(/\r?\n/);
+      if(from<1||from>lines.length||to<from)throw Error('entry.js has '+lines.length+' lines. Request a range starting within 1-'+lines.length);
+      let end=from-1,size=0;
+      while(end<Math.min(to,lines.length)&&size+lines[end].length<=2400){
+        size+=lines[end++].length+1;
+      }
+      if(end<from)return 'entry.js line '+from+' exceeds 2400 characters. First 2300 characters:\n'+lines[from-1].slice(0,2300);
+      return focus(folder,...args,'--lines='+from+'-'+end)+(end<to&&end<lines.length?'\nContinue at line '+(end+1):'');
     });
     tool('studio_plan','Read local project notes and digest. Writes require --plan.',{},()=>{checkProject();return plan(folder);});
     if(canPlan)tool('studio_save_plan','Update author notes only. Supply digest from studio_plan and changed fields.',{
@@ -81,6 +114,19 @@ export async function serve(project,inspect=false,canPlan=false){
       return build(folder);
     },false);
     if(inspect){
+      const {scenarioSchema,scenario,replayScenario}=await import('./scenario.mjs');
+      tool('studio_scenario','Run an isolated, fixed-tick browser scenario in this trusted project. Read ok, failure and last. For visual checks set inspect:true on a step. Assert scene.total eq 0 plus required motion via scene.targets.NAME.x (world bounds center). Check scene.coverage. Replay reports pixels.changed, bounds and scene.changes. Require replayCheck.verified for a repair. See studio_testing for regions. Use {"press":"Space"} for a discrete press with release. Consecutive keys holds have no release tick. Wait with {"ticks":1}. Example step {"keys":["ArrowRight"],"ticks":60,"expect":[{"field":"state.x","op":"gte","value":1}]}. After editing, pass replayId with the earlier runId alone to repeat the exact test. Assert only stated rules. Preserve unspecified behavior. See studio_testing. Omit both for scenario.json. image returns the last screenshot.',{
+        scenario:scenarioSchema.optional(),replayId:z.string().regex(/^run-[a-zA-Z0-9_-]{6}$/).optional(),image:z.boolean().optional()
+      },({scenario:spec,replayId})=>{
+        checkProject();
+        if(spec&&replayId)throw Error('Choose either scenario or replayId');
+        return replayId?replayScenario(folder,replayId):scenario(folder,spec);
+      },false);
+      tool('studio_journey_test','Exercise all objectives, retry, checkpoints and replay of a trusted Journey. Save a build and player ZIP without replacing the source snapshot.',{},async()=>{
+        isJourney();
+        const {verify}=await import('./journey-test.mjs');
+        return verify(folder,{snapshot:false});
+      },false);
       const {playtest,routeSchema}=await import('./playtest.mjs');
       tool('studio_playtest','Run trusted browser input checks at desktop and mobile sizes. Defaults to project playtest.json.',{steps:routeSchema.optional()},a=>{checkProject();return playtest(folder,a.steps);},false);
       const {flags,inspectProject}=await import('./inspect.mjs');

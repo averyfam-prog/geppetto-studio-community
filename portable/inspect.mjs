@@ -79,16 +79,19 @@ export function summarize(report,limit){
 }
 
 // Instrument only the loopback response. Nothing is written to player files.
-function probe(){
+export function probe(){
   return buildSync({entryPoints:[join(root,'portable/probe.mjs')],bundle:true,
     write:false,format:'iife',minify:true}).outputFiles[0].text;
 }
-export async function inspectProject(folder,overrides={}){
-  const started=performance.now();
+export function inspectionSettings(folder,overrides={}){
   const path=join(folder,'inspection.json');
   const stat=lstatSync(path,{throwIfNoEntry:false});
   if(stat&&(!stat.isFile()||stat.size>65536))throw Error('Use a regular inspection.json file up to 64 KiB.');
-  const cfg=settings(stat?JSON.parse(readFileSync(path,'utf8')):{},overrides);
+  return settings(stat?JSON.parse(readFileSync(path,'utf8')):{},overrides);
+}
+export async function inspectProject(folder,overrides={}){
+  const started=performance.now();
+  const cfg=inspectionSettings(folder,overrides);
   const executablePath=browser();
   if(!executablePath)throw Error('Set GEPPETTO_BROWSER to Chrome or Edge with WebGPU.');
   const {chromium}=await import('playwright-core');
