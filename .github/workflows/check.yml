@@ -1,0 +1,35 @@
+name: Verify existing Apple silicon archive
+on:
+  push:
+    branches: ['verify-desktop/v0.28.0-apple']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed:
+    name: Clean install macOS-arm64
+    timeout-minutes: 20
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ed09dfa54bef02de7712cbb36eeda78b5a930ee5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: desktop-kits
+          run-id: 52450851275
+          github-token: ${{ github.token }}
+      - name: Test relocated CLI, MCP, preindexed search, projects, library and ZIP
+        shell: bash
+        run: |
+          test "$(uname -m)" = arm64
+          if [[ "$RUNNER_OS" == "Windows" ]]; then py=python; else py=python3; fi
+          "$py" -c "from pathlib import Path; import hashlib; p=Path('Geppetto-Studio-v0.28.0-macOS-arm64.zip'); print(p,hashlib.sha256(p.read_bytes()).hexdigest())"
+          "$py" -u portable/verify_bundle.py Geppetto-Studio-v0.28.0-macOS-arm64.zip | tee native.log
+          "$py" - <<'PY'
+          import os,subprocess,pathlib
+          root=pathlib.Path(open('native.log',encoding='utf8').readline().strip())
+          py=root/'runtime/python'/('python.exe' if os.name=='nt' else 'bin/python3.14')
+          subprocess.run([str(py),'-I','-B','portable/verify_index.py',str(root)],check=True)
+          PY
