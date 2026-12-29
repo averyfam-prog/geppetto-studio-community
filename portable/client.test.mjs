@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {connection} from './mcp.mjs';
+import {teamSetup,specialists,specialist} from './specialists.mjs';
 import {version} from './config.mjs';
 
 test('read-only MCP session with cited retrieval',async t=>{
@@ -18,6 +19,13 @@ test('read-only MCP session with cited retrieval',async t=>{
     assert(!result.isError,result.content[0].text);
     return result.content[0].text;
   }
+  assert.match(await call('studio_start'),/studio_team_setup/);
+  assert.deepEqual(JSON.parse(await call('studio_specialists')),specialists());
+  assert.equal(await call('studio_specialist',{id:'qa'}),specialist({id:'qa'}));
+  const request={scope:'game',budget:'balanced',delegation:'available',signals:['regression','playability']};
+  assert.deepEqual(JSON.parse(await call('studio_team_setup',request)),teamSetup(request));
+  assert.equal(JSON.parse(await call('studio_team_setup')).mode,'solo');
+  assert((await client.callTool({name:'studio_specialist',arguments:{id:'../README'}})).isError);
   assert.equal(JSON.parse(await call('studio_info')).version,version);
   assert.match(await call('studio_context',{query:'village'}),/VILLAGE/);
   assert.match(await call('studio_assets',{query:'lake'}),/alpine-lake/);

@@ -2,6 +2,8 @@
 
 Extract the full desktop ZIP into a writable folder. On Windows use .\studio.cmd in PowerShell. On macOS and Linux use ./studio. In a source checkout use node portable/studio.mjs after following portable/BUILD.md.
 
+[Game specialists](specialists/README.md) defaults to Automatic. Start with one developer. After tests, pass current issues to team-setup or studio_team_setup. Check host capabilities and agree on costs and access before delegating. Without separate workers, label checks as self-review.
+
 Give your agent this request.
 
 > Read START-HERE.md and skills/geppetto-studio/SKILL.md or call studio_start. Help me shape a one-sentence game loop. Preserve my requirements, choose a starter and look up only the recipes and APIs you need. Build a small playable scene first. Test movement, mistakes, recovery, victory and replay on desktop and touch. Report what you actually verified.

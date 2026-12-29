@@ -4,5 +4,5 @@
   "contracts": "enter(n) resets progress. checkQuestStage reads body state each tick. questImpact handles paint and flame hits. retryQuest restores a trial or replays after victory.",
   "verified": "Original route passed on desktop and touch. Source verifier portable/verify_bridge_keeper.mjs checks the bundled game, not a modified copy.",
   "next": "After edits check incorrect targets, retry, victory and replay on the edited project.",
-  "revision": "08dfda8210c6cb9b"
+  "revision": "d63a9561abc373a6"
 }

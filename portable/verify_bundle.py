@@ -31,6 +31,16 @@ report = json.loads(run('doctor'))
 assert report['ready'] and report['bundled'],report
 assert Path(report['python']).resolve(strict=True).is_relative_to(root), (report['python'],root)
 assert report['localEmbeddings'] and report['preindexed']
+roles=json.loads(run('specialists'))
+assert len(roles)==9 and 'replayCheck.verified' in run('specialist','qa')
+assert json.loads(run('team-setup','full'))['mode']=='solo'
+assert json.loads(run('team-setup','small','--delegation=available'))['mode']=='small'
+default_plan=json.loads(run('team-setup','--delegation=available'))
+assert default_plan['team']=='automatic' and default_plan['mode']=='solo'
+assert json.loads(run('team-setup','--delegation=available','--signals=regression'))['assignments'][1]['owner']=='qa'
+for guide in ('START-HERE.md','skills/geppetto-studio/SKILL.md','specialists/README.md'):
+    assert 'Automatic' in (root/guide).read_text('utf8')
+assert json.loads(run('team-setup','automatic','--delegation=available','--signals=visual'))['mode']=='targeted'
 info=json.loads(run('brain','status'))['index']
 assert info['state']=='preindexed' and info['records']>100 and info['passages']>=info['records']
 for query,expected in [('Studio.equipment','api-2'),('pressure plate','recipes-0'),('tower defense','recipes-5')]:
@@ -83,8 +93,20 @@ with subprocess.Popen([node,*config['args']],env=env,cwd=workspace,stdin=subproc
     rpc('notifications/initialized',{})
     names={t['name'] for t in rpc('tools/list',{},2)['tools']}
     assert {'studio_recipe','studio_api','studio_info','studio_start','studio_validate','studio_focus','studio_plan','studio_review','studio_build'}<=names
+    assert {'studio_specialists','studio_specialist','studio_team_setup'}<=names
     assert {'studio_testing','studio_journey_check'}<=names
     assert not names.intersection({'studio_save_plan','studio_playtest','studio_inspect','studio_scenario','studio_journey_test'})
+    # Cross-check the raw MCP protocol against file-only and launcher workflows.
+    for key,name,args in [(20,'studio_specialist',{'id':'qa'}),(21,'studio_team_setup',{'team':'full'})]:
+        result=rpc('tools/call',dict(name=name,arguments=args),key)
+        assert not result.get('isError'),result
+        text=result['content'][0]['text']
+        if key==20:
+            assert text==(root/'specialists/qa.md').read_text('utf8').strip()
+        else:
+            plan=json.loads(text)
+            assert plan==json.loads(run('team-setup','full'))
+            assert plan['assignments']==[{'owner':'self','roles':[role['id'] for role in roles]}]
     for key,name,args in [(3,'abrain_search',{'query':'airplane'}),(4,'studio_build',{})]:
         result=rpc('tools/call',dict(name=name,arguments=args),key)
         assert not result.get('isError'),result

@@ -61,6 +61,16 @@ def sections():
             if section.strip():
                 yield Record(f'author-{i*1000+j}',source,section)
 
+    roles = json.loads((ROOT/'specialists/catalog.json').read_text('utf8'))
+    for i,role in enumerate(roles):
+        if not re.fullmatch('[a-z]+(?:-[a-z]+)*',role):
+            raise ValueError('Invalid specialist ID')
+        source = f'specialists/{role}.md'
+        yield Record(f'specialist-{i}',source,(ROOT/source).read_text('utf8'))
+    source = 'specialists/README.md'
+    for i,section in enumerate(re.split(r'(?m)(?=^## )',(ROOT/source).read_text('utf8'))):
+        yield Record(f'teams-{i}',source,section)
+
 def settings():
     # Only a trusted host can opt in. Never load endpoint settings from a game or download.
     path = Path.home()/'.geppetto-studio'/'embeddings.json'

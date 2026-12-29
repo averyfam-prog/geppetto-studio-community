@@ -27,6 +27,10 @@ assert result['index']=='preindexed' and result['engine']=='local'
 assert calls==[['knock down a house']],calls[:1]
 assert result['hits'][0]['citation']['record_id']=='recipes-2'
 print('First search encodes one query', round(time.monotonic()-start,3),'seconds',meta)
+roles=json.loads((root/'specialists/catalog.json').read_text('utf8'))
+assert {r.source for r in records if r.id.startswith('specialist-')}=={f'specialists/{role}.md' for role in roles}
+for query,expected in [('independent QA','specialist-'+str(roles.index('qa'))),('multi-agent team planning','teams-0')]:
+    assert brain.query('probe',query)['hits'][0]['citation']['record_id']==expected,query
 # Re-encode in a separate verification pass and compare every vector.
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)
