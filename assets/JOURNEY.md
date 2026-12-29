@@ -4,9 +4,17 @@ Use Studio init DIR journey for an ordered campaign with generated environments 
 
 ## Journey schema
 
-Return one JSON object with title (string), cloak ("#rrggbb"), start (first zone id), zones (array). Each zone has id (lowercase slug), title, seed (unsigned integer), mode ("walk", "glide" or "sail"), biome ("grove", "alpine", "coast", "dusk" or "harbor" (wooden pier and sea)), goals (ordered array), hazards (optional array of {x,d}), next (following zone id, null at victory). No other fields. Use unique IDs. All zones must form one chain.
+Return one JSON object with title (string), cloak ("#rrggbb"), start (first zone id), zones (array). Each zone has id (lowercase slug), title, seed (unsigned integer), mode ("walk", "glide" or "sail"), biome ("grove", "alpine", "coast", "dusk" or "harbor" (wooden pier and sea)), goals (ordered array), hazards (optional array of {x,d}), next (following zone id, null at victory). Optional top-level hero selects an animated character. Use unique IDs. All zones must form one chain.
 
 Every goal has kind, label (brief player instruction), x (lateral -8 to 8), d (forward distance 1 to 2000). Include h (height 2 to 14) only for glide, on every gliding goal. Optional color "#rrggbb", gives (item slug), needs (required earlier item slug). Kinds are "touch" for a waypoint, "use" for Space interaction, "beacon" for a lightable signal tower, "strike" for a patrolling enemy with optional hits (1 to 8), "ring" or "gate" for crossing a target. Only walk supports use, beacon and strike. Each already includes the approach. Do not duplicate it with a touch goal. Walk goals must be at least 2.5 apart. Label the actions clearly. A sequence puzzle is an ordered series of different colored targets. Give rewards when the corresponding objective completes.
+
+## Interactive objectives
+
+Journey supports blossom orchards and luminous cavern scenery using biome "blossom" or "cavern". Choose a hero with the optional top-level hero field set to explorer, robot, fox or cat. The original marker character remains the default. The following objectives require walk mode.
+
+Each switch in a lanterns puzzle flips its lamp and immediate neighbors. Use kind "lanterns" with lights as a four-digit binary string, left to right, such as "0101". One means lit. Stand on the circle and tap number keys 1 through 4 to light all lamps. A held key flips once. Test a wrong press, release and undo before solving. Inspect state.lights as a bit mask from 0 to 15.
+
+Use kind "duel" with hits from 1 to 8. Approach within 2.6 units, hold Shift during windup and release it to strike with Space while stunned. A missed guard fails. Check state.phase, state.hits and state.failed. Use kind "house" with building "mill", "inn" or "observatory" for an interactive doorway. Approach and press Space. Use needs and gives for keyed entry or rewards. These are exterior interactions without interiors or wall collisions.
 
 ## Timed objectives and deliveries
 

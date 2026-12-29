@@ -37,6 +37,20 @@ function path(zone,start,end){
   return route.reverse();
 }
 
+// Enumerate physical switch presses rather than mutating the game state.
+export function lampKeys(lights){
+  for(let mask=1;mask<16;mask++){
+    let candidate=lights;
+    const keys=[];
+    for(let i=0;i<4;i++)if(mask&(1<<i)){
+      candidate^=[12,14,7,3][i];
+      keys.push('Digit'+(i+1));
+    }
+    if(candidate===15)return keys;
+  }
+  throw Error('No lamp solution');
+}
+
 export function traceZone(zone,items=[]){
   const context={player:{items:[...items]},local:{},checkpoint(){}};
   const actions=[];
@@ -49,6 +63,7 @@ export function traceZone(zone,items=[]){
     try{route=path(zone,p,g);}catch(e){throw Error(prefix+e.message);}
     const walk=zone.mode==='walk';
     let next=0;
+    const solution=g.kind==='lanterns'?lampKeys(p.lights):[];
     for(let t=0;p.index===i;t++){
       if(t>30000||p.failed)throw Error(prefix+(p.failed||'timeout')+' near '+p.d.toFixed(2)+' after '+t+' ticks');
       while(next+1<route.length&&p.d>=route[next].d-.4)next++;
@@ -58,7 +73,9 @@ export function traceZone(zone,items=[]){
       if(walk)axis(g.d-p.d,'ArrowDown','ArrowUp');
       else if(!p.active)keys.push('ArrowUp');
       else if(zone.mode==='glide')axis(g.h-p.h,'ArrowDown','ArrowUp');
-      if(g.kind==='strike'||g.kind==='use'||g.kind==='beacon')keys.push('Space');
+      if(['strike','use','beacon','house'].includes(g.kind))keys.push('Space');
+      if(g.kind==='duel')keys.push(p.phase==='stunned'?'Space':'ShiftLeft');
+      if(g.kind==='lanterns'&&p.near&&solution.length)keys.push(solution.shift());
       step(new Set(keys));
       const prior=actions.at(-1);
       if(prior&&prior.goal===i&&String(prior.keys)===String(keys))prior.ticks++;
@@ -68,7 +85,7 @@ export function traceZone(zone,items=[]){
   return {actions,items:context.player.items};
 }
 
-export async function verify(folder){
+export async function verify(folder,{snapshot=true}={}){
   const requirements={};
   const data=readJourney(folder,{requirements}),revision=digest(data);
   if(requirements.minimumSeconds){
@@ -153,7 +170,7 @@ export async function verify(folder){
     }
     if(digest(readJourney(folder))!==revision)throw Error('Source changed during test');
     archive(directory,join(out,'player.zip'));
-    saveJourney(folder,data,'journey.verified.json');
+    if(snapshot)saveJourney(folder,data,'journey.verified.json');
     return {revision,results,out};
   }catch(error){
     await page?.screenshot({path:join(out,'failure.png'),timeout:3000}).catch(()=>{});

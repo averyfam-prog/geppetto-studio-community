@@ -7,15 +7,16 @@ import {encounter,renderJourney} from './journey-runtime.mjs';
 const id=z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const label=z.string().trim().min(1).max(96);
 const point={x:z.number().min(-8).max(8),d:z.number().positive().max(2000)};
-const objective=z.object({...point,kind:z.enum(['touch','use','beacon','strike','ring','gate']),
+const objective=z.object({...point,kind:z.enum(['touch','use','beacon','strike','ring','gate','house','lanterns','duel']),
   label,h:z.number().min(2).max(14).optional(),hits:z.number().int().min(1).max(8).optional(),
+  lights:z.string().regex(/^[01]{4}$/).optional(),building:z.enum(['mill','inn','observatory']).optional(),
   seconds:z.number().int().min(1).max(300).optional(),consume:z.boolean().optional(),
   gives:id.optional(),needs:id.optional(),color:z.string().regex(/^#[0-9a-f]{6}$/i).optional()}).strict();
 const zone=z.object({id,title:label,mode:z.enum(['walk','glide','sail']),
-  biome:z.enum(['grove','alpine','coast','dusk','harbor']),seed:z.number().int().min(0).max(4294967295),
+  biome:z.enum(['grove','alpine','coast','dusk','harbor','blossom','cavern']),seed:z.number().int().min(0).max(4294967295),
   goals:z.array(objective).min(1).max(80),hazards:z.array(z.object(point).strict()).max(120).default([]),
   next:id.nullable()}).strict();
-const format=z.object({title:label,cloak:z.string().regex(/^#[a-f0-9]{6}$/i),start:id,
+const format=z.object({title:label,hero:z.enum(['explorer','robot','fox','cat']).optional(),cloak:z.string().regex(/^#[a-f0-9]{6}$/i),start:id,
   zones:z.array(zone).min(1).max(200)}).strict();
 
 export function validateJourney(input){
@@ -38,8 +39,12 @@ export function validateJourney(input){
         items.delete(g.needs);
       }
       if(g.gives)items.add(g.gives);
-      if(g.hits!==undefined&&g.kind!=='strike')fail('hits only applies to strike');
-      if(s.mode!=='walk'&&['strike','use','beacon'].includes(g.kind))fail('strike/use/beacon require walk');
+      if(g.hits!==undefined&&!['strike','duel'].includes(g.kind))fail('hits only applies to strike or duel');
+      if(g.kind==='lanterns'){
+        if(!g.lights||g.lights==='1111')fail('lanterns need a four-bit lights string with at least one zero');
+      }else if(g.lights!==undefined)fail('lights is only for lanterns');
+      if(g.building!==undefined&&g.kind!=='house')fail('building is only for house');
+      if(s.mode!=='walk'&&['strike','use','beacon','house','duel','lanterns'].includes(g.kind))fail(g.kind+' requires walk');
       if((s.mode==='glide')!==(g.h!==undefined))fail('h required only in glide');
       if(s.mode==='walk'){
         if(s.goals.slice(0,i).some(p=>Math.hypot(p.x-g.x,p.d-g.d)<2.5))fail('separate targets by at least 2.5. A use or beacon already checks proximity. Remove any redundant touch step.');
@@ -63,13 +68,14 @@ const requirement=z.object({
   zone:count.optional(),mode:zone.shape.mode.optional(),biome:zone.shape.biome.optional(),
   hazards:count.optional(),goal:match.optional(),min:count.default(1),max:count.optional()
 }).strict();
-const contract=z.object({title:label.optional(),zones:count.optional(),
+const contract=z.object({title:label.optional(),animated:z.boolean().optional(),zones:count.optional(),
   requireSteering:z.array(z.number().int().min(1).max(200)).optional(),
   minimumSeconds:z.number().positive().optional(),rules:z.array(requirement).max(100)}).strict();
 
 export function checkBrief(data,input){
   const spec=contract.parse(input);
   const problems=[];
+  if(spec.animated&&!data.hero)problems.push('Select an animated hero');
   if(spec.title&&data.title!==spec.title)problems.push('Expected title '+spec.title);
   if(spec.zones!==undefined&&spec.zones!==data.zones.length)problems.push('Expected '+spec.zones+' zones');
   const ordered=[],byId=new Map(data.zones.map(s=>[s.id,s]));
@@ -115,12 +121,12 @@ export function readJourney(folder,{review=true,requirements}={}){
   return data;
 }
 export function compileJourney(folder,config){
-  const {title,cloak,zones,start}=readJourney(folder);
+  const {title,cloak,hero,zones,start}=readJourney(folder);
   config.start=start;
   config.zones=zones.map(({id,seed})=>({id,seed,chapter:id}));
   const scripts={};
   for(const s of zones)scripts['zone-'+s.id+'.js']='Studio.zone(ctx=>Studio.journey(ctx,'+
-    JSON.stringify({...s,title:s.title,game:title,cloak})+'),{controls:false});\n';
+    JSON.stringify({...s,game:title,cloak,hero})+'),{controls:false});\n';
   const runtime=';Studio.encounter='+encounter.toString()+';Studio.journey='+renderJourney.toString()+';\n';
   return {scripts,runtime};
 }
