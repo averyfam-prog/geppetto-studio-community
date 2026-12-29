@@ -60,6 +60,21 @@ test('course rejects absent height and detects missed plane only at crossing',()
   assert.ok(traceZone(b,['token']).actions.length);
 });
 
+test('course trace relaunches after every checkpoint including a descent',()=>{
+  const zone={mode:'glide',hazards:[],goals:[
+    {kind:'ring',x:0,d:20,h:10},{kind:'ring',x:-4,d:50,h:4}]};
+  const {actions}=traceZone(zone);
+  const c={player:{},local:{},checkpoint(){}};
+  for(let i=0;i<2;i++){
+    const {state,step}=encounter(zone,c);
+    for(const a of actions.filter(a=>a.goal===i)){
+      for(let t=0;t<a.ticks;t++)step(new Set(a.keys));
+    }
+    assert.equal(state.index,i+1);
+    assert.equal(state.failed,'');
+  }
+});
+
 test('snapshot recovery, stale writer and separate compiled scripts',()=>{
   const f=setup(),data=readJourney(f);
   const rev=saveJourney(f,data,'journey.verified.json');

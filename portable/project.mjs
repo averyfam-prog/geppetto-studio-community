@@ -1,4 +1,5 @@
 import {readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {sketchTools} from '../assets/sketch.js';
 import {listen,readGame} from './server.mjs';
@@ -15,7 +16,7 @@ export function init(folder,template='village'){
   mkdirSync(folder);
   if(template==='journey'){
     writeFileSync(join(folder,'entry.js'),'// Optional shared JavaScript\n');
-    writeFileSync(join(folder,'campaign.json'),JSON.stringify({id:'game-'+crypto.randomUUID(),start:'study',zones:[{id:'study',chapter:'study',seed:1}]}));
+    writeFileSync(join(folder,'campaign.json'),JSON.stringify({id:'game-'+randomUUID(),start:'study',zones:[{id:'study',chapter:'study',seed:1}]}));
     writeFileSync(join(folder,'journey.json'),JSON.stringify({title:'Study',cloak:'#dd9944',start:'study',zones:[
       {id:'study',title:'Clearing',seed:1,mode:'walk',biome:'grove',goals:[{kind:'touch',x:0,d:8,label:'Reach the marker'}],next:null}
     ]},null,2)+'\n');

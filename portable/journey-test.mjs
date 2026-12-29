@@ -39,9 +39,11 @@ function path(zone,start,end){
 
 export function traceZone(zone,items=[]){
   const context={player:{items:[...items]},local:{},checkpoint(){}};
-  const {state:p,step}=encounter(zone,context);
   const actions=[];
   for(const [i,g] of zone.goals.entries()){
+    // Browser verification reopens each checkpoint. Recreate the same
+    // inactive vehicle and require a fresh launch after every restore.
+    const {state:p,step}=encounter(zone,context);
     const prefix=zone.id+' goals['+i+'] ';
     let route;
     try{route=path(zone,p,g);}catch(e){throw Error(prefix+e.message);}
@@ -56,14 +58,14 @@ export function traceZone(zone,items=[]){
       if(walk)axis(g.d-p.d,'ArrowDown','ArrowUp');
       else if(!p.active)keys.push('ArrowUp');
       else if(zone.mode==='glide')axis(g.h-p.h,'ArrowDown','ArrowUp');
-      if(g.kind==='strike'||g.kind==='use')keys.push('Space');
+      if(g.kind==='strike'||g.kind==='use'||g.kind==='beacon')keys.push('Space');
       step(new Set(keys));
       const prior=actions.at(-1);
       if(prior&&prior.goal===i&&String(prior.keys)===String(keys))prior.ticks++;
       else actions.push({goal:i,keys,ticks:1});
     }
   }
-  return {actions,items:p.bag};
+  return {actions,items:context.player.items};
 }
 
 export async function verify(folder){

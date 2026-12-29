@@ -39,7 +39,7 @@ export function encounter(spec,c){
       return;
     }
     if(g.needs&&!bag.includes(g.needs)){state.failed='Missing '+g.needs;return;}
-    if(['use','strike'].includes(g.kind)){
+    if(['use','beacon','strike'].includes(g.kind)){
       if(!k('Space')||state.tick<state.cooldown)return;
       state.cooldown=state.tick+20;
       if(++state.hits<(g.hits??1))return;
@@ -61,6 +61,7 @@ export function renderJourney({scene,camera,random,campaign:c},s){
     grove:[0xffe0a2,0x709653,0x166353,0x425465],
     alpine:[0x98dffa,0x528d98,0x236374,0x597697],
     coast:[0xffdea9,0x84a95d,0x187264,0x586481],
+    harbor:[0xffb080,0x945537,0x244952,0x51495a],
     dusk:[0xf59d81,0x826179,0x413d62,0x58517a]
   }[s.biome];
   scene.background=new T.Color(sky);
@@ -80,16 +81,35 @@ export function renderJourney({scene,camera,random,campaign:c},s){
   }
   const group=(parent=scene)=>{const g=new T.Group();parent.add(g);return g;};
   const length=Math.max(...s.goals.map(g=>g.d))+100;
-  put('box',water||air?0x168da2:ground,0,air?-15:-.55,-length/2,180,1,length+60);
-  if(walk)put('box',0xc5a373,0,-.04,-length/2,4,.06,length+30);
+  if(!(walk&&s.biome==='harbor'))put('box',water||air?0x168da2:ground,0,air?-15:-.55,-length/2,180,1,length+60);
+  const pier=walk&&s.biome==='harbor';
+  if(pier){
+    put('box',0x197c90,0,-1,-length/2,180,.8,length+60);
+    put('orb',0xffdb7c,16,8,-42,5,5,5,scene,false);
+  }
+  if(walk&&!pier)put('box',0xc5a373,0,-.04,-length/2,4,.06,length+30);
   if(water)for(const k of [-1,1])put('box',ground,k*31,0,-length/2,42,1,length+60);
   // Recycle a fixed set of scenery strips even on long courses.
   const strips=[];
   for(let i=0;i<36;i++){
     const g=group();strips.push(g);
+    if(pier){
+      for(let j=0;j<3;j++)put('box',j===1?0xb87148:0xc78656,0,-.15,j,20,.3,.98,g);
+      for(const side of [-1,1]){
+        put('box',0x573427,side*9.8,.36,0,.32,2,.32,g);
+        put('orb',0xffcc58,side*9.8,1.4,0,.21,.28,.21,g,false);
+        put('box',0xffce92,side*(12+random()*14),-.57,0,random()*3,.03,.16,g);
+        if(i%4===0){
+          const x=side*(13+random()*4);
+          put('box',0x593036,x,-.4,0,2,1,5,g);
+          put('box',0x593036,x,2,0,.14,5,.14,g);
+          put('cone',0xffefd1,x,2,0,1,4,1.7,g);
+        }
+      }
+    }
     for(const k of [-1,1]){
       const x=k*(11+random()*6),h=3+random()*8;
-      if(!air){
+      if(!air&&!pier){
         put('box',0x624033,x,h*.22,0,.45,h*.44,.45,g);
         for(let j=0;j<3;j++)put('cone',j===2?0x479574:leaf,x,h*(.48+j*.21),0,h*(.33-j*.06),h*.61,h*(.33-j*.06),g);
         put('orb',stone,k*(10+random()*2),.3,-1,1.3,1,1.4,g);
@@ -99,7 +119,7 @@ export function renderJourney({scene,camera,random,campaign:c},s){
       if(air||s.biome==='alpine')put('cone',0xfff6e7,k*36,height*.9-6,0,3.5,height*.22,3.5,g);
       if(air)put('orb',0xffffff,k*(14+random()*15),random()*16,-1,6,1.3,3,g);
       else if(water)put('box',0xa4f6ef,k*random()*9,-.025,0,.9,.025,.14,g);
-      else for(let j=0;j<3;j++)put('gem',j===0?0xffba4a:0xfff3cf,k*(3+random()*6),.18,random()*3,.12,.27,.12,g);
+      else if(!pier)for(let j=0;j<3;j++)put('gem',j===0?0xffba4a:0xfff3cf,k*(3+random()*6),.18,random()*3,.12,.27,.12,g);
     }
   }
   const avatar=group(),body=group(avatar);
@@ -122,7 +142,15 @@ export function renderJourney({scene,camera,random,campaign:c},s){
   const markers=s.goals.map((v,i)=>{
     const g=group(),color=v.color??0xffcd49;
     g.position.set(v.x,air?v.h:0,-v.d);
-    if(v.kind==='strike'){
+    if(v.kind==='beacon'){
+      for(let j=0;j<5;j++)put('box',j%2?0xbc453d:0xfff1d4,0,.64+j*1.28,-3,2.2,1.28,2.2,g);
+      put('box',stone,0,6.5,-3,3,.35,3,g);
+      put('cone',0x992d35,0,8.8,-3,2,1.4,2,g);
+      put('circle',color,0,.05,0,1.22,1.22,1.22,g,false).rotation.x=Math.PI/2;
+      g.lamp=put('orb',0xffda61,0,7.45,-3,1,1,1,g,false);
+      g.light=new T.PointLight(0xffba4c,30,14);
+      g.light.position.set(0,7.3,-1.8);g.add(g.light);
+    }else if(v.kind==='strike'){
       put('orb',color,0,1.45,0,1.1,1.36,.9,g);
       for(const k of [-1,1]){
         put('cone',0xffeace,k*.68,2.65,0,.26,.94,.27,g);
@@ -159,6 +187,10 @@ export function renderJourney({scene,camera,random,campaign:c},s){
     });
     markers.forEach((m,i)=>{
       m.visible=i>=p.index&&(i===p.index||!walk);
+      if(m.lamp){
+        m.visible=true;
+        m.lamp.visible=m.light.visible=i<p.index;
+      }
       if(i===p.index)m.position.x=g.x;
     });
     const dx=g?g.x-p.x:0,dy=air&&g?g.h-p.h:0;
@@ -166,7 +198,7 @@ export function renderJourney({scene,camera,random,campaign:c},s){
     const text=[s.game+'  /  '+s.title,p.failed?p.failed+'  /  R to retry':p.cleared?
       (s.next?'Chapter complete  /  Enter to continue':'Victory  /  Enter to replay'):
       (p.index+1)+'/'+s.goals.length+'  '+g.label+(g.kind==='strike'?'  '+((g.hits??1)-p.hits)+' HP':''),
-      !p.failed&&!p.cleared?(!walk&&!p.active?'Up to start':hint+'  /  Arrows'+(g.kind==='use'||g.kind==='strike'?' + Space':'')):'',
+      !p.failed&&!p.cleared?(!walk&&!p.active?'Up to start':hint+'  /  Arrows'+(g.kind==='use'||g.kind==='beacon'||g.kind==='strike'?' + Space':'')):'',
       p.bag.length?'Inventory  /  '+p.bag.join(', '):''].filter(Boolean).join('\n');
     if(last!==text)hud.textContent=last=text;
   }
