@@ -37,6 +37,17 @@ for query,expected in [('Studio.equipment','api-2'),('pressure plate','recipes-0
     answer=json.loads(run('brain','explain',query))
     assert answer['engine']=='local' and answer['index']=='preindexed',answer
     assert answer['hits'][0]['citation']['record_id']==expected,answer
+for doc in ['assets/TESTING.md','assets/JOURNEY.md','portable/CAMPAIGNS.md']:
+    assert (root/doc).is_file(),doc
+run('init','Chapters','campaign')
+run('export','Chapters','Chapters.zip')
+with zipfile.ZipFile(root/'Chapters.zip') as z:
+    assert {f'zone-{zone}.js' for zone in ('forest','flight','river')}<=set(z.namelist())
+    assert not any(n.endswith(('.json','.png')) for n in z.namelist())
+run('init','Journey','journey')
+assert json.loads(run('journey','check','Journey'))['zones']==['study']
+if '--browser' in sys.argv:
+    assert json.loads(run('journey','test','Journey'))['results'][0]['goals']==1
 run('init','Island','adventure')
 run('init','Sandbox','playground')
 assert 'unverified for this revision' not in run('focus','Island','--lines=246-267')
@@ -72,7 +83,8 @@ with subprocess.Popen([node,*config['args']],env=env,cwd=workspace,stdin=subproc
     rpc('notifications/initialized',{})
     names={t['name'] for t in rpc('tools/list',{},2)['tools']}
     assert {'studio_recipe','studio_api','studio_info','studio_start','studio_validate','studio_focus','studio_plan','studio_review','studio_build'}<=names
-    assert not names.intersection({'studio_save_plan','studio_playtest','studio_inspect'})
+    assert {'studio_testing','studio_journey_check'}<=names
+    assert not names.intersection({'studio_save_plan','studio_playtest','studio_inspect','studio_scenario','studio_journey_test'})
     for key,name,args in [(3,'abrain_search',{'query':'airplane'}),(4,'studio_build',{})]:
         result=rpc('tools/call',dict(name=name,arguments=args),key)
         assert not result.get('isError'),result
@@ -93,6 +105,15 @@ if '--browser' in sys.argv:
         rpc('notifications/initialized',{})
         tools=rpc('tools/list',{},2)['tools']
         assert any(t['name']=='studio_inspect' and not t['annotations']['readOnlyHint'] for t in tools)
+        assert {'studio_scenario','studio_journey_test'}<={t['name'] for t in tools}
+        sample={'seed':42,'steps':[{'ticks':1,'inspect':True,'expect':[{'field':'scene.coverage.doors','op':'eq','value':7}]}]}
+        response=rpc('tools/call',dict(name='studio_scenario',arguments={'scenario':sample}),4)
+        assert not response.get('isError'),response
+        first=json.loads(response['content'][0]['text'])
+        assert first['ok'],first
+        repeat=json.loads(run('scenario','First Game',first['runId']))
+        assert repeat['ok'] and not repeat['replayCheck']['verified'],repeat
+        assert repeat['last']['pixels']['reference']==first['runId']
         result=rpc('tools/call',dict(name='studio_inspect',arguments={'ticks':30,'seed':99}),3)
         assert not result.get('isError'),result
         report=json.loads(result['content'][0]['text'])

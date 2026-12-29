@@ -1,6 +1,6 @@
 # Campaigns
 
-In the community source checkout run these commands from the repository root.
+In a desktop kit use ./studio or .\studio.cmd on Windows in place of node portable/studio.mjs. In a source checkout run these commands from the repository root.
 
 ```sh
 node portable/studio.mjs init Journey campaign

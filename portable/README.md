@@ -1,8 +1,8 @@
-# Geppetto Studio v0.26.0
+# Geppetto Studio v0.27.0
 
 Download the ZIP for your operating system and CPU. Choose x64 for Intel or AMD, arm64 for Apple silicon and other ARM64 devices. Linux builds target glibc. Extract the whole archive to a writable folder. On Windows use a short location such as C:\Games\Studio to avoid long paths. Keep the folder together when moving it. GitHub's automatic source archives do not include the runtimes.
 
-For multi-zone projects in this source checkout see [Campaigns](CAMPAIGNS.md). Try `init DIR campaign` for a three-zone loading study.
+For multi-zone projects see [Campaigns](../portable/CAMPAIGNS.md). Try `init DIR campaign` for a three-zone loading study.
 
 For data-driven campaigns use `init DIR journey`, then `journey check DIR` and `journey test DIR`. See [Journey authoring](../assets/JOURNEY.md) for controls, checkpoints and recovery.
 
