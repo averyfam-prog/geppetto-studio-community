@@ -38,6 +38,11 @@ try{
   assert.equal(bad.last.state.index,0);
   console.log('Observed failure',bad.failure);
   writeFileSync(source,clean);
+  const repeated=await call('studio_scenario',{replayId:bad.runId});
+  assert.equal(repeated.isError,false,repeated.content[0].text);
+  assert.equal(unpack(repeated).ok,true);
+  assert.notEqual(unpack(repeated).runId,bad.runId);
+  assert.deepEqual(JSON.parse(readFileSync(unpack(repeated).replay)),JSON.parse(readFileSync(bad.replay)));
   const replay=await scenarioCommand(folder,bad.replay);
   assert.equal(replay.ok,true);
   assert.equal(replay.build,unpack(probe).build);
@@ -63,7 +68,9 @@ try{
     {reload:true,ticks:1,expect:[{field:'tick',op:'eq',value:1}]},
     {keys:['ArrowUp'],ticks:63},
     {keys:['Digit1'],ticks:30,expect:[{field:'state.lights',op:'eq',value:9}]},
-    {ticks:1},{keys:['Digit1'],ticks:1,expect:[{field:'state.lights',op:'eq',value:5}]}
+    {keys:[],ticks:1},{press:'Digit1',expect:[{field:'state.lights',op:'eq',value:5}]},
+    {press:'Digit1',expect:[{field:'state.lights',op:'eq',value:9}]},
+    {press:'Digit1',expect:[{field:'state.lights',op:'eq',value:5}]}
   ]}});
   assert.ok(!hold.isError,hold.content[0].text);
   assert.equal(unpack(hold).ok,true,hold.content[0].text);

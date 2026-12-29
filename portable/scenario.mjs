@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {readFileSync,lstatSync,writeFileSync} from 'node:fs';
-import {join,dirname} from 'node:path';
+import {join,dirname,basename} from 'node:path';
 import {createHash} from 'node:crypto';
 import {build} from './project.mjs';
 import {browser,version} from './config.mjs';
@@ -10,9 +10,11 @@ const field=z.string().max(128).regex(/^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)*$/);
 const value=z.union([z.string().max(256),z.boolean(),z.number(),z.null()]);
 const assertion=z.object({field,op:z.enum(['eq','contains','excludes','gte','lte']),value}).strict();
 const bounded=z.number().int().min(0).max(4096);
+const keyCode=z.string().regex(/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Enter|Shift(Left|Right))$/);
 const step=z.object({
   name:z.string().min(1).max(96).optional(),
-  keys:z.array(z.string().regex(/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Enter|Shift(Left|Right))$/)).max(8).optional(),
+  press:keyCode.optional(),
+  keys:z.array(keyCode).max(8).optional(),
   ticks:z.number().int().min(0).max(3600).optional(),
   button:z.string().min(1).max(96).optional(),
   tap:z.tuple([bounded,bounded]).optional(),
@@ -30,14 +32,17 @@ export function parseScenario(input){
   let total=0;
   for(const [i,a] of spec.steps.entries()){
     const fail=why=>{throw Error('Step '+(i+1)+' '+why);};
-    if([a.keys,a.button,a.tap,a.reload].filter(Boolean).length>1)fail('choose one input type');
-    if(a.keys&&(!a.keys.length||!a.ticks))fail('keys require positive ticks');
+    if(a.keys?.length===0)delete a.keys;
+    if([a.press,a.keys,a.button,a.tap,a.reload].filter(Boolean).length>1)fail('choose one input type');
+    if(a.press&&(a.ticks!==undefined||a.navigate))fail('press uses one down tick and one release tick. Use keys with ticks:1 for navigation');
+    if(a.keys&&!a.ticks)fail('keys require positive ticks');
     if(a.navigate&&!(a.keys||a.button||a.tap))fail('navigate needs an action');
     if(a.navigate&&a.ticks>1)fail('navigate permits at most one tick');
     if(a.tap&&(a.tap[0]>=(spec.mobile?390:1100)||a.tap[1]>=(spec.mobile?844:640)))fail('tap outside viewport');
-    total+=a.ticks??0;
+    total+=a.press?2:(a.ticks??0);
   }
   if(total>36000)throw Error('Use up to 36000 ticks per scenario');
+  if(Buffer.byteLength(JSON.stringify(spec,null,2)+'\n')>131072)throw Error('Keep the saved scenario within 128 KiB');
   return spec;
 }
 
@@ -116,9 +121,11 @@ export async function scenario(folder,input){
           const button=page.getByRole('button',{name:a.button,exact:true});
           if(spec.mobile)await button.tap();else await button.click();
         }
-        for(const key of a.keys??[])await page.keyboard.down(key);
-        try{if(a.ticks)await page.evaluate(n=>window.studioStep(n),a.ticks);}
-        finally{for(const key of a.keys??[])await page.keyboard.up(key);}
+        const keys=a.press?[a.press]:(a.keys??[]);
+        for(const key of keys)await page.keyboard.down(key);
+        try{if(a.press||a.ticks)await page.evaluate(n=>window.studioStep(n),a.press?1:a.ticks);}
+        finally{for(const key of keys)await page.keyboard.up(key);}
+        if(a.press)await page.evaluate(()=>window.studioStep(1));
       };
       if(a.navigate){
         await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame()}),
@@ -147,9 +154,16 @@ export async function scenario(folder,input){
     record('report.json',report);
   }
   const {steps,initial,...summary}=report;
-  return {...summary,mode:report.checks?'assertions':'observation',completed:steps.length,
+  return {...summary,runId:basename(out),mode:report.checks?'assertions':'observation',completed:steps.length,
     last:steps.at(-1)?.observed??initial,images:steps.filter(r=>r.image).map(r=>r.image),
     replay:join(out,'scenario.json'),report:join(out,'report.json')};
+}
+
+export function replayScenario(folder,runId){
+  if(!/^run-[a-zA-Z0-9_-]{6}$/.test(runId))throw Error('Expected a Studio run ID');
+  const builds=join(folder,'builds'),dir=join(builds,runId);
+  if(!lstatSync(builds).isDirectory()||!lstatSync(dir).isDirectory())throw Error('Expected regular build directories');
+  return scenario(folder,readSpec(join(dir,'scenario.json')));
 }
 
 export function scenarioCommand(folder,file){

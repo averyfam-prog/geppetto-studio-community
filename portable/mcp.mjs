@@ -114,10 +114,14 @@ export async function serve(project,inspect=false,canPlan=false){
       return build(folder);
     },false);
     if(inspect){
-      const {scenarioSchema,scenario}=await import('./scenario.mjs');
-      tool('studio_scenario','Run an isolated, fixed-tick browser scenario in this trusted project. Read ok, failure and last. Example step {"keys":["ArrowRight"],"ticks":60,"expect":[{"field":"state.x","op":"gte","value":1}]}. See studio_testing. Omit scenario for scenario.json. image returns the last screenshot.',{
-        scenario:scenarioSchema.optional(),image:z.boolean().optional()
-      },({scenario:spec})=>{checkProject();return scenario(folder,spec);},false);
+      const {scenarioSchema,scenario,replayScenario}=await import('./scenario.mjs');
+      tool('studio_scenario','Run an isolated, fixed-tick browser scenario in this trusted project. Read ok, failure and last. Use {"press":"Space"} for a discrete press with release. Consecutive keys holds have no release tick. Wait with {"ticks":1}. Example step {"keys":["ArrowRight"],"ticks":60,"expect":[{"field":"state.x","op":"gte","value":1}]}. After editing, pass replayId with the earlier runId alone to repeat the exact test. Assert only stated rules. Preserve unspecified behavior. See studio_testing. Omit both for scenario.json. image returns the last screenshot.',{
+        scenario:scenarioSchema.optional(),replayId:z.string().regex(/^run-[a-zA-Z0-9_-]{6}$/).optional(),image:z.boolean().optional()
+      },({scenario:spec,replayId})=>{
+        checkProject();
+        if(spec&&replayId)throw Error('Choose either scenario or replayId');
+        return replayId?replayScenario(folder,replayId):scenario(folder,spec);
+      },false);
       tool('studio_journey_test','Exercise all objectives, retry, checkpoints and replay of a trusted Journey. Save a build and player ZIP without replacing the source snapshot.',{},async()=>{
         isJourney();
         const {verify}=await import('./journey-test.mjs');
