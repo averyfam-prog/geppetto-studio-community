@@ -322,3 +322,14 @@ test('mirrors isolate other depth readers and restore visibility on failed draw'
   assert.throws(()=>node.updateBefore({scene}),/failed draw/);
   assert.ok(skip.visible && !disabled.visible);
 });
+
+test('footstep ripples respect water boundaries, distance and reset',()=>{
+  const w=assets.make('alpine-lake',23,{reflection:0,swell:0}).userData;
+  assert.equal(w.footsteps({x:9,y:0,z:0},1),false);
+  assert.equal(w.footsteps({x:0,y:0,z:0},2),true);
+  assert.equal(w.footsteps({x:.2,y:0,z:0},3),false);
+  assert.equal(w.footsteps({x:.62,y:0,z:0},4),true);
+  w.clearImpacts();
+  assert.equal(w.footsteps({x:.62,y:0,z:0},5),true);
+  assert.equal(w.footsteps({x:.62,y:2,z:0},6),false);
+});

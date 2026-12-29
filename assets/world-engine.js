@@ -1,4 +1,6 @@
 import './water-engine.js';
+import {createPipeline} from './storybook.js';
+window.Studio.createPipeline=createPipeline;
 import {physics,combustion} from './physics.js';
 import {Raycaster} from 'three/webgpu';
 import {paintball,equipment} from './paintball.js';

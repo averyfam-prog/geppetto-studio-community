@@ -15,6 +15,16 @@ Keep session outcomes and interventions alongside the score. Inspect any remaini
 
 Use `node portable/repair-bench.mjs init-visual DIR` for a new standalone project, give a fresh text-only agent its brief and the same limited editor and Studio connection, then run `node portable/repair-bench.mjs grade-visual DIR`. The grader checks both a stationary and a moving frame against a separately rendered local reference. Run `node portable/verify_visual.mjs` for a browser regression without an agent.
 
+## Check the village renderer
+
+From the source root with WebGPU available, run
+`node portable/verify_storybook.mjs evidence/street` for a matched classic
+and Storybook route. Run `node portable/verify_weather.mjs evidence/weather`
+to check animated hearths, snow and rain across rendering tiers. Run
+`node portable/verify_quality.mjs` to verify the exported Wrenlow archive
+offline. Phone emulation checks the rendering path only. Use a physical
+device to assess mobile frame rates.
+
 ## Build desktop bundles
 
 These instructions are for maintainers. Game authors use the [desktop guide](README.md). The compiled runtimes are release assets and stay out of Git. Build in a clean source checkout with Python 3.11+, Node, npm, curl and Git. Use an empty output folder. Build the included ABrain source with pip and setuptools 77 or newer. Do not include a developer environment in the distribution.

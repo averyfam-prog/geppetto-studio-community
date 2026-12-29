@@ -335,6 +335,26 @@ export function waterSurface(T, random, p, style) {
     currentTick=tick;
     clock.value=tick/60;
   };
+  // A walker is optional. Preserve the existing water clock, waves and
+  // collision surface. Only emit ripples when a foot crosses shallow water.
+  let lastFoot=null,travel=0;
+  data.footsteps=(position,tick)=>{
+    if(!position){lastFoot=null;travel=0;return false;}
+    const {x,y,z}=position;
+    if(![x,y,z,tick].every(Number.isFinite))throw Error('Expected foot position and tick');
+    const inside=course?data.sampleCourse(x,z,{}).inside:
+      Math.abs(x-group.position.x)<=4*group.scale.x&&Math.abs(z-group.position.z)<=3*group.scale.z;
+    const depth=data.heightAt(x,z,tick)-y;
+    if(!inside||depth<-.04||depth>.76){lastFoot=null;travel=0;return false;}
+    const d=lastFoot?Math.hypot(x-lastFoot.x,z-lastFoot.z):0;
+    const enter=!lastFoot||tick<lastFoot.tick||d>2;
+    lastFoot={x,z,tick};
+    travel=enter?0:travel+d;
+    if(!enter&&travel<.58)return false;
+    travel=0;
+    data.impact(x,z,tick,enter?.55:.35);
+    return true;
+  };
   data.impact=(x,z,tick,strength=1)=>{
     if(![x,z,tick,strength].every(Number.isFinite)||strength<0||strength>3)
       throw Error('impact expects finite x, z, tick and strength 0..3');
@@ -344,6 +364,7 @@ export function waterSurface(T, random, p, style) {
   data.clearImpacts=()=>{
     for(const target of impacts) target.value.w=0;
     slot=0;
+    lastFoot=null;travel=0;
   };
   data.inspect=mode=>{
     const index=['beauty','reflection','depth','foam','normal'].indexOf(mode);

@@ -291,8 +291,9 @@ export function waterscape(T,random,id,surface,options={}){
     camera.position.set(0,4.1*Math.sin(0.26),4.1*Math.cos(0.26));
     camera.lookAt(0,0,-0.5);
   };
-  data.update=tick=>{
+  data.update=(tick,walker)=>{
     update(tick);
+    if(walker)water.footsteps(walker,tick);
     water.update(tick);
     if(marker.visible) water.float(marker,tick);
   };

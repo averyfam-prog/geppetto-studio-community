@@ -122,6 +122,18 @@ try{
  await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Expected'));
  await page.getByText('Body',{exact:true}).tap();
  await page.setViewportSize({width:1150,height:780});await snap(7);
+ await tap('biped');
+ await page.getByText('Motion',{exact:true}).tap();
+ await page.locator('#actions button',{hasText:'Slash'}).tap();
+ for(const view of ['Front','Side','Rear']){
+   await page.locator('[data-view]',{hasText:view}).tap();
+   for(const n of [0,9,13,16,30]){
+     await page.locator('#frame').evaluate((slider,n)=>{
+       slider.value=n;slider.dispatchEvent(new Event('input'));
+     },n);
+     await snap(view+n);
+   }
+ }
  await page.setViewportSize({width:394,height:222});await snap(8);
  assert.deepEqual(await page.evaluate(()=>window.report.errors),[]);
  assert.deepEqual(errors,[]);

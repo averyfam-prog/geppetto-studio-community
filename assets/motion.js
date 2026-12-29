@@ -6,8 +6,9 @@ const overlap=(b,x,z,r)=>Math.abs(x-b.x)<b.w/2+r&&Math.abs(z-b.z)<b.d/2+r;
 // Extruded, axis-aligned boxes over a continuous ground height field.
 // Gameplay stays on the CPU. Visual foot placement never feeds back into motion.
 export function motion(group,height,{ground=flat,solids=[],radius=height*.16,stepHeight=height*.16,
-  maxSlope=45,jumpHeight=1,gravity=16}={}){
+  worldRadius,maxSlope=45,jumpHeight=1,gravity=16}={}){
   range('radius',radius,.02,10);
+  if(worldRadius!==undefined)range('worldRadius',worldRadius,radius,1e6);
   range('stepHeight',stepHeight,0,height);
   range('maxSlope',maxSlope,0,89);
   range('jumpHeight',jumpHeight,0,20);
@@ -61,7 +62,7 @@ export function motion(group,height,{ground=flat,solids=[],radius=height*.16,ste
     const count=Math.max(1,Math.ceil(dt*120),Math.ceil(Math.hypot(dx,dz)/Math.min(radius,.08)));
     const h=dt/count;
     function move(x,z,delta){
-      if(!delta)return;
+      if(!delta||worldRadius!==undefined&&Math.hypot(x,z)>worldRadius-radius)return;
       const rise=terrain(x,z)-terrain(pos.x,pos.z);
       const y=floor(x,z,pos.y+(state.grounded?stepHeight:0)+1e-8,radius);
       if(y>pos.y+1e-8&&(!state.grounded||rise>Math.abs(delta)*grade+1e-8))return;

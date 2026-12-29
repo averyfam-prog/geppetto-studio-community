@@ -1,3 +1,4 @@
+import {forest} from './foliage.js';
 import {BufferGeometry,Float32BufferAttribute,Mesh,MeshLambertMaterial,MeshBasicMaterial,
   Color,SphereGeometry,BackSide,Group,FogExp2,HemisphereLight} from 'three/webgpu';
 import {random} from '../../simulation.js';
@@ -6,7 +7,7 @@ import {room} from '../room.js';
 import {range} from '../environment.js';
 import {craft,release} from './craft.js';
 
-export function countryside({seed=42,clearing=38,relief=1,trees=440,season='summer'}={}){
+export function countryside({seed=42,clearing=38,relief=1,trees=440,material,snowCover=false,story=false,season='summer'}={}){
   range('seed',seed,0,4294967295,true);range('clearing',clearing,20,90);
   range('trees',trees,0,1400,true);range('relief',relief,.25,1.65);
   if(!['summer','autumn'].includes(season))throw Error('Unknown season');
@@ -37,6 +38,10 @@ export function countryside({seed=42,clearing=38,relief=1,trees=440,season='summ
     const c=meadow.clone().lerp(sunlit,.1+.55*n(x,z,.123,8)+.2*rng())
       .lerp(stone,clamp(smooth(9,38,h)+smooth(1,2.8,slope)))
       .lerp(snow,smooth(65,84,h+20*n(x,z,.078,9)-slope*3));
+    if(snowCover){
+      const drift=smooth(.08,.63,n(x,z,.14,10));
+      c.lerp(snow,(.68+.3*drift)*(1-smooth(.4,1.9,slope)));
+    }
     colors.push(c.r,c.g,c.b);
     const k=i*(N+1)+j;
     if(i<N&&j<N)indices.push(k,k+N+1,k+1,k+1,k+N+1,k+N+2);
@@ -61,35 +66,67 @@ export function countryside({seed=42,clearing=38,relief=1,trees=440,season='summ
   const geo=new BufferGeometry();
   geo.setAttribute('position',new Float32BufferAttribute(grid,3));
   geo.setAttribute('color',new Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
-  const surface=geo.toNonIndexed();surface.computeVertexNormals();geo.dispose();
-  const land=new Mesh(surface,new MeshLambertMaterial({vertexColors:true,flatShading:true}));
+  const surface=geo.toNonIndexed();if(!story)surface.computeVertexNormals();geo.dispose();
+  let terrain;
+  if(material){
+    terrain=material(snowCover?'snow':'grass');
+    terrain.vertexColors=true;
+    const pos=surface.attributes.position,uv=[];
+    for(let i=0;i<pos.count;i++)uv.push(pos.getX(i)/5,pos.getZ(i)/5);
+    surface.setAttribute('uv',new Float32BufferAttribute(uv,2));
+  }else terrain=new MeshLambertMaterial({vertexColors:true,flatShading:!story});
+  const land=new Mesh(surface,terrain);
   land.receiveShadow=true;group.add(land);
   const dome=new SphereGeometry(690,48,32),tones=[];
-  const skyTop=new Color(0x428ccd),haze=new Color(0xffecd1);
+  const skyTop=new Color(story?0x64578d:0x428ccd),haze=new Color(story?0xffba72:0xffecd1);
   for(let i=0;i<dome.attributes.position.count;i++){
     const t=dome.attributes.position.getY(i)/690;
-    const c=haze.clone().lerp(skyTop,smooth(-.05,.5,t));tones.push(c.r,c.g,c.b);
+    const c=haze.clone().lerp(skyTop,story?smooth(.12,.65,t):smooth(-.05,.5,t));
+    if(story){
+      const alignment=(-.36*dome.attributes.position.getX(i)+.91*dome.attributes.position.getZ(i))/690+.48*t;
+      c.lerp(new Color(0xffefbf),Math.pow(Math.max(0,alignment/1.09),14));
+    }
+    tones.push(c.r,c.g,c.b);
   }
   dome.setAttribute('color',new Float32BufferAttribute(tones,3));
   group.add(new Mesh(dome,new MeshBasicMaterial({side:BackSide,vertexColors:true,fog:false})));
+  const sky=story?craft():scenery;
   for(let i=0;i<32;i++){
     const a=rng()*6.283,x=Math.cos(a)*280,z=Math.sin(a)*280,y=82+rng()*67;
-    for(let j=0;j<6;j++)scenery.part('rock',0xfff6ee,x+rng()*58,y+rng()*8,z+rng()*27,42+rng()*28,8+rng()*24,36);
+    for(let j=0;j<6;j++)sky.part('rock',story?0xffc8ad:0xfff6ee,x+rng()*58,y+rng()*8,z+rng()*27,42+rng()*28,8+rng()*24,36);
   }
+  const crowns=[],leaves=random(seed^0x59a26);
   for(let i=0;i<trees;i++){
     const a=rng()*6.283,r=clearing-5+rng()*136,x=Math.cos(a)*r,z=Math.sin(a)*r,y=height(x,z);
     if(Math.abs(x)<5||Math.abs(z)<4||y>57)continue;
     const h=4+rng()*10,w=h*.069;
     trunks.push({x,z,w,d:w});
     scenery.part('barrel',0x633d2c,x,y+h*.24-.4,z,w,h*.61,w);
+    const detailed=story&&r<clearing+50;
+    if(detailed){
+      for(let k=0;k<4;k++){
+        const a=k*1.57+i;
+        scenery.part('barrel',0x583421,x+Math.cos(a)*h*.057,y+h*(.47+.03*k),
+          z+Math.sin(a)*h*.057,w*.28,h*.25,w*.28,-.42,0,-a);
+      }
+      for(let k=0;k<12;k++){
+        const a=k*2.4,d=w+leaves()*1.35;
+        const X=x+Math.cos(a)*d,Z=z+Math.sin(a)*d;
+        const size=.18+leaves()*.47;
+        plants.part('rock',autumn?0xbb7727:0x486533,X,ground(X,Z)+size*.21,Z,size,size*.83,size,.21,0,a);
+      }
+    }
     if(r<clearing+42&&rng()<.64){
       const leafy=autumn?[0xb44721,0xe89226,0xb69821]:[0x58742a,0x859f35,0x3b692b];
       const leaf=leafy[i%3];
+      if(detailed)crowns.push({x,y,z,h,fir:false,color:leaf});
       for(let j=0;j<6;j++){
         const k=j*2.4;
-        scenery.part('rock',leaf,x+Math.sin(k)*h*.17,y+h*(.63+j*.048),z+Math.cos(k)*h*.15,h*.44,h*.41,h*.47,0,0,k,.8+rng()*.5);
+        const shade=.8+rng()*.5;
+        if(!detailed)scenery.part('rock',leaf,x+Math.sin(k)*h*.17,y+h*(.63+j*.048),z+Math.cos(k)*h*.15,h*.44,h*.41,h*.47,0,0,k,shade);
       }
-    }else for(let j=0;j<3;j++){
+    }else if(detailed)crowns.push({x,y,z,h,fir:true,color:0x326443});
+    else for(let j=0;j<3;j++){
       const d=h*(.48-.085*j);
       scenery.part('cone',[0x214939,0x2c5e42,0x42743c][j],x,y+h*(.41+.17*j),z,d,h*.59,d);
     }
@@ -107,9 +144,25 @@ export function countryside({seed=42,clearing=38,relief=1,trees=440,season='summ
       if(i%4===0)plants.part('rock',[0xffc62c,0xffefe3,0xb471f4][i%3],dx,y+h*.79,dz,.17,.14,.17);
     }
   }
+  if(story){
+    forest(group,crowns);
+    for(let i=0;i<1350;i++){
+      const angle=i*2.4,r=clearing-10+leaves()*39;
+      const x=Math.cos(angle)*r,z=Math.sin(angle)*r;
+      if(Math.abs(x)<6)continue;
+      for(let j=0;j<4;j++){
+        const X=x+leaves()*.71,Z=z+leaves()*.71,h=.15+.28*leaves();
+        plants.part('cone',autumn?0xc3983c:0x849b38,X,ground(X,Z)+h*.42,Z,.065,h,.08,leaves()-.5,0,i);
+      }
+    }
+  }
+  const clouds=story?sky.finish(false):null;
+  if(clouds){clouds.name='Cloud layer';group.add(clouds);}
   group.add(scenery.finish(),plants.finish(false));
-  const sun=room.sun({span:clearing*2.25,resolution:2048,direction:[-.63,.84,.41],color:0xffe3b7,power:2.42});
-  group.add(sun,sun.target,new HemisphereLight(0xfff4ec,0xc3a693,1.63));
-  const fog=new FogExp2(0xc2dce6,.0038);
-  return {group,height:ground,trunks,radius,fog,dispose(){sun.dispose();release(group);}};
+  const sun=room.sun({span:clearing*2.25,resolution:2048,direction:story?[-.36,.48,.91]:[-.63,.84,.41],
+    color:story?0xffc584:0xffe3b7,power:story?4:2.42});
+  if(story)sun.shadow.radius=2;
+  group.add(sun,sun.target,story?new HemisphereLight(0xd5e0ff,0xcfa79c,1.79):new HemisphereLight(0xfff4ec,0xc3a693,1.63));
+  const fog=story?new FogExp2(0x9e91ad,.0032):new FogExp2(0xc2dce6,.0038);
+  return {group,sun,clouds,height:ground,trunks,radius,fog,dispose(){sun.dispose();release(group);}};
 }

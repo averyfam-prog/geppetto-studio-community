@@ -105,3 +105,99 @@ test('a planted foot stays fixed during steady forward motion',()=>{
     assert.ok(checks>30);
   }
 });
+
+test('moving sword has one timed strike, visible tip and deterministic recovery',()=>{
+  for(const meshMode of ['classic','adventure']){
+    const p=player({character:{meshMode}});
+    function strike(){
+      p.reset();
+      const hits=[],samples=[];
+      for(let i=1;i<=48;i++){
+        p.step(1/60,{forward:1,action:{name:'sword',ready:true,attack:i===1}});
+        const tip=position(p.bladeTip).sub(p.group.position);
+        assert(tip.y>0);
+        if(p.melee.contact){hits.push(i);assert(tip.z<-.5);}
+        samples.push(tip.toArray());
+      }
+      assert.deepEqual(hits,[13]);
+      assert(p.group.position.z<-1);
+      assert(!p.melee.active);
+      p.step(1/60);
+      assert.equal(p.bladeTip,null);
+      return samples;
+    }
+    assert.deepEqual(strike(),strike());
+    p.dispose();
+  }
+});
+
+test('the seven-tick cut descends across the front and repeats twice per second',()=>{
+  const p=player({character:{meshMode:'adventure'}});
+  const path=[],hits=[],free=[],twist=[];
+  for(let n=1;n<=60;n++){
+    p.step(1/60,{action:{name:'sword',attack:true,ready:true}});
+    path[n]=position(p.bladeTip);
+    free[n]=position(p.joints.leftHand);
+    twist[n]=p.joints.spine.rotation.y;
+    if(p.melee.contact)hits.push(n);
+  }
+  assert(path[9].x>1&&path[9].y>2);
+  assert(path[16].x< -1&&path[16].y<1);
+  for(let n=10;n<=16;n++)assert(path[n].y<path[n-1].y);
+  assert(path[12].x>0&&path[13].x<0&&path[13].z< -1.4);
+  assert(twist[9]<-.55&&twist[16]>.75);
+  assert(free[16].z>free[13].z&&free[13].z>free[9].z);
+  assert.deepEqual(hits,[13,43]);
+  p.dispose();
+});
+
+test('upright carry and cross-body guard stay distinct through walking and recovery',()=>{
+  const p=player({character:{meshMode:'adventure'}});
+  for(const ready of [false,true])for(const forward of [0,1]){
+    for(let i=0;i<80;i++){
+      p.step(1/60,{forward,action:{name:'sword',attack:i===20,ready}});
+      if(!p.melee.active){
+        const dir=position(p.bladeTip).sub(position(p.bladeTip.parent)).normalize();
+        if(!ready)near(dir.y,1);
+        else{
+          assert(dir.x<-.65&&dir.y>.45&&dir.y<.75&&dir.z<-.16);
+          const hand=position(p.joints.rightHand),tip=position(p.bladeTip);
+          assert(hand.x>0&&tip.x<0&&tip.z<p.group.position.z-.38);
+        }
+      }
+    }
+  }
+  p.dispose();
+});
+
+test('guard bends knees over planted feet, raises the off hand and releases for the cut',()=>{
+  const p=player({character:{meshMode:'adventure'}});
+  const j=p.joints;
+  p.step(1/60,{action:{name:'sword'}});
+  const foot=position(j.leftFoot),hip=position(j.pelvis),knee=position(j.leftKnee);
+  p.step(1/60,{action:{name:'sword',ready:true}});
+  near(position(j.leftFoot).distanceTo(foot),0);
+  assert(position(j.pelvis).y<hip.y-.04&&position(j.leftKnee).z<knee.z-.04);
+  assert(position(j.leftHand).y>position(j.leftElbow).y+.17);
+  assert(position(j.leftHand).z>position(j.rightHand).z);
+  p.step(1/60,{action:{name:'sword',ready:true,progress:16/30}});
+  assert(position(j.leftHand).z>.2);
+  p.dispose();
+});
+
+test('walk extends the weight-bearing knee and flexes the free leg without locking',()=>{
+  const p=player({character:{meshMode:'adventure'}});
+  const j=p.joints,base=position(j.leftFoot).y;
+  const angle=new Quaternion(),stance=[],swing=[];
+  for(let i=0;i<250;i++){
+    p.step(1/60,{forward:1});
+    if(i<120)continue;
+    const bend=j.leftKnee.quaternion.angleTo(angle)*180/Math.PI;
+    (position(j.leftFoot).y-base<1e-6?stance:swing).push(bend);
+  }
+  assert(stance.length>45&&swing.length>45);
+  assert(Math.min(...stance)>3&&Math.min(...stance)<12);
+  assert(Math.max(...swing)>52&&Math.max(...swing)<70);
+  assert(stance.reduce((a,b)=>a+b,0)/stance.length<24);
+  p.dispose();
+});

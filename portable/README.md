@@ -1,6 +1,8 @@
-# Geppetto Studio v0.28.0
+# Geppetto Studio v0.40.0
 
 Download the ZIP for your operating system and CPU. Choose x64 for Intel or AMD, arm64 for Apple silicon and other ARM64 devices. Linux builds target glibc. Extract the whole archive to a writable folder. On Windows use a short location such as C:\Games\Studio to avoid long paths. Keep the folder together when moving it. GitHub's automatic source archives do not include the runtimes.
+
+Try Wrenlow in the Vale to see [Storybook villages](../assets/VILLAGE.md). The renderer chooses a quality level automatically. For [third-person controls and sword combat](../assets/CHARACTERS.md), use the player preset. Keep the previous kit for projects pinned to earlier versions.
 
 For [Game specialists](../specialists/README.md) try `team-setup automatic`, `specialists` and `specialist qa`. Automatic is the default and starts solo. Reassess after tests, for example with `team-setup automatic --delegation=available --signals=regression,visual` when a working check breaks and the scene looks wrong. These read-only commands plan work with your AI host. Confirm its capabilities and agree on limits before delegation.
 

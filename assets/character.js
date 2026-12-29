@@ -4,6 +4,7 @@ import {outfit} from './adventure.js';
 import {humanSurface} from './human.js';
 import {contour,sleeve} from './contour.js';
 import {dressRig} from './appearance.js';
+import {playerInput} from './player-controls.js';
 import {motion} from './motion.js';
 import {Bone,Group,Mesh,BoxGeometry,MeshStandardMaterial,SphereGeometry,CylinderGeometry,Vector3,Quaternion} from 'three/webgpu';
 import {range} from './environment.js';
@@ -237,12 +238,49 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   }
   if(adventure)outfit({literal,stick,joints,part,paint,width,shoulders,waist,hips,length,reach,extras,d,accent,color});
   else if(details||animal)dressRig({details:animal?{...d,spots:undefined,smile:false,eyes:undefined,mane:d.mane||(horse&&!d.antlers?accent:undefined)}:d,animal,sculpted,joints,part,paint,width,back,quad,robot,neck,length,extras});
+  // A local -Z grip keeps the cutting edge independent of elbow bend.
+  let blade;
+  function sword(){
+    const grip=new Group();
+    joints.rightHand.add(grip);
+    grip.position.y=-.02;
+    function piece(color,x,y,z,w,h,d){
+      const geometry=new BoxGeometry(w,h,d);
+      extras.push(geometry);
+      const mesh=new Mesh(geometry,palette[paint(color)]);
+      mesh.position.set(x,y,z);
+      mesh.castShadow=true;
+      grip.add(mesh);
+    }
+    piece('#603923',0,0,0,.032,.032,.19);
+    piece('#dda646',0,0,-.086,.17,.034,.035);
+    piece('#d1e0ec',0,0,-.31,.052,.016,.42);
+    piece('#f4faff',0,.009,-.31,.016,.007,.42);
+    piece('#dfa84c',0,0,.108,.046,.046,.04);
+    const tip=new Group();
+    tip.position.z=-.52;
+    grip.add(tip);
+    const vertical=new Quaternion().setFromAxisAngle(new Vector3(1,0,0),Math.PI/2);
+    // A guard covers the chest from the right hip toward the left
+    // shoulder. A small forward angle keeps the tip clear of the face.
+    const across=new Quaternion().setFromAxisAngle(new Vector3(0,0,1),.92)
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1,0,0),1.31));
+    return {grip,tip,vertical,across,local:new Quaternion()};
+  }
   let phase,time,crouch,forward,right,fast,gallop,air,landing;
   function pose(foot,action){
     const speed=Math.hypot(forward,right);
     const moving=smooth(speed/.35);
     const bob=Math.sin(tau*phase*2);
-    pelvis.position.y=rest+length*(moving*(.022*bob-.085)-.32*crouch-.085*landing);
+    // Biped stance rises over the planted foot. Blend back to the
+    // running suspension curve as speed increases. Keep crawl and trot.
+    const walk=quad?0:(1-fast)*(1-crouch)*(1-air);
+    const support=.5-.5*Math.cos(tau*2*(phase-.04));
+    const runDrop=.022*bob-.085;
+    const loadPhase=(phase%.5)*2;
+    const transfer=Math.sin(Math.PI*Math.min(1,loadPhase*2))**2;
+    const walkDrop=-.043+.06*support+.011*transfer;
+    pelvis.position.y=rest+length*(moving*(runDrop+(walkDrop-runDrop)*walk)-.32*crouch-.085*landing);
     spine.position.y=.006*Math.sin(time*3);
     spine.rotation.x=-.24*crouch-.09*fast-.15*air;
     head.rotation.x=-spine.rotation.x*.8;
@@ -256,8 +294,69 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
       arm.rotation.z=side*(.09+.65*air+.25*Math.abs(right)/(speed||1)*moving);
       elbow.rotation.x=.21+.88*fast+.4*crouch;
     }
+    if(blade)blade.grip.visible=false;
+    if(!quad){
+      const beat=Math.sin(tau*phase)*moving;
+      spine.rotation.y=.145*beat;
+      spine.rotation.z=.048*beat-.055*right/(speed||1)*moving;
+      head.rotation.y-=spine.rotation.y*.8;
+      head.rotation.z=-spine.rotation.z*.78;
+      spine.rotation.x-=.055*moving;
+      for(const {side,arm,elbow} of arms){
+        arm.rotation.order='XYZ';
+        arm.rotation.y=0;
+        elbow.rotation.x+=.14*moving*(1+side*beat);
+      }
+    }
     // Blend two-handed actions on top of the current gait before skinning.
-    if(action){
+    if(action?.name==='sword'){
+      if(quad)throw Error('Sword requires a biped');
+      const {progress=0,ready=false}=action;
+      range('action progress',progress,0,1);
+      blade??=sword();
+      const {grip}=blade;
+      grip.visible=true;
+      // Outward high guard, seven-tick diagonal cut and a longer return.
+      // Positive local X means the wielder's right when facing -Z.
+      const frame=progress*30;
+      const load=smooth(frame/9),cut=smooth((frame-9)/7);
+      const recover=smooth((frame-16)/14);
+      const wind=load-cut,through=cut-recover;
+      const guard=Number(ready)*(1-wind-through);
+      const {arm,elbow}=arms[1];
+      // Lead with the shoulders. The free arm trails the torso through
+      // contact, then settles back into the moving gait during recovery.
+      const twist=-.62*wind+.84*through;
+      spine.rotation.y+=twist;
+      spine.rotation.x+=.06*wind-.19*through;
+      spine.rotation.z+=.065*wind-.09*through;
+      head.rotation.y-=twist*.68;
+      // Lower the hips into the two-link leg solve, leaving the foot
+      // targets and physical capsule intact. Keep the guard behind the edge.
+      pelvis.position.y-=length*.073*Number(ready)*(1-crouch)*(1-air)*(1-.62*moving);
+      const free=arms[0];
+      free.arm.rotation.x+=(.66-free.arm.rotation.x)*guard;
+      free.arm.rotation.z+=(-.34-free.arm.rotation.z)*guard;
+      free.arm.rotation.y=-.26*guard;
+      free.elbow.rotation.x+=(2.06-free.elbow.rotation.x)*guard;
+      free.arm.rotation.x+=.22*wind-.48*through;
+      free.arm.rotation.z-=.08*wind+.19*through;
+      free.elbow.rotation.x+=.18*wind+.07*through;
+      arm.rotation.order='YXZ';
+      arm.rotation.x=.12+.24*guard+1.76*wind+.82*through+.08*bob*moving;
+      arm.rotation.z=.32+.28*wind-.58*through;
+      arm.rotation.y=.27*guard-.32*wind+.67*through;
+      const restWeight=1-wind-through;
+      elbow.rotation.x=.34+.68*restWeight+.25*guard+.39*wind-.14*through;
+      grip.rotation.set(-.23+1.04*guard+.85*wind-.23*through,
+        -.24-.53*wind+.74*through,-.65*(wind+through),'YXZ');
+      // Cancel the walking lean while at rest. Use a quaternion blend so
+      // either resting pose is stable through gait and recovery.
+      const local=blade.local;
+      grip.quaternion.slerp(local.copy(spine.quaternion).invert().multiply(ready?blade.across:blade.vertical),restWeight);
+      grip.quaternion.premultiply(local.copy(arm.quaternion).invert())
+        .premultiply(local.copy(elbow.quaternion).invert());
+    }else if(action){
       if(quad)throw Error('Carry actions require a biped');
       const {name,progress=0}=action;
       range('action progress',progress,0,1);
@@ -286,7 +385,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     const duty=.62-.23*fast-.09*gallop;
     // Widen the stance and shorten lateral strides to keep feet apart.
     const lateral=Math.abs(right)/(speed||1);
-    const strideLength=length*(.7-.4*lateral);
+    const strideLength=length*(.7-.4*lateral+(quad?0:.15*fast));
     const stride=strideLength*moving;
     const cos=Math.cos(group.rotation.y),sin=Math.sin(group.rotation.y);
     let pelvisY=pelvis.position.y;
@@ -297,8 +396,17 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
       const offset=side*(.5-.37*gallop)+(leg.front ? .25+.25*fast:0);
       const p=(phase+offset)%1;
       const swing=clamp((p-duty)/(1-duty));
-      const travel=stride*(.5-Math.min(1,p/duty)+smooth(swing))/(speed||1);
-      const lift=length*(.17+.13*fast)*moving*Math.sin(Math.PI*swing);
+      // Match swing endpoint velocity to stance to avoid a hard stop
+      // just before heel contact. Only alter horizontal travel in flight.
+      const tangent=walk*(1-duty)/duty*swing*(1-swing)*(2*swing-1);
+      const travel=stride*(.5-Math.min(1,p/duty)+smooth(swing)+tangent)/(speed||1);
+      const arc=Math.sin(Math.PI*swing);
+      // Lift the trailing heel through double support. Peak knee bend
+      // comes early in swing, then the leg reaches for the next landing.
+      const release=clamp((p-.5)*2);
+      const roll=Math.sin(Math.PI*release)**2*(1.36-.72*release);
+      const originalLift=(.17+.13*fast)*(quad?arc:arc*arc);
+      const lift=length*moving*(originalLift+walk*(.145*roll-originalLift));
       const stance=leg.side*.15*length*lateral*moving;
       leg.x=stance+right*travel*(1-air);
       leg.z=-forward*travel*(1-air)+(leg.front?1:-1)*air*.17*length;
@@ -306,7 +414,8 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
       const terrainOffset=foot?foot(group.position.x+cos*x+sin*z,group.position.z-sin*x+cos*z)/scale:0;
       leg.y=sole+lift*(1-air)+air*.18*length+terrainOffset;
       // Lower the hips where a downhill foot would otherwise exceed its reach.
-      pelvisY=Math.min(pelvisY,leg.y+Math.sqrt(length**2-leg.x**2-leg.z**2));
+      const reach=length*(1-.0015*walk*moving);
+      pelvisY=Math.min(pelvisY,leg.y+Math.sqrt(Math.max(0,reach**2-leg.x**2-leg.z**2)));
     }
     pelvis.position.y=pelvisY;
     for(const leg of limbs){
@@ -348,7 +457,7 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
     for(const material of palette) material.dispose();
   }
   reset();
-  return {group,joints,step,reset,dispose};
+  return {group,joints,step,reset,dispose,get bladeTip(){return blade?.grip.visible?blade.tip:null;}};
 }
 
 // Third-person controller. The rig can also be driven separately by an NPC.
@@ -362,7 +471,43 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
   const body=motion(group,height,world);
   const {state}=body;
   const heading={dx:0,dz:-1};
+  const melee={active:false,contact:false,progress:0};
+  let elapsed=Infinity,sprinting=false;
+  const cameras=new WeakMap();
+  let generation=0;
+  // Smooth the desired orbit before the existing wall, beam and terrain
+  // checks. Never interpolate a resolved camera through a wall.
+  function follow(camera,dt,options={}){
+    const {cinematic=true,snap=false,orbit=0,distance=3.6}=options;
+    range('dt',dt,0,.25);
+    range('distance',distance,.3,40);
+    range('orbit',orbit,-1e6,1e6);
+    let s=cameras.get(camera);
+    if(!s){
+      s={base:camera.fov,applied:camera.fov};
+      cameras.set(camera,s);
+    }
+    const yaw=group.rotation.y;
+    const immediate=snap||s.generation!==generation||!cinematic;
+    const delta=immediate?0:Math.atan2(Math.sin(s.yaw-yaw),Math.cos(s.yaw-yaw));
+    const decay=immediate?0:Math.exp(-10*dt);
+    const combat=cinematic&&melee.active?1:0;
+    s.combat=combat+((s.combat??0)-combat)*decay;
+    s.yaw=yaw+(Math.abs(delta)>.85?0:delta*decay);
+    s.generation=generation;
+    if(camera.isPerspectiveCamera){
+      if(camera.fov!==s.applied)s.base=camera.fov;
+      const target=s.base+(cinematic&&sprinting?5:0)+2*combat;
+      const next=target+(camera.fov-target)*decay;
+      s.applied=Math.abs(next-target)<.001?target:next;
+      if(camera.fov!==s.applied){camera.fov=s.applied;camera.updateProjectionMatrix();}
+    }
+    body.follow(camera,dt,{...options,orbit:orbit+(s.yaw-yaw)+.13*s.combat,
+      distance:Math.min(40,distance+.32*s.combat)});
+  }
   function reset(){
+    elapsed=Infinity;sprinting=false;generation++;
+    Object.assign(melee,{active:false,contact:false,progress:0});
     rig.reset();
     body.reset();
     group.rotation.set(0,0,0);
@@ -373,6 +518,7 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
     range('dt',dt,0,.25);
     for(const [name,value] of Object.entries({forward,right,steer})) range(name,value,-1,1);
     if(typeof jump!=='boolean'||typeof sprint!=='boolean'||typeof crouch!=='boolean') throw Error('Expected boolean sprint, crouch and jump');
+    melee.contact=false;
     if(!dt)return state;
     const speed=(crouch||body.low()?walk*.5:sprint?run:walk)/Math.max(1,Math.hypot(forward,right));
     const f=forward*speed,r=right*speed;
@@ -382,12 +528,26 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
     const {x,z}=group.position,wasGrounded=state.grounded;
     body.step(dt,(f*heading.dx-r*heading.dz)*dt,(f*heading.dz+r*heading.dx)*dt,crouch,jump);
     const vx=(group.position.x-x)/dt,vz=(group.position.z-z)/dt;
+    sprinting=sprint&&!state.crouched&&Math.hypot(vx,vz)>walk;
     const limit=n=>Math.max(-100,Math.min(100,n));
+    if(action?.name==='sword'&&action.progress===undefined){
+      if(action.attack&&elapsed>=.5-1e-9)elapsed=0;
+      const previous=elapsed;
+      elapsed+=dt;
+      melee.active=elapsed<.5-1e-9;
+      melee.contact=previous<.21&&elapsed>=.21;
+      melee.progress=Math.min(1,elapsed/.5);
+      action={...action,progress:melee.progress};
+    }else{
+      elapsed=Infinity;
+      melee.active=false;
+      melee.progress=0;
+    }
     rig.step(dt,{forward:limit(vx*heading.dx+vz*heading.dz),
       right:limit(-vx*heading.dz+vz*heading.dx),crouch:state.crouched,action},
       {airborne:!state.grounded,landed:!wasGrounded&&state.grounded,foot:state.grounded?body.foot:null});
     return state;
   }
   reset();
-  return {group,joints:rig.joints,heading,state,setSolids:body.setSolids,follow:body.follow,step,reset,dispose:rig.dispose};
+  return {group,joints:rig.joints,heading,state,melee,get bladeTip(){return rig.bladeTip;},input:playerInput,setSolids:body.setSolids,follow,step,reset,dispose:rig.dispose};
 }

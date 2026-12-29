@@ -1,15 +1,15 @@
 import {chromium} from 'playwright-core';
 import {browser} from './config.mjs';
-import {build} from './project.mjs';
+import {init,build} from './project.mjs';
 import {pathToFileURL} from 'node:url';
 import {join} from 'node:path';
-import {cpSync,mkdtempSync} from 'node:fs';
+import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
 const root=mkdtempSync(join(tmpdir(),'bridge-keeper-'));
 const project=join(root,'project');
-cpSync('games/bridge-keeper',project,{recursive:true,filter:p=>!p.endsWith('builds')});
+init(project,'adventure');
 const {directory,warnings}=build(project);
 assert.deepEqual(warnings??[],[]);
 const app=await chromium.launch({executablePath:browser(),headless:true,chromiumSandbox:true});
