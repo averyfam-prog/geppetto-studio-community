@@ -1,4 +1,5 @@
 import {start,lookup,plan,changes,validate,review} from './author.mjs';
+import {specialists,specialist,teamSetup,roleSchema,teamSchema} from './specialists.mjs';
 import {focus} from './focus.mjs';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -46,6 +47,9 @@ export async function serve(project,inspect=false,canPlan=false){
   }
   const help={limit:z.number().int().min(800).max(4000).optional(),seen:z.array(z.string().regex(/^[a-f0-9]{10}$/)).max(100).optional()};
   const options=a=>[...(a.query?[a.query]:[]),...(a.limit?['--limit='+a.limit]:[]),...(a.seen?.length?['--seen='+a.seen.join(',')]:[])];
+  tool('studio_specialists','List game specialist roles and IDs. Read only the prompt you need.',{},specialists);
+  tool('studio_specialist','Read one portable Markdown role prompt by ID. Starts no agent.',roleSchema,specialist);
+  tool('studio_team_setup','Propose a team after checking host capabilities. Delegation means isolated workers are supported. Get user agreement before delegating. No agents are started.',teamSchema,teamSetup);
   tool('studio_start','Start here for a concise game design, discovery and verification workflow.',{},()=>start);
   tool('studio_testing','Read the agent test guide. Learn how to observe state, reproduce input and verify repairs.',{},()=>
     readFileSync(join(root,'assets','TESTING.md'),'utf8'));

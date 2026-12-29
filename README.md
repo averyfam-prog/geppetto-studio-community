@@ -1,5 +1,7 @@
 # Geppetto Studio
 
+In this checkout, try [Game specialists](specialists/README.md) for solo workflows, team planning and independent QA.
+
 **Install with your coding agent** — Copy this prompt into an agent that can run commands on your computer.
 
 ```text

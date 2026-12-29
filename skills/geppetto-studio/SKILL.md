@@ -1,7 +1,9 @@
 ---
 name: geppetto-studio
-description: Create, modify, test and export procedural WebGPU games with Geppetto Studio. Use for Studio projects, Character Workshop, third-person players, animated bipeds and quadrupeds, physics puzzles, destructible environments, toolkit assets, ABrain guide lookups or the local game library.
+description: Create, modify, test and export procedural WebGPU games with Geppetto Studio. Use for Studio projects, Character Workshop, third-person players, animated bipeds and quadrupeds, physics puzzles, destructible environments, game specialists, multi-agent team planning, toolkit assets, ABrain guide lookups or the local game library.
 ---
+
+For team assistance check the host's actual delegation capabilities. Read specialists/README.md or use studio_team_setup. Explain costs and agree on the team and limits before delegating. Use studio_specialists and studio_specialist to retrieve only the required roles. Keep QA separate and replay failures. With one context, follow the roles in sequence and label self-review.
 
 Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` in Windows PowerShell or `./studio` on macOS/Linux) for the commands below. Run `doctor` first. Do not install dependencies in a desktop ZIP. In a developer checkout use `node portable/studio.mjs` instead. For MCP start with studio_start then studio_info. Check START-HERE.md. A file editor is required for authoring.
 
