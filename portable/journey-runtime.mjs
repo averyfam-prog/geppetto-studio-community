@@ -7,7 +7,7 @@ export function encounter(spec,c){
   const index=c.local.index??0;
   const previous=c.local.position??goals[index-1];
   const state={index,x:previous?.x??0,d:previous?.d??0,h:previous?.h??6,
-    active:false,failed:'',cleared:index===goals.length,hits:0,tick:0,cooldown:0,bag};
+    elapsed:0,active:false,failed:'',cleared:index===goals.length,hits:0,tick:0,cooldown:0,bag};
   const target=()=>{
     const g=goals[state.index];
     if(!g)return null;
@@ -25,6 +25,10 @@ export function encounter(spec,c){
     const dx=k('ArrowRight')-k('ArrowLeft'),dy=k('ArrowUp')-k('ArrowDown');
     if(walk||dy>0)state.active=true;
     if(!state.active)return;
+    // A restored checkpoint gives the player time to read the objective.
+    const limit=goals[state.index].seconds;
+    if(state.elapsed||!walk||dx||dy||k('Space'))state.elapsed++;
+    if(limit&&state.elapsed>limit*60){state.failed='Time expired';return;}
     const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
     state.x=clamp(state.x+dx*(walk?.08:.14),-9,9);
     if(air)state.h=clamp(state.h+dy*.14,2,14);
@@ -44,6 +48,8 @@ export function encounter(spec,c){
       state.cooldown=state.tick+20;
       if(++state.hits<(g.hits??1))return;
     }
+    if(g.consume)bag.splice(bag.indexOf(g.needs),1);
+    state.elapsed=0;
     if(g.gives&&!bag.includes(g.gives))bag.push(g.gives);
     state.hits=0;
     c.local.position={x:state.x,h:state.h,d:state.d};
@@ -199,6 +205,7 @@ export function renderJourney({scene,camera,random,campaign:c},s){
       (s.next?'Chapter complete  /  Enter to continue':'Victory  /  Enter to replay'):
       (p.index+1)+'/'+s.goals.length+'  '+g.label+(g.kind==='strike'?'  '+((g.hits??1)-p.hits)+' HP':''),
       !p.failed&&!p.cleared?(!walk&&!p.active?'Up to start':hint+'  /  Arrows'+(g.kind==='use'||g.kind==='beacon'||g.kind==='strike'?' + Space':'')):'',
+      g?.seconds&&!p.failed?'Time left  /  '+Math.ceil(g.seconds-p.elapsed/60)+' s':'',
       p.bag.length?'Inventory  /  '+p.bag.join(', '):''].filter(Boolean).join('\n');
     if(last!==text)hud.textContent=last=text;
   }

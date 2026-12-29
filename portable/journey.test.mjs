@@ -4,7 +4,7 @@ import {mkdtempSync,writeFileSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {init,build} from './project.mjs';
-import {readJourney,validateJourney,saveJourney,digest,revise} from './journey.mjs';
+import {checkBrief,readJourney,validateJourney,saveJourney,digest,revise} from './journey.mjs';
 import {encounter} from './journey-runtime.mjs';
 import {traceZone} from './journey-test.mjs';
 
@@ -84,6 +84,49 @@ test('snapshot recovery, stale writer and separate compiled scripts',()=>{
   const out=build(f).directory;
   assert.ok(readFileSync(join(out,'zone-a.js'),'utf8').includes('strike'));
   assert.ok(!readFileSync(join(out,'zone-b.js'),'utf8').includes('strike'));
+});
+
+test('brief checks follow route order, count matching goals and reject extra mechanics',()=>{
+  const data=validateJourney(sample());data.zones.reverse();
+  checkBrief(data,{zones:2,rules:[{zone:1,goal:{kind:'strike'},min:1,max:1},{zone:2,hazards:1}]});
+  assert.throws(()=>checkBrief(data,{rules:[{goal:{kind:'strike'},min:0,max:0}]}),/found 1/);
+  assert.throws(()=>checkBrief(data,{rules:[{goal:{timed:true,consume:true}}]}),/found 0/);
+});
+
+test('delivery waits for input, expires after its last tick and consumes only on success',()=>{
+  const spec={mode:'walk',hazards:[],goals:[{kind:'use',x:0,d:3,seconds:1,needs:'box',consume:true,gives:'seal'}]};
+  const c={player:{items:['box']},local:{},checkpoint(){}};
+  const game=encounter(spec,c);
+  for(let i=0;i<100;i++)game.step(new Set());
+  assert.equal(game.state.elapsed,0);
+  game.step(new Set(['ArrowUp']));
+  for(let i=1;i<60;i++)game.step(new Set());
+  assert.equal(game.state.failed,'');
+  game.step(new Set());
+  assert.equal(game.state.failed,'Time expired');
+  assert.deepEqual(c.player.items,['box']);
+  const retry=encounter(spec,c);
+  for(let i=0;i<40;i++)retry.step(new Set(['ArrowUp','Space']));
+  assert.deepEqual(c.player.items,['seal']);
+  assert.equal(encounter(spec,c).state.cleared,true);
+});
+
+test('static inventory rejects double spending and unsupported consumption',()=>{
+  const data=sample(),b=data.zones[1];
+  b.goals[0].consume=true;
+  b.goals.push({...b.goals[0],d:48});
+  assert.throws(()=>validateJourney(data),/unavailable token/);
+  delete b.goals[0].needs;
+  assert.throws(()=>validateJourney(data),/consume requires/);
+});
+
+test('brief mismatch allows a focused repair with revision checking',()=>{
+  const f=setup(),data=readJourney(f);
+  writeFileSync(join(f,'brief.json'),JSON.stringify({rules:[{goal:{timed:true}}]}));
+  assert.throws(()=>build(f),/Brief mismatch/);
+  data.zones[0].goals[0].seconds=12;
+  revise(f,digest(readJourney(f,{review:false})),data.zones[0]);
+  assert.equal(readJourney(f).zones[0].goals[0].seconds,12);
 });
 
 test('bad author method reported in the zone',()=>{

@@ -9,6 +9,7 @@ const label=z.string().trim().min(1).max(96);
 const point={x:z.number().min(-8).max(8),d:z.number().positive().max(2000)};
 const objective=z.object({...point,kind:z.enum(['touch','use','beacon','strike','ring','gate']),
   label,h:z.number().min(2).max(14).optional(),hits:z.number().int().min(1).max(8).optional(),
+  seconds:z.number().int().min(1).max(300).optional(),consume:z.boolean().optional(),
   gives:id.optional(),needs:id.optional(),color:z.string().regex(/^#[0-9a-f]{6}$/i).optional()}).strict();
 const zone=z.object({id,title:label,mode:z.enum(['walk','glide','sail']),
   biome:z.enum(['grove','alpine','coast','dusk','harbor']),seed:z.number().int().min(0).max(4294967295),
@@ -32,6 +33,10 @@ export function validateJourney(input){
     for(const [i,g] of s.goals.entries()){
       const fail=msg=>{throw Error(id+' goals['+i+'] '+msg);};
       if(g.needs&&!items.has(g.needs))fail('requires unavailable '+g.needs+' before reward');
+      if(g.consume){
+        if(!g.needs||g.needs===g.gives)fail('consume requires a distinct needs item');
+        items.delete(g.needs);
+      }
       if(g.gives)items.add(g.gives);
       if(g.hits!==undefined&&g.kind!=='strike')fail('hits only applies to strike');
       if(s.mode!=='walk'&&['strike','use','beacon'].includes(g.kind))fail('strike/use/beacon require walk');
@@ -48,10 +53,48 @@ export function validateJourney(input){
   if(seen.size!==byId.size)throw Error('Unreachable zones '+[...byId.keys()].filter(k=>!seen.has(k)).join(', '));
   return data;
 }
-export function readJourney(folder){
+// Keep the reviewer's requirements outside the generated game and the player ZIP.
+const match=z.object({
+  kind:objective.shape.kind.optional(),needs:id.optional(),gives:id.optional(),
+  consume:z.boolean().optional(),timed:z.boolean().optional()
+}).strict();
+const count=z.number().int().min(0).max(200);
+const requirement=z.object({
+  zone:count.optional(),mode:zone.shape.mode.optional(),biome:zone.shape.biome.optional(),
+  hazards:count.optional(),goal:match.optional(),min:count.default(1),max:count.optional()
+}).strict();
+const contract=z.object({title:label.optional(),zones:count.optional(),rules:z.array(requirement).max(100)}).strict();
+
+export function checkBrief(data,input){
+  const spec=contract.parse(input);
+  const problems=[];
+  if(spec.title&&data.title!==spec.title)problems.push('Expected title '+spec.title);
+  if(spec.zones!==undefined&&spec.zones!==data.zones.length)problems.push('Expected '+spec.zones+' zones');
+  const ordered=[],byId=new Map(data.zones.map(s=>[s.id,s]));
+  for(let id=data.start;id!==null;id=byId.get(id).next)ordered.push(byId.get(id));
+  for(const {zone,mode,biome,hazards,goal,min,max} of spec.rules){
+    const selected=ordered.filter((s,i)=>(zone===undefined||zone===i+1)&&(!mode||s.mode===mode)&&
+      (!biome||s.biome===biome)&&(hazards===undefined||s.hazards.length>=hazards));
+    const n=goal?selected.flatMap(s=>s.goals).filter(g=>Object.entries(goal).every(([k,v])=>
+      (k==='timed'?g.seconds!==undefined:k==='consume'?!!g.consume:g[k])===v)).length:selected.length;
+    if(zone===0||max!==undefined&&min>max)throw Error('Invalid brief rule. Use one-based zone numbers and min <= max.');
+    if(n<min||max!==undefined&&n>max)
+      problems.push(JSON.stringify({zone,mode,biome,hazards,goal})+' expected '+min+'..'+(max??'any')+', found '+n);
+  }
+  if(problems.length)throw Error('Brief mismatch:\n'+problems.join('\n'));
+}
+
+export function readJourney(folder,{review=true}={}){
   const file=join(folder,'journey.json'),stat=lstatSync(file);
   if(!stat.isFile()||stat.size>2000000)throw Error('Expected regular journey.json up to 2 MB');
-  return validateJourney(JSON.parse(readFileSync(file,'utf8')));
+  const data=validateJourney(JSON.parse(readFileSync(file,'utf8')));
+  const brief=join(folder,'brief.json');
+  const st=review&&lstatSync(brief,{throwIfNoEntry:false});
+  if(st){
+    if(!st.isFile()||st.size>65536)throw Error('Expected regular brief.json up to 64 KiB');
+    checkBrief(data,JSON.parse(readFileSync(brief,'utf8')));
+  }
+  return data;
 }
 export function compileJourney(folder,config){
   const {title,cloak,zones,start}=readJourney(folder);
@@ -66,7 +109,7 @@ export function compileJourney(folder,config){
 
 export const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export function revise(folder,expected,change){
-  const data=readJourney(folder);
+  const data=readJourney(folder,{review:false});
   if(digest(data)!==expected)throw Error('Stale revision. Read the project again.');
   if(change){
     const i=data.zones.findIndex(s=>s.id===change.id);

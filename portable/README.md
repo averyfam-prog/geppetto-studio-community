@@ -6,6 +6,10 @@ For multi-zone projects in this source checkout see [Campaigns](CAMPAIGNS.md). T
 
 For data-driven campaigns use `init DIR journey`, then `journey check DIR` and `journey test DIR`. See [Journey authoring](../assets/JOURNEY.md) for controls, checkpoints and recovery.
 
+### Independent brief checks
+
+Optionally place a reviewer-owned brief.json beside journey.json before testing. Keep this file outside the author's write permissions. For example, `{"zones":2,"rules":[{"zone":1,"goal":{"kind":"use"},"min":2,"max":2},{"zone":2,"hazards":3}]}` requires exactly two use goals in the first zone and at least three hazards in the second. Zone numbers follow travel order starting at 1. Filter zones by mode, biome, minimum hazards or zone number. With goal present, count matching goals by kind, needs, gives, consume and timed. Otherwise count matching zones. min defaults to 1. Set min and max to 0 for exclusions. Title is also an optional top-level requirement. Checks run on build, outside the exported player. Examine the actual game for pacing, relevance and clarity.
+
 ## First game with an AI assistant
 
 Read [START-HERE.md](../START-HERE.md). The bundled skill works with any agent that can read files. MCP clients can call studio_start. Try `init island adventure`, `validate island`, `playtest island` and `preview island` with the launcher. The local library includes Wrenlow, Physics Playground and The Bridge Keeper's Debt.

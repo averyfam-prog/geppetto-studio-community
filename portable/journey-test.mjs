@@ -152,7 +152,7 @@ export async function journeyCommand(command,folder,a,b){
   if(command==='test')return verify(folder);
   if(command==='replace')return revise(folder,a,JSON.parse(readFileSync(resolve(b),'utf8')));
   if(command==='restore')return revise(folder,a);
-  const data=readJourney(folder);
+  const data=readJourney(folder,{review:command!=='zone'});
   if(command==='check')return {revision:digest(data),zones:data.zones.map(s=>s.id)};
   if(command==='zone'){
     const zone=data.zones.find(s=>s.id===a);
