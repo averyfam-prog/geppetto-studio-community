@@ -1,0 +1,91 @@
+name: Clean desktop installations
+on:
+  push:
+    branches: ['verify-desktop/v0.27.0-native*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: 42ae64f63f84d0501326d4150e51140e08fdb4b4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build from pinned public sources
+        run: |
+          mkdir -p evidence/desktop/common
+          python3 -m pip wheel --no-deps -w evidence/desktop ./abrain
+          npm ci --no-audit --no-fund
+          cp package*.json evidence/desktop/common/
+          npm ci --prefix evidence/desktop/common --ignore-scripts --omit=optional --no-audit --no-fund
+          python3 -B portable/fetch.py evidence/desktop/cache
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          path: artwork
+          sparse-checkout: docs/gallery
+          persist-credentials: false
+      - name: Build sample games using the Windows WebGPU cover captures
+        run: |
+          for id in wrenlow playground adventure; do
+            node portable/studio.mjs init evidence/$id $id
+            node portable/studio.mjs library add evidence/desktop/library evidence/$id $id
+            cp artwork/docs/gallery/$id.png evidence/desktop/library/games/$id/cover.png
+          done
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const f='evidence/desktop/library/catalog.json',s=JSON.parse(fs.readFileSync(f));
+          for(const g of s.games)g.files.push('cover.png');
+          fs.writeFileSync(f,JSON.stringify(s,null,2)+'\n');
+          JS
+      - name: Assemble six clean desktop kits
+        run: |
+          python3 -B portable/distribute.py evidence/desktop/abrain-0.6.1-py3-none-any.whl evidence/desktop/base.zip evidence/desktop/library evidence/desktop/cache/potion-base-8M
+          python3 -B portable/bundle.py evidence/desktop
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-kits
+          path: evidence/desktop/Geppetto-Studio-*.zip
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+  installed:
+    needs: package
+    name: Clean install ${{ matrix.target }}
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: Linux-x64 }
+          - { os: ubuntu-24.04-arm, target: Linux-arm64 }
+          - { os: macos-26, target: macOS-arm64 }
+          - { os: macos-26-intel, target: macOS-x64 }
+          - { os: windows-2025, target: Windows-x64 }
+          - { os: windows-11-arm, target: Windows-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: 42ae64f63f84d0501326d4150e51140e08fdb4b4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: desktop-kits
+      - name: Test relocated CLI, MCP, preindexed search, projects, library and ZIP
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then py=python; else py=python3; fi
+          "$py" -c "from pathlib import Path; import hashlib; p=Path('Geppetto-Studio-v0.27.0-${{ matrix.target }}.zip'); print(p,hashlib.sha256(p.read_bytes()).hexdigest())"
+          "$py" -u portable/verify_bundle.py Geppetto-Studio-v0.27.0-${{ matrix.target }}.zip | tee native.log
+          "$py" - <<'PY'
+          import os,subprocess,pathlib
+          root=pathlib.Path(open('native.log',encoding='utf8').readline().strip())
+          py=root/'runtime/python'/('python.exe' if os.name=='nt' else 'bin/python3.14')
+          subprocess.run([str(py),'-I','-B','portable/verify_index.py',str(root)],check=True)
+          PY
