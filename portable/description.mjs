@@ -44,7 +44,8 @@ function emit(template,options){
 
 
 const [voyage,story,race,skirmish]=compact;
-const version={schemaVersion:z.literal(1)};
+const version={schemaVersion:z.literal(1),
+  seed:z.int().min(0).max(4294967295).optional().describe('Saved world variation. Omit to inherit the project seed.')};
 const color=z.string().regex(/^#[0-9a-f]{6}$/i);
 const building=z.strictObject({
   kind:z.enum(styles).optional(),plaster:color.optional(),roof:color.optional(),trim:color.optional(),
@@ -165,10 +166,11 @@ export function projectEntry(folder,config){
   if(saveSchemaVersion!==undefined&&(!Number.isSafeInteger(saveSchemaVersion)||saveSchemaVersion<1))
     throw Error('studio.json saveSchemaVersion must be a positive safe integer');
   if(config.source==='game.json'){
-    const {schemaVersion,template,...options}=describe(folder,true,config);
+    const {schemaVersion,template,seed,...options}=describe(folder,true,config);
     if(template==='voyage'&&config.gameId)
       options.saveIdentity={gameId:config.gameId,schema:config.saveSchemaVersion??1};
-    return emit(template,options).source;
+    const pin=seed===undefined?'':'Studio.defaults={...Studio.defaults,seed:'+seed+'};\n';
+    return pin+emit(template,options).source;
   }
   if(config.source!==undefined||existsSync(join(folder,'game.json')))
     throw Error('Ambiguous source. Choose entry.js or declare source game.json in studio.json');

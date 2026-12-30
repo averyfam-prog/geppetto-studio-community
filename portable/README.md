@@ -12,6 +12,10 @@ Run `editor DIR` for a trusted game.json project. Open the private loopback link
 
 Review **Pending edits** before **Save changes** or Ctrl+S. Reset removes an optional override or restores a required field. Use Undo and Redo after saving. If a file changes outside the editor, review your draft and reload. The editor never merges conflicting revisions automatically. Shared module contents, new list entries and complex story dialogue still use the JSON file. Preview rebuilds restart the scene. Your save slots remain separate.
 
+Choose **Shuffle** to preview a new scene or enter a seed and press **Preview**. Select a recent seed to revisit it. **Compare saved** leaves the current project on the left. In a voyage, use **Street** or **At sea** for a repeatable view. The **Saved** button restores the saved variation while preserving other pending edits.
+
+Choose **Keep seed** to store your selection in game.json. If you changed other properties, **Save changes** saves them together. Undo restores the previous choice. A saved seed overrides the project default. An explicit URL seed temporarily overrides both. Available variation depends on the template.
+
 Choose **Test and export ZIP** after saving. A successful 60-step smoke test creates tested.zip next to that build. Play through the intended route before distributing the ZIP. Nothing is published automatically. Stop the editor with Ctrl+C.
 
 ## Edit one property

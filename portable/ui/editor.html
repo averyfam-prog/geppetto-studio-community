@@ -5,9 +5,16 @@
 <nav><button id="undo">Undo</button><button id="redo">Redo</button><button id="reload">Reload</button><button id="save">Save changes</button></nav></header>
 <main><aside><h2>Properties</h2><input id="search" type="search" aria-label="Search settings" placeholder="Search settings"><div id="controls"></div></aside>
 <section><small id="category"></small><h1 id="title">Opening project</h1>
-<div class="bar"><div><button id="play" aria-pressed="true">Play</button><button id="sea" aria-pressed="false" hidden>At sea</button></div>
+<div id="variations" inert>
+<form id="choose"><label for="seed">Seed</label>
+<input id="seed" type="number" min="0" max="4294967295" required step="1" inputmode="numeric">
+<button>Preview</button><button type="button" id="shuffle">Shuffle</button>
+<button type="button" id="savedSeed">Saved</button></form>
+<div id="recent" aria-label="Recent seeds"></div>
+</div>
+<div class="bar"><div><button id="play" aria-pressed="true">Play</button><button id="sea" aria-pressed="false" hidden>At sea</button><button id="street" aria-pressed="false" hidden>Street</button></div>
 <label><input type="checkbox" id="compare"> Compare saved</label></div>
-<div id="stage"><figure hidden id="before"><figcaption>Saved</figcaption><iframe title="Saved game" allow="webgpu"></iframe></figure>
+<div id="stage"><figure hidden id="before"><figcaption id="savedCaption">Saved</figcaption><iframe title="Saved game" allow="webgpu"></iframe></figure>
 <figure><figcaption id="caption">Preview</figcaption><iframe id="preview" title="Game preview" allow="webgpu"></iframe></figure></div>
 <footer><output id="status" aria-live="polite">Loading</output><button id="test">Test and export ZIP</button></footer>
 <details><summary>Pending edits</summary><pre id="diff"></pre></details>

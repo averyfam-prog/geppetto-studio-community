@@ -90,3 +90,21 @@ test('bad project identity fails both static validation and build before browser
     assert.throws(()=>build(dir),new RegExp(field));
   }
 });
+
+test('variation seeds validate for every description and persist in exported source',t=>{
+  const root=mkdtempSync(join(tmpdir(),'seeds-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  for(const template of ['voyage','story','race','skirmish']){
+    const dir=join(root,template);
+    init(dir,template,{description:true});
+    const file=join(dir,'game.json'),game=JSON.parse(readFileSync(file));
+    for(const seed of [-1,0.5,4294967296,'42'])assert.throws(()=>resolveGame({...game,seed}),/seed/);
+    const seed=template==='voyage'?0:4294967295;
+    writeFileSync(file,JSON.stringify({...game,seed}));
+    const {directory}=build(dir);
+    assert(readFileSync(join(directory,'scene.js'),'utf8').includes('Studio.defaults={...Studio.defaults,seed:'+seed+'}'));
+    const copy=dir+'-js';
+    editable(dir,copy);
+    assert.equal(payloadDigest(build(copy).directory),payloadDigest(directory));
+  }
+});

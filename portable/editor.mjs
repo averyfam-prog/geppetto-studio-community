@@ -14,16 +14,18 @@ import {listen,readGame} from './server.mjs';
 // exists only in memory on the preview origin and never enters an export.
 const sail=String.raw`
 ;(()=>{
-  if(!location.search.includes('atSea'))return;
+  const params=new URLSearchParams(location.search);
+  if(!params.has('atSea')&&!params.has('street'))return;
   let attempts=0;
   const timer=setInterval(()=>{
     if(++attempts>600||window.report?.errors?.length){clearInterval(timer);return;}
     if(!window.report?.ready)return;
     clearInterval(timer);
     const click=name=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent===name).click();
-    studioStep(15);click('Begin voyage');studioStep(12);click('Board ship');studioStep(1);
+    studioStep(15);click('Begin voyage');studioStep(12);
+    if(params.has('atSea')){click('Board ship');studioStep(1);}
     window.dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowUp',key:'ArrowUp'}));
-    studioStep(250);
+    studioStep(params.has('street')?260:250);
     window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowUp',key:'ArrowUp'}));
     // Give the compositor a fresh swap-chain frame after the scripted inputs.
     requestAnimationFrame(()=>requestAnimationFrame(()=>studioStep(0)));
@@ -64,7 +66,7 @@ export async function editor(path){
     const url=render(game);
     if(getGame(folder).revision!==revision)throw Error('Project changed. Reload the editor.');
     while(cache.length>1)for(const key of cache.shift())routes.delete(key);
-    return {revision,value,game,url,seed:Number(readData(folder,'studio.json').value.defaults?.seed??42)>>>0,schema:gameSchema(game.template)};
+    return {revision,value,game,url,seed:game.seed??(Number(readData(folder,'studio.json').value.defaults?.seed??42)>>>0),schema:gameSchema(game.template)};
   }
   async function action(input){
     if(input.action==='read')return state();

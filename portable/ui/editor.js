@@ -4,7 +4,7 @@ const key=location.hash.slice(1)||sessionStorage.getItem('editor');
 sessionStorage.setItem('editor',key);
 history.replaceState(null,'','/');
 const draft=new Map();
-let previewReady=false,data,current,atSea=false,busy=false,conflict=false,serial=0,timer;
+let previewReady=false,data,current,view='play',busy=false,conflict=false,serial=0,timer;
 const changes=()=>[...draft.values()];
 const title=key=>key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -24,17 +24,70 @@ function controls(){
   for(const name of ['undo','redo','test'])$(name).disabled=busy||conflict||!!draft.size||!data;
   $('reload').disabled=busy;
   $('controls').inert=busy;
+  $('variations').inert=!data||busy||conflict;
+  $('save').textContent=draft.size===1&&draft.has('seed')?'Keep seed':'Save changes';
   $('diff').textContent=draft.size?JSON.stringify(changes(),null,2):'No pending edits';
   $('caption').textContent=draft.size?(previewReady?'Draft':'Last valid preview'):'Preview';
-  $('compare').disabled=$('play').disabled=$('sea').disabled=!data;
+  $('compare').disabled=$('play').disabled=$('sea').disabled=$('street').disabled=!data;
+  if(data&&(!draft.size||previewReady))$('caption').textContent+=' / Seed '+selected();
 }
+const recent=[];
+const selected=()=>draft.get('seed')?.value??data.seed;
+function seedPanel(){
+  const n=selected();
+  $('seed').value=n;
+  $('savedSeed').textContent='Saved '+data.seed;
+  $('savedSeed').disabled=n===data.seed;
+  $('savedCaption').textContent='Saved / Seed '+data.seed;
+  const list=$('recent');
+  list.replaceChildren();
+  const options=recent.filter(v=>v!==data.seed);
+  if(options.length)list.append(make('span','Recent'));
+  for(const value of options){
+    const b=make('button',String(value));
+    b.setAttribute('aria-pressed',value===n);
+    b.onclick=()=>chooseSeed(value);
+    list.append(b);
+  }
+}
+function remember(n){
+  if(recent.includes(n))recent.splice(recent.indexOf(n),1);
+  recent.unshift(n);
+  recent.length=Math.min(7,recent.length);
+}
+function chooseSeed(n){
+  if(!data||busy||conflict||!Number.isInteger(n)||n<0||n>4294967295)return;
+  if(n===selected()){seedPanel();return;}
+  remember(n);
+  if(n===data.seed)draft.delete('seed');
+  else draft.set('seed',{path:'seed',value:n});
+  seedPanel();
+  // The player accepts a seed at startup. Reuse the current build, even
+  // with other staged edits, instead of compiling again for each choice.
+  if([...draft.keys()].every(k=>k==='seed')){
+    ++serial;clearTimeout(timer);current=data.url;previewReady=true;
+  }
+  controls();
+  if(!previewReady)return;
+  frames();
+  status(draft.size===0?'Saved variation':draft.size===1&&draft.has('seed')?
+    'Preview only. Choose Keep seed to save this variation.':'Save changes to keep this variation and your edits.');
+}
+$('choose').onsubmit=e=>{e.preventDefault();chooseSeed($('seed').valueAsNumber);};
+$('shuffle').onclick=()=>{
+  let n;
+  do{n=crypto.getRandomValues(new Uint32Array(1))[0];}while(n===data.seed||recent.includes(n));
+  chooseSeed(n);
+};
+$('savedSeed').onclick=()=>chooseSeed(data.seed);
 function frames(){
-  const suffix=atSea?'?inspect&atSea':'';
+  const suffix=view==='sea'?'?inspect&atSea':view==='street'?'?inspect&street':'';
   const saved=$('before').querySelector('iframe');
   $('before').hidden=!$('compare').checked;
   const url=$('compare').checked?data.url+suffix:'about:blank';
   if(saved.src!==url)saved.src=url;
-  if($('preview').src!==current+suffix)$('preview').src=current+suffix;
+  const preview=current+suffix+(suffix?'&':'?')+'seed='+selected();
+  if($('preview').src!==preview)$('preview').src=preview;
 }
 function stage(path,value,original,remove=false){
   if((remove&&original===undefined)||(!remove&&JSON.stringify(value)===JSON.stringify(original)))draft.delete(path);
@@ -115,7 +168,7 @@ function panels(){
     const fields=schema.properties??{};
     const keys=new Set([...Object.keys(fields),...Object.keys(raw??{}),...Object.keys(effective??{})]);
     for(const key of keys){
-      if(['template','schemaVersion'].includes(key))continue;
+      if(['template','schemaVersion','seed'].includes(key))continue;
       const child=fields[key]??schema.items??schema.additionalProperties;
       if(!child||typeof child!=='object')continue;
       const path=prefix?prefix+'.'+key:key;
@@ -154,10 +207,12 @@ async function run(action){
       status('Test passed \u00b7 '+result.destination);
       return;
     }
+    if(data)remember(data.seed);
     data=result;current=data.url;draft.clear();conflict=false;
     $('category').textContent=data.game.template+'   /   Seed '+data.seed;
     $('title').textContent=data.game.title;
-    $('sea').hidden=data.game.template!=='voyage';
+    $('street').hidden=$('sea').hidden=data.game.template!=='voyage';
+    remember(data.seed);seedPanel();
     panels();frames();
     status('Saved \u00b7 '+data.revision.slice(0,10));
   }catch(e){status(e.message,true);}
@@ -167,11 +222,10 @@ for(const action of ['save','undo','redo','test'])$(action).onclick=()=>run(acti
 $('reload').onclick=()=>run('read');
 $('compare').onchange=frames;
 $('search').oninput=filter;
-for(const name of ['sea','play'])$(name).onclick=()=>{
+for(const name of ['sea','play','street'])$(name).onclick=()=>{
   if(!data)return;
-  atSea=name==='sea';
-  $('sea').setAttribute('aria-pressed',atSea);
-  $('play').setAttribute('aria-pressed',!atSea);
+  view=name;
+  for(const id of ['sea','play','street'])$(id).setAttribute('aria-pressed',id===view);
   frames();
 };
 document.addEventListener('keydown',e=>{
