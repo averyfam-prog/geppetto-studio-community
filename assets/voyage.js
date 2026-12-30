@@ -170,11 +170,12 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
       ui.button(el,'Leave market','market');
     }
     setMode('intro');
+    const touch=window.matchMedia?.('(pointer: coarse)').matches;
     return (dt,keys,tick)=>{
       if(log?.active())return;
       const pressed=k=>keys.has(k)&&!prev.has(k);
       if(pressed('KeyR'))orders.push('reset');
-      if(pressed('Space')||pressed('Enter'))orders.push('use');
+      if(pressed('Space')||pressed('Enter')||pressed('KeyF'))orders.push('use');
       if(pressed('KeyT')||pressed('Escape')&&!ui.shop.hidden)orders.push('market');
       const board=()=>inReach(p,{x:0,z:30},{x:0,z:45},2.25);
       const land=()=>Math.hypot(x,z-41)<23;
@@ -234,7 +235,10 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
       const target=ports[next()],progress=ledger.gold>=goal?'Fortune made!':ledger.gold+' / '+goal+' gold';
       const status=sailing?'Sail to '+target+'   \u00b7   '+Math.round(Math.hypot(x,z-41))+' m':
         ports[port]+'   \u00b7   Captain '+captain+'   \u00b7   '+progress;
-      const hint=sailing?(land()?'Space to land':'\u2191 Sail   \u2190 \u2192 Steer   \u00b7   Follow the chart'):
+      const hint=touch?
+        (sailing?(land()?'Tap Disembark':'Steer with the stick  /  Follow the chart'):
+          board()?'Trade or board for '+target+'  /  Drag to look':'Walk with the stick  /  Drag to look'):
+        sailing?(land()?'Space to land':'\u2191 Sail   \u2190 \u2192 Steer   \u00b7   Follow the chart'):
         board()?'T Trade   \u00b7   Space to sail for '+target+'   \u00b7   \u2191 Walk':'Arrows to explore   \u00b7   Return to the pier to sail';
       const label=status+'\n'+hint;
       if(ui.info.textContent!==label)ui.info.textContent=label;
@@ -242,5 +246,5 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
         x:sailing?x:p.x,z:sailing?z:p.z,heading:sailing?yaw:-hero.group.rotation.y,
         board:mode==='port'&&board(),land:sailing&&land(),market:!ui.shop.hidden,won:ledger.gold>=goal};
     };
-  },{style:'cinematic',controls:{preset:'player',arrows:true}});
+  },{style:'cinematic',controls:{preset:'player',arrows:true,buttons:[]}});
 }

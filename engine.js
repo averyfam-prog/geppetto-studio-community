@@ -72,7 +72,13 @@ async function start(build, options = {}) {
   const keys = new Set();
   const input = controls(options.controls);
   input.attach(renderer.domElement);
+  function sample(){
+    const held=input.read(keys);
+    input.consume?.();
+    return held;
+  }
   addEventListener('keydown', e => {
+    if(e.target?.isContentEditable||e.target?.matches?.('input,textarea,select'))return;
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     keys.add(e.code);
   });
@@ -100,9 +106,7 @@ async function start(build, options = {}) {
     const interval = prev == null ? 0 : now-prev;
     prev = now;
     if(!document.hidden&&quality.sample(interval))resize();
-    const before=sim.trace.length;
-    sim.advance(Math.min(interval / 1000, .25),input.read(keys));
-    if(sim.trace.length!==before)input.consume?.();
+    sim.advance(Math.min(interval / 1000, .25),sample);
     draw(start, interval);
     report.controlMs ??= performance.now();
     if (!report.errors.length) requestAnimationFrame(frame);
@@ -110,9 +114,7 @@ async function start(build, options = {}) {
   window.studioTrace = () => ({seed,inputs:sim.trace});
   window.studioStep = count => {
     const start = performance.now();
-    const held=input.read(keys);
-    for (let i=0;i<count;i++) sim.step(held);
-    if(count>0)input.consume?.();
+    for (let i=0;i<count;i++) sim.step(sample());
     draw(start,0);
   };
   draw(performance.now(),0);

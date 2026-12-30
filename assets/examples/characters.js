@@ -19,8 +19,10 @@ Studio.start(({scene,camera,random})=>{
       background:#132c35df;color:white;border-radius:24px}
     button[aria-pressed=true],button:active,#jump{background:#ffca70;color:#1a3434}
     body:not(.playing) :is(#moves,#hint,.studio-player-stick),body.playing #gait{display:none}
-    @media(max-height:420px),(pointer:coarse){#hint{top:calc(3% + 44px);bottom:auto;font-size:11px}
-      #moves{gap:4px}button{min-height:36px}}
+    @media(max-height:760px),(max-width:1150px),(pointer:coarse){
+      #hint{top:calc(3% + 48px);bottom:auto;max-width:90vw;text-align:center;white-space:normal}}
+    @media(max-height:420px),(pointer:coarse){#hint{top:calc(3% + 52px);bottom:auto;font-size:11px}
+      #moves{gap:5px;max-width:58vw;flex-wrap:wrap-reverse;justify-content:end}button{min-height:44px}}
   `;
   document.head.append(style);
   function panel(id){
@@ -35,6 +37,9 @@ Studio.start(({scene,camera,random})=>{
   }
   const tabs=['Compare','Explorer','Fox'].map((name,i)=>button(pick,'Digit'+i,name));
 
+  const viewButton=button(moves,'KeyV','View');
+  viewButton.setAttribute('aria-label','First person');
+  let first=false,viewHeld=false;
   button(moves,'KeyR','Reset');
   button(moves,'KeyC','Duck');
   button(moves,'Space','Jump').id='jump';
@@ -131,7 +136,7 @@ Studio.start(({scene,camera,random})=>{
   let active,shade,selection=0,framing=1;
   function follow(dt,snap){
     const scale=1+(framing-1)*(window.innerWidth<window.innerHeight?1:.52);
-    active.follow(camera,dt,{snap,distance:3.6*scale,lift:1.15*scale});
+    active.follow(camera,dt,{view:first?'first':'third',snap,distance:3.6*scale,lift:1.15*scale});
   }
   const walker=Studio.character(), runner=Studio.character({skeleton:'quadruped'});
   for(const [rig,x] of [[walker,-1],[runner,1]]){
@@ -181,17 +186,21 @@ Studio.start(({scene,camera,random})=>{
     const next=workshop?selection:keys.has('Digit1')?1:keys.has('Digit2')?2:keys.has('Digit0')?0:selection;
     const changed=selection!==next;
     if(changed)select(next);
+    const switchView=keys.has('KeyV')&&!viewHeld;
+    viewHeld=keys.has('KeyV');
     if(active){
-      const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
-      active.step(dt,{forward:axis('KeyW','KeyS'),right:axis('KeyD','KeyA'),
-        steer:axis('KeyE','KeyQ'),sprint:keys.has('ShiftLeft'),crouch:keys.has('KeyC'),jump:keys.has('Space')});
+      if(switchView){
+        first=!first;
+        viewButton.setAttribute('aria-pressed',String(first));
+      }
+      active.step(dt,active.input(keys));
       if(keys.has('KeyR')) active.reset();
       const pos=active.group.position;
       shade.position.y=.012+active.state.floor-pos.y;
       shade.visible=Math.abs(ground(pos.x,pos.z+.35)-ground(pos.x,pos.z-.35))<.03;
-      follow(dt,changed||keys.has('KeyR'));
-      const compact=window.innerHeight<430||matchMedia('(pointer:coarse)').matches;
-      const message=pos.z>-2.2?(compact?'Drag to turn · Push stick fully to run':'WASD move · Q/E turn · Shift run · Space jump · C duck'):
+      follow(dt,switchView||changed||keys.has('KeyR'));
+      const compact=matchMedia('(pointer:coarse)').matches;
+      const message=pos.z>-2.2?(compact?'Drag to look · Push stick fully to run':'WASD move / V view · Drag to look · Shift run · Space jump · C duck'):
         pos.z>-4.5?'Jump over the log':pos.z>-10?'Follow the trail uphill':
         pos.z>-15?(next===1?'Hold Duck under the beam':'Walk under the beam'):'Reset to return to the trailhead';
       if(hint.textContent!==message)hint.textContent=message;
@@ -204,4 +213,4 @@ Studio.start(({scene,camera,random})=>{
     runner.step(dt,{forward:[0,.8,1.9,4,0,.5][mode],right,crouch});
     if(keys.has('KeyR')){walker.reset();runner.reset();}
   };
-},{controls:{preset:'player'}}).catch(console.error);
+},{controls:{preset:'player',buttons:[]}}).catch(console.error);

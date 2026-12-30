@@ -24,6 +24,8 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 
 ## Players and Character Workshop
 
+- For first- and third-person games use {controls:{preset:'player'}}, player.step(dt,player.input(keys)) and player.follow(camera,dt). Set view:'first' on Studio.player for first person. Use the built-in keyboard, mouse and touch defaults. See assets/CHARACTERS.md for action callbacks and remapping.
+
 - Read assets/CHARACTERS.md and assets/examples/characters.js. Use `init DIR characters` for a playable woodland course or `init DIR workshop` for an editor. Use a fresh directory and run `preview DIR` on trusted code. Choose Full screen for the editor.
 - Fit a drawing or describe the character under Create. Check the leg count and style under Body, then adjust proportions and Concept ↔ Literal for a fitted drawing. Explain that the fit approximates the reference. Keep sketches local unless the user approves sending the canvas to the optional vision service.
 - For a new Adventure body set `meshMode:'adventure'` with a biped explorer or a quadruped fox, wolf, cat, dog or horse. Robots stay segmented. Preserve the mesh mode of existing characters, including the Classic default when omitted.

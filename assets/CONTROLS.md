@@ -1,4 +1,7 @@
-# Controls and handling in Studio v0.7
+# Controls and handling
+
+For first- and third-person games use the [player preset](CHARACTERS.md#keyboard-mouse-and-touch).
+The vehicle and general presets below have separate bindings.
 
 Studio.start accepts a second argument. Omit it for standard input, choose a preset, or set `{controls:false}` for the original keyboard codes and your own pointer handlers. The toolkit supplies inputs. Your game decides what they do.
 

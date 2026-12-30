@@ -8,6 +8,7 @@ const pairs=[
   ['salvage','recovered workshop fragment'],
   ['shots.fire','car.muzzle'],
   ['ordered seals','questImpact(spec,hit)','pier21','verify_bridge_keeper.mjs'],
+  ['first person mouse','pointerLock:true','onGrab'],
   ['third person player','player.step(dt','player.follow(camera'],
   ['storybook quality','automatic resolution',"style:'classic'"],
   ['sword slash',"name:'sword'",'melee.contact'],
