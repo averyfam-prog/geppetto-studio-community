@@ -19,6 +19,8 @@ test('read-only MCP session with cited retrieval',async t=>{
     assert(!result.isError,result.content[0].text);
     return result.content[0].text;
   }
+  assert.match(await call('studio_brief',{template:'race'}),/sprint/);
+  assert.match(await call('studio_compile',{json:'{"template":"race","title":"Trip"}'}),/Studio.race/);
   assert.match(await call('studio_start'),/studio_team_setup/);
   assert.deepEqual(JSON.parse(await call('studio_specialists')),specialists());
   assert.equal(await call('studio_specialist',{id:'qa'}),specialist({id:'qa'}));

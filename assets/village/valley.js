@@ -89,7 +89,9 @@ export function countryside({seed=42,clearing=38,relief=1,trees=440,material,sno
     tones.push(c.r,c.g,c.b);
   }
   dome.setAttribute('color',new Float32BufferAttribute(tones,3));
-  group.add(new Mesh(dome,new MeshBasicMaterial({side:BackSide,vertexColors:true,fog:false})));
+  const background=new Mesh(dome,new MeshBasicMaterial({side:BackSide,vertexColors:true,fog:false}));
+  background.userData.studioSky='village';
+  group.add(background);
   const sky=story?craft():scenery;
   for(let i=0;i<32;i++){
     const a=rng()*6.283,x=Math.cos(a)*280,z=Math.sin(a)*280,y=82+rng()*67;
@@ -157,7 +159,7 @@ export function countryside({seed=42,clearing=38,relief=1,trees=440,material,sno
     }
   }
   const clouds=story?sky.finish(false):null;
-  if(clouds){clouds.name='Cloud layer';group.add(clouds);}
+  if(clouds){clouds.name='Cloud layer';clouds.userData.studioClouds=true;group.add(clouds);}
   group.add(scenery.finish(),plants.finish(false));
   const sun=room.sun({span:clearing*2.25,resolution:2048,direction:story?[-.36,.48,.91]:[-.63,.84,.41],
     color:story?0xffc584:0xffe3b7,power:story?4:2.42});

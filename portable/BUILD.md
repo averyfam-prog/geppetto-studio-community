@@ -15,6 +15,21 @@ Keep session outcomes and interventions alongside the score. Inspect any remaini
 
 Use `node portable/repair-bench.mjs init-visual DIR` for a new standalone project, give a fresh text-only agent its brief and the same limited editor and Studio connection, then run `node portable/repair-bench.mjs grade-visual DIR`. The grader checks both a stationary and a moving frame against a separately rendered local reference. Run `node portable/verify_visual.mjs` for a browser regression without an agent.
 
+## Check the quest starter
+
+Run `node portable/verify_quest.mjs` to test the offline village, movement,
+conversation, touch, combat input and restart in a WebGPU browser.
+
+## Check visual styles
+
+Run `node portable/verify_styles.mjs evidence/style-check` in a source
+checkout with WebGPU. Compare the default with each named look at the
+same seed and inputs in the lagoon, race, forest and rainy village. Check
+visibility of paths, doors, track edges and water. The verifier checks
+input traces and browser errors. For a gameplay state comparison, run
+`node portable/verify_storybook.mjs evidence/street --styles` to replay
+the same walk and turn across Classic, Storybook and all five looks.
+
 ## Check the village renderer
 
 From the source root with WebGPU available, run
@@ -51,3 +66,9 @@ Only distribute the platform ZIPs with the Geppetto-Studio prefix. The intermedi
 Use `python -B portable/verify_bundle.py ARCHIVE` on the matching platform. Add --browser for the player smoke test. This test uses a fresh temporary extraction, moves the folder, restricts PATH for child processes, and checks CLI, MCP, ABrain, build, export and serving. It prints the test location and leaves the evidence there. Run `python -B portable/verify_embeddings.py EXTRACTED_KIT` to check a loopback test provider, including credentials, timeouts, rejected redirects, malformed results and fallback. Use `python -B portable/compare_search.py EXTRACTED_KIT` for a small English top-three retrieval comparison against manually selected guide sections. This smoke set is not a general benchmark. Record which architectures actually ran before publishing. For a graphical test, run `node portable/verify_welcome.mjs EXTRACTED_KIT EXTRACTED_KIT/library SCREENSHOT_DIR` from the source tree using the extracted Node executable. It writes only temporary client profiles and a copy of the library, then verifies the tutorial and compares published bytes. Verify the notices, checksums and client documentation before publishing.
 
 The builder indexes every reference from the staged kit using its pinned model and wheel. Use the extracted Python with -I -B portable/verify_index.py EXTRACTED_KIT from the source checkout to verify the first search and regenerate every vector for comparison. Keep raw test logs and user profiles outside the ZIP.
+
+## Compact authoring benchmark
+
+Run `node portable/verify_short.mjs` and `node portable/verify_skirmish.mjs` from a checkout with an evidence folder. The first tests a complete story, a race checkpoint and narrow touch input. The second tests the standard vehicle battle with a parked, reversing and maneuvering driver.
+
+For a repeatable evaluation, use portable/short-briefs.json with one fresh context per entry, temperature zero and 1,800 completion tokens. Give the author only the output of `brief TEMPLATE` and the corresponding request. Save each response as 0.json through 5.json in a new ignored directory. Log completion counts, stop reasons, interventions and all failed attempts separately. Compare against a low-level JavaScript arm at the same cap. Never run unreviewed model scripts. Use `node portable/verify_six.mjs DIRECTORY` after checking the JSON. It builds, exports and drives the six cases. Its route checks assume the requested objective order and count. Review fidelity to the prompts separately. Inspect the WebGPU output, reset and expected results. Test new unseen briefs before making general performance claims.

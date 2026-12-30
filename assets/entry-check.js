@@ -42,17 +42,17 @@ export function worldWarnings(source){
     s=>s.replace(/[^\n]/g,' '));
   const known=new Set([...publishedTypes(),'Raycaster','MeshBasicNodeMaterial']);
   const names=['Studio.THREE'];
-  for(const alias of code.matchAll(/\bconst\s+(\w+)\s*=\s*Studio\.THREE\b(?!\s*\.)/g)) names.push(alias[1]);
+  for(const alias of code.matchAll(/(?:\b(?:const|let|var)\s+|,\s*)(\w+)\s*=\s*Studio\.THREE\b(?!\s*\.)/g)) names.push(alias[1]);
   const hints=[];
   const line=m=>'Line '+code.slice(0,m.index).split('\n').length+' ';
   const globalThree=/\bnew\s+THREE\.[A-Z]\w*\s*\(/.exec(code);
-  if(globalThree&&!/\b(?:const|let|var)\s+THREE\b|[{(,]\s*THREE\s*[,})]/.test(code))
+  if(globalThree&&!names.includes('THREE')&&!/\b(?:const|let|var)\s+THREE\b|[{(,]\s*THREE\s*[,})]/.test(code))
     hints.push(line(globalThree)+'THREE is not a global. Use const THREE=Studio.THREE before creating meshes.');
   for(const m of code.matchAll(/\bnew\s+((?:Studio\.)?\w+)\.([A-Z]\w*)\s*\(/g)){
     if(!names.includes(m[1])||known.has(m[2])) continue;
     known.add(m[2]);
     hints.push(line(m)+m[2]+' is missing from Studio.THREE. '+
-      (m[2]==='BufferAttribute'?'Try Float32BufferAttribute.':'Run node assets/cli.js api.'));
+      (/^(Dodecahedron|Tetrahedron)Geometry$/.test(m[2])?'Try SphereGeometry(radius,6,4).':m[2]==='BufferAttribute'?'Try Float32BufferAttribute.':'Run node assets/cli.js api.'));
   }
   if(/\bStudio\.start\s*\(\s*\(\s*\{[^}]*\brandom\b/.test(code)){
     const misuse=/(?<![\w.])random\s*\(\s*seed\s*\)/.exec(code);

@@ -1,4 +1,14 @@
-# Geppetto Studio v0.40.0
+# Geppetto Studio v0.50.0
+
+## Compact authoring
+
+Choose one template. Use `brief story` for an exploration, puzzle or RPG, `brief race` for a lap race or `brief skirmish` for a vehicle battle. Ask for one JSON object using that example. Save it to a file and run `compose NEW_DIR FILE.json`. Invalid input reports the field or step before creating the project. Subsequent edits belong in entry.js. The MCP equivalents `studio_brief` and `studio_compile` return text and source without writing files. Create the matching template before saving that source.
+
+For the sample projects use `init DIR story`, `init DIR race` or `init DIR skirmish`. Run `validate DIR` and test the intended route. Run `balance DIR 1 42 137` on trusted vehicle encounters. This runs local game code in an isolated browser and reports easy victories as advice.
+
+For a small third-person village use `init DIR quest` and
+`assets context "quest starter"`. Add one interaction per edit.
+The toolkit supplies the camera, player, controls, sword and dialogue.
 
 Download the ZIP for your operating system and CPU. Choose x64 for Intel or AMD, arm64 for Apple silicon and other ARM64 devices. Linux builds target glibc. Extract the whole archive to a writable folder. On Windows use a short location such as C:\Games\Studio to avoid long paths. Keep the folder together when moving it. GitHub's automatic source archives do not include the runtimes.
 

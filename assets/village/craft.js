@@ -69,6 +69,7 @@ export function craft(material,family=()=>null,bounce){
           offsets.set([f,Math.abs(hash*13.9)%1],2*i);
           tint.r*=.92+.16*f;tint.b*=1.09-.18*f;
         }
+        if(tint.r>2)(mesh.userData.studioPanes??=[]).push(i);
         mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint);
       });
       if(kind)mesh.geometry.setAttribute('surfaceShift',new InstancedBufferAttribute(offsets,2));

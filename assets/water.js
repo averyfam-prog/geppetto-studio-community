@@ -221,6 +221,7 @@ export function waterSurface(T, random, p, style) {
     material.needsUpdate=true;
   }
   const data=group.userData;
+  data.studioWater=true;
   let underside=null;
   data.underside=(enabled=true)=>{
     if(!enabled){

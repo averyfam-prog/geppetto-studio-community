@@ -2,6 +2,31 @@
 
 Build an offline component study with `node assets/cli.js world assets/examples/village.js evidence/study`. Open index.html. Switch between street, cottage, hearth, hills and rooftop views. Try `?seed=126&season=autumn`. The five views also run under `python -B assets/village_probe.py evidence/study` using the Studio runtime. A first study on the RTX 3080 Laptop GPU took about 1.1 seconds to first picture at 1920x1080. Measure the actual game separately.
 
+## Small village projects
+
+Start with `init DIR quest` for a short third-person entry. Edit one
+interaction, run `validate DIR`, then try the interaction before adding
+the next one. Keep the preceding build for comparison. Reopen only
+the relevant lines with `focus DIR --lines=1-12`. If output cuts off,
+resume from the last complete edit. Never paste an incomplete function
+over a working section.
+
+Studio.quest(setup,options) creates the village, adventure hero, collision
+camera, dialogue, prompts, controls and sword. Options include style,
+village, character and sword (default true). Space interacts, F strikes,
+G guards, R resets. The stick and on-screen buttons use the same inputs.
+
+The setup callback receives town, hero, position, scene, camera, seed,
+goal(text), say(text), site(label,point,interact,radius=2.25) and
+inReach(point,range=2.6,cosine=.35). Sites track live x,z points. Pass
+a resident's group.position for moving speakers. The closest site in
+the current room wins. inReach checks facing, distance and village
+obstacles. Return optional reset(), state() and step(dt,input) methods.
+Use input.contact once per sword strike and input.guard to decide game
+effects. The input also includes keys, tick and house. Dialogue pauses
+story updates. Return plain data from state for gameState.story.
+Keep the supplied driver. Write only story decisions, dialogue and props.
+
 ## A complete settlement
 
 For a hamlet or small town, use the village generator. Choose a meeting place, orient doorways toward the paths and reserve a clear arrival route.
@@ -41,6 +66,26 @@ Studio.villager({seed,trade,coat,skin,scale:1,speed:1.22,x:0,z:0,yaw:0,route}) r
 
 Studio.countryside({seed,clearing:38,relief:1,trees:440,season:'summer'}) returns {group,height,trunks,radius,fog,dispose}. The flat central clearing has a radius of 20..90 m. Relief .25..1.65 scales foothills and ridges. Trees 0..1400 sets placement attempts. Season is summer or autumn. The walkable meadow extends 78 m past the clearing. Distant snowy peaks are scenery. The group owns its directional and hemisphere lights. Assign fog separately. Limit shadows to the village area for performance.
 
+## Visual styles
+
+Choose one optional look with `Studio.start(build,{style:'cinematic'})`. Use
+`cinematic` for sunlight and contact shading, `dark-fantasy` for moonlight
+and drifting mist, `cel` for ink and color bands, `sci-fi` for neon and
+a ringed planet or `retro` for a striped sunset and arcade dithering.
+Omit style to keep the original rendering. Leave quality automatic.
+
+The look applies to the entire scene. Add village, world, water or driving
+groups during setup so their lights and sky can be styled. Custom scenes
+receive the screen effects and lighting adjustments. A custom sky stays
+intact. Street decorations use landscaped villages, and track lights use
+driving venues. Keep the same movement, update and camera code. The
+separate village option `style:'classic'` still selects the older village
+construction. Leave it out when choosing a look at startup.
+
+Mobile skips glow, screen-space ambient occlusion and wet street reflections.
+Automatic quality reduces resolution under sustained load, then trims grass
+range and drifting sparks. Ultra uses extra smoothing except in retro.
+
 ## Storybook rendering
 
 A landscaped village now includes golden sunlight, cooler shadow fill, a
@@ -76,3 +121,17 @@ uses full-resolution occlusion with more samples. Inspect, benchmark and
 recorded replay do not change resolution during a run. window.report records
 the selected tier and current internal resolution. The phone player preset fits
 perspective views to the viewport. Simulation timing and speed stay fixed.
+
+Quest supports say(firstPage,secondPage), note(text) for a deduplicated journal (J), and goal(text). Reset clears the journal before story.reset. Studio.sequence(['red','blue']) restarts on mistakes. Studio.lamps('00000',{wrap:true}) toggles neighbors including the last and first. Call press(value) or press(zeroBasedIndex), inspect done and call reset(). Lamps expose lights in input order and reject unsolvable patterns.
+
+Inside setup, create const fight=api.duel(point,{hits:3}). Call fight.step(dt,input) in story.step with the supplied guard and contact, and fight.reset() in story.reset. The actor must be in reach and facing the foe. Guard through windup and strike once during recover. Read fight.state.phase (ready, windup, recover, won or lost), open, remaining, blocks, hp and health. For custom worlds use Studio.encounter(options) and supply near and facing yourself.
+
+## Short stories
+
+Use compose NEW_DIR FILE.json to create a new game from a single JSON object. The top level has template (story, race or skirmish) and title. Run init DIR story for a runnable JavaScript example. Edit the generated entry.js after creation. JSON uses the same options as the JavaScript call plus template.
+
+Studio.story({title:'Frost',steps:[{kind:'talk',name:'Ask Lin',text:['Hello','Take this'],gives:'Gem'},{kind:'duel',name:'Guardian',needs:'Gem',hits:2}],ending:'Home again.'}) supplies the cast, sites, journal, inventory and finale. Choose 1 to 8 steps. For exploration use find, for melee use duel, for a switch puzzle use order with order:[2,1,3], or lights with pattern:'000' and optional wrap:true. Each step needs a name. Optional text is one line or multiple pages. Walk up to the desired lamp and tap Space. Guard through windup and strike in recovery. For custom layouts use Studio.quest.
+
+Studio.hud({title,labels,hint}) returns update({values,message,warning,end,target,camera,locked}) and dispose(). Values are percentages, target is a world point. Keep labels short.
+
+For story village options, winter selects green foliage with snow by default and spring uses the green summer palette. Autumn has its own palette. Explicit weather overrides seasonal defaults. Rainy and snowy normalize to rain and snow in JSON.

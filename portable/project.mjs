@@ -9,7 +9,7 @@ import {pack,catalog,select} from '../assets/library.js';
 
 import {campaignFiles,initCampaign} from './campaign.mjs';
 
-export const templates={journey:'journey.json',campaign:'campaign.json',adventure:'games/bridge-keeper/entry.js',playground:'assets/examples/playground.js',characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
+export const templates={story:'assets/examples/story.js',race:'assets/examples/race.js',skirmish:'assets/examples/skirmish.js',quest:'assets/examples/quest.js',journey:'journey.json',campaign:'campaign.json',adventure:'games/bridge-keeper/entry.js',playground:'assets/examples/playground.js',characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
   world:'assets/examples/world.js',wrenlow:'games/wrenlow-in-the-vale/entry.js'};
 export function init(folder,template='village'){
   if(!Object.hasOwn(templates,template))throw Error('Choose '+Object.keys(templates).join(', '));
@@ -30,10 +30,14 @@ export function init(folder,template='village'){
   // The example manifest is a pinned source. Only the newly created copy
   // uses the running toolkit, just like the other templates.
   if(template==='adventure')project.version=version;
+  if(template==='race')Object.assign(project,{mode:'drive',music:'action',controls:'Drive with arrows, drift with Shift. R resets.'});
+  if(template==='story')Object.assign(project,{music:'ambient',controls:'Arrows move. Space interacts. F strikes, G guards, J opens journal, R resets.'});
+  if(template==='skirmish')Object.assign(project,{mode:'drive',music:'action',controls:'Arrows or WASD to drive. Shift drifts, Space fires with lock and R restarts.'});
+  if(template==='quest')Object.assign(project,{music:'ambient',controls:'Move with arrows or the stick. Space interacts, F swings, G guards and R restarts.'});
   writeFileSync(join(folder,'studio.json'),JSON.stringify(project,null,2)+'\n',{flag:'wx'});
   writeFileSync(join(folder,'README.md'),[
     '# Studio '+version+' / '+template,'',
-    ['wrenlow','adventure'].includes(template)?'Playable example by Geppetto.':'Component study. Add your own rules and controls in entry.js.',
+    ['skirmish','race','story'].includes(template)?'Edit the options in entry.js. See assets/DRIVE.md or assets/VILLAGE.md.':['wrenlow','adventure'].includes(template)?'Playable example by Geppetto.':'Component study. Add your own rules and controls in entry.js.',
     template==='journey'?'Edit journey.json. See assets/JOURNEY.md.':'Edit studio.json for music and extra asset IDs. Preserve the toolkit version.',
     'From the extracted kit run ./studio test PROJECT (Windows .\\studio.cmd test PROJECT) with this directory as PROJECT.',
     'Each successful build has a fresh builds/run-*/game directory and a build.json report.',''

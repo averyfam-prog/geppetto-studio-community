@@ -1,7 +1,7 @@
 import {playerControls} from './player-controls.js';
 // Bindings map logical actions to physical KeyboardEvent.code strings.
 // Keep unbound codes available. Record the resulting input before simulation.
-const codes={left:'KeyA',right:'KeyD',go:'KeyW',brake:'KeyS',reset:'KeyR',climb:'KeyE',dive:'KeyQ'};
+const codes={left:'KeyA',right:'KeyD',go:'KeyW',brake:'KeyS',reset:'KeyR',fire:'Space',drift:'ShiftLeft',climb:'KeyE',dive:'KeyQ'};
 export function controls(options={}){
   if(options?.preset==='player')return playerControls(options);
   if(options===false)return {read:keys=>keys,attach:()=>()=>{}};
@@ -60,11 +60,15 @@ export function controls(options={}){
         on(el,type,e=>pointers.delete(e.pointerId));
     }
     bind(canvas);
-    for(const action of ['reset','brake']){
+    for(const action of options.armed?['reset','brake','drift','fire']:['reset','brake']){
       const button=document.createElement('button');
       button.type='button';
-      button.textContent=action==='reset'?'Restart':'Brake';
+      button.textContent=({reset:'Restart',brake:'Brake',drift:'Drift',fire:'Fire'})[action];
       button.style.cssText='touch-action:none;user-select:none;background:#10232bc9;color:white;border:1px solid #ffffff88;border-radius:16px;min-height:44px;padding:0 14px;font:bold 14px system-ui';
+      if(options.armed){
+        button.style.padding='0 9px';
+        if(navigator.maxTouchPoints)bar.style.display='flex';
+      }
       bind(button,action);
       bar.append(button);
     }

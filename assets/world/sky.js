@@ -87,6 +87,7 @@ export function atmosphere(land,options,radius){
     uniform(new Color(key)),uniform(new Color(white)),eye,clock,clouds,uniform(mood==='moonlight'?1:0));
   const distance=land.tile*radius;
   const dome=new Mesh(new SphereGeometry(distance*1.6,56,32),surface);
+  dome.userData.studioSky=true;
   dome.frustumCulled=false;
   dome.renderOrder=-1000;
   const hemi=new HemisphereLight(up,down,fill*1.19);
@@ -109,6 +110,6 @@ export function atmosphere(land,options,radius){
       dome.position.set(x,y,z);
       eye.value.copy(dome.position).divideScalar(land.tile);
     },
-    dispose(){dome.dispose();surface.dispose();dome.geometry.dispose();Object.values(materials).forEach(m=>m.dispose());}
+    dispose(){dome.dispose();dome.material.dispose();dome.geometry.dispose();Object.values(materials).forEach(m=>m.dispose());}
   };
 }

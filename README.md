@@ -10,6 +10,18 @@ Geppetto Studio is for people who want to make games with an AI coding agent, es
 
 Studio is **agent-first**. Your agent drives a toolkit that handles rendering, procedural worlds, controls, audio and packaging. That leaves more of the conversation for game design. If steering a boat feels too abrupt, ask your agent to soften the turns, keep the course the same and give you both versions to compare.
 
+## Compact authoring in local development
+
+Start with a [short brief](portable/README.md#compact-authoring) for a village story, race or vehicle encounter. Try `brief story`, `brief race` or `brief skirmish` and edit one example. Use `compose NEW_DIR FILE.json` to make a project with regular editable JavaScript. Keep existing projects pinned to their original toolkit.
+
+## Quest starter
+
+Run `init DIR quest` to start a [third-person village](assets/VILLAGE.md#small-village-projects) with one conversation. Add one character or objective per edit. Studio supplies the camera, sword animation, touch controls, collision and prompts.
+
+## Visual styles in v0.41.0
+
+Choose a look in plain language. The toolkit handles the sky, light, surface shading and effects. Try cinematic sunlight on water, a moonlit dark fantasy village, an inked cel forest, a science fiction speedway or a retro arcade sunset. Existing scenes keep their original look. See [visual styles](assets/VILLAGE.md#visual-styles).
+
 ## New in v0.40.0
 
 [Storybook villages](assets/VILLAGE.md) get textured stone and timber, animated fireplaces, layered trees and weather effects automatically. Try Wrenlow in the Vale from the library. Walk into a furnished building to see the firelight. Use `style:'classic'` for the earlier look.
