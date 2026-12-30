@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {guide} from '../assets/context-guide.js';
 import {worldWarnings} from '../assets/entry-check.js';
 import {physics,combustion} from '../assets/physics.js';
+import {getGame} from './edit.mjs';
 import {version} from './config.mjs';
 
 // Inspect the kit's public members, never import or evaluate the project's entry.
@@ -31,8 +32,9 @@ export function focus(folder,...args){
   const read=file=>readFileSync(join(folder,file),'utf8').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   const config=JSON.parse(read('studio.json'));
   if(config.version!==version)throw Error('Use the pinned toolkit '+config.version);
-  const entry=read('entry.js'),lines=entry.split('\n');
-  const revision=createHash('sha256').update(JSON.stringify(config)).update('\0').update(entry).digest('hex').slice(0,16);
+  const source=config.source==='game.json'?'game.json':'entry.js';
+  const entry=read(source),lines=entry.split('\n');
+  const revision=source==='game.json'?getGame(folder).revision.slice(0,16):createHash('sha256').update(JSON.stringify(config)).update('\0').update(entry).digest('hex').slice(0,16);
   const parts=['Project '+version+' | '+lines.length+' lines | revision '+revision];
   if(existsSync(join(folder,'focus.json'))){
     const notes=JSON.parse(read('focus.json'));
@@ -50,10 +52,10 @@ export function focus(folder,...args){
     if(!arg.startsWith('--lines=')){topics.push(arg);continue;}
     const m=/^--lines=(\d+)-(\d+)$/.exec(arg);
     const a=Number(m?.[1]),b=Number(m?.[2]);
-    if(selected||!m||a<1||b<a||b>lines.length)throw Error('Select one valid entry.js range with --lines=N-M');
+    if(selected||!m||a<1||b<a||b>lines.length)throw Error('Select one valid '+source+' range with --lines=N-M');
     const excerpt=lines.slice(a-1,b).join('\n');
     if(excerpt.length>2400)throw Error('Select fewer lines (2400 character maximum)');
-    parts.push('entry.js '+a+'-'+b+'\n'+excerpt);
+    parts.push(source+' '+a+'-'+b+'\n'+excerpt);
     selected=true;
   }
   if(topics.length)parts.push(guide(topics));

@@ -17,7 +17,7 @@ function overlaps(b,x,z,r){
   return Math.abs(x-b.x)<r+b.w/2&&Math.abs(z-b.z)<r+b.d/2;
 }
 export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
-  kinds=styles,architecture={},landscape=true,style='storybook',weather='clear',season='summer',trees=440,relief=1}={}){
+  kinds=styles,architecture={},plots={},landscape=true,style='storybook',weather='clear',season='summer',trees=440,relief=1}={}){
   if(!['storybook','classic'].includes(style))throw Error('Unknown village style');
   if(!['clear','rain','snow'].includes(weather))throw Error('Unknown village weather');
   const chimneys=[];
@@ -35,10 +35,14 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
 
   const box=(...a)=>decor.part('box',...a);
   function plot(kind,x,z,side,width,depth){
+    const local=plots[houses.length]??{};
+    kind=local.kind??kind;
     const cottage=kind==='cottage'||kind==='smithy';
-    const {plaster,roof,trim,storeys,door:opening,pitch,furnished}=architecture[kind]??{};
+    const {plaster,roof,trim,storeys,door:opening,pitch,furnished}={...architecture[kind],...local};
+    // Consume the usual draw even for a custom pitch so later lots stay put.
+    const defaultPitch=architecture[kind]?.pitch??(.59+rng()*.43);
     const h=building({kind,story,material,width,depth,plaster,roof,trim,door:opening,furnished,seed:(seed+houses.length*37)>>>0,
-      storeys:storeys??(cottage?1:2),pitch:pitch??(.59+rng()*.43)});
+      storeys:storeys??(cottage?1:2),pitch:pitch??defaultPitch});
     h.group.position.set(x,0,z);h.group.rotation.y=side*Math.PI/2;
     group.add(h.group);
     const place=(u,v)=>side?{x:x+side*v,z:z-side*u}:{x:x+u,z:z+v};
@@ -140,6 +144,7 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
     group.userData.storybook=true;
     group.userData.street={seed,rows,half,spacing,edge,roadWidth,head,roadEnd};
   }
+  if(!story)group.userData.classicVillage=true;
   const air=story&&land?weatherLayer(group,land,chimneys,seed,weather):null;
   const height=land?.height??(()=>0),radius=land?.radius??clearing;
   const feet=story?contacts(group,people):null;

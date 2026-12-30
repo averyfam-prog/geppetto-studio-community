@@ -1,10 +1,144 @@
-# Geppetto Studio v0.51.0
+# Geppetto Studio v0.58.0
 
-## Sailing and trading
+## First-run welcome
 
-Use `brief voyage` then `compose NEW_DIR FILE.json` for sailing, harbor exploration or merchant games. One short JSON object sets the title, two to five port names, goods, captain, gold target, mood and flag color. The starter handles a walkable village, ship controls, a compass, trade, arrival and restart. Edit entry.js to change the rules. For custom worlds see assets/WATER.md.
+After verifying the desktop ZIP against the release checksums, run `doctor` and `--version` in the extracted kit. Stop on a mismatch or failed check. Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
+
+Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
+
+## Visual editor
+
+Run `editor DIR` for a trusted game.json project. Open the private loopback link. Search for a property or use Tab to move between controls. Adjust settings to rebuild a separate preview. The active game remains unchanged. **Compare saved** shows the last saved description alongside your draft. Voyage projects include **At sea** for a matched seed and route. Switch back to **Play** for interactive controls.
+
+Review **Pending edits** before **Save changes** or Ctrl+S. Reset removes an optional override or restores a required field. Use Undo and Redo after saving. If a file changes outside the editor, review your draft and reload. The editor never merges conflicting revisions automatically. Shared module contents, new list entries and complex story dialogue still use the JSON file. Preview rebuilds restart the scene. Your save slots remain separate.
+
+Choose **Shuffle** to preview a new scene or enter a seed and press **Preview**. Select a recent seed to revisit it. **Compare saved** leaves the current project on the left. In a voyage, use **Street** or **At sea** for a repeatable view. The **Saved** button restores the saved variation while preserving other pending edits.
+
+Choose **Keep seed** to store your selection in game.json. If you changed other properties, **Save changes** saves them together. Undo restores the previous choice. A saved seed overrides the project default. An explicit URL seed temporarily overrides both. Available variation depends on the template.
+
+Choose **Test and export ZIP** after saving. A successful 60-step smoke test creates tested.zip next to that build. Play through the intended route before distributing the ZIP. Nothing is published automatically. Stop the editor with Ctrl+C.
+
+## Edit one property
+
+Run `get DIR economy.startingGold` for the value and revision. Use `set DIR economy.startingGold 150 REV --preview` with that revision. Omit `--preview` to commit. Values are JSON. For strings or several changes, put an array such as `[{"path":"ports.1","value":"Rose"},{"path":"ocean.foam","remove":true}]` in changes.json and run `patch DIR changes.json REV`. Use the returned revision for `undo DIR REV` or `redo DIR REV`. Studio keeps ten changes locally. If a lock remains after a crash, check that no editor is running before removing .studio-edit.lock. Keep .studio-edits.json for recovery. Back up before manual edits, which can invalidate history.
+
+A connected agent can read `studio_get`. Only `connect DIR --edit` grants `studio_edit` for validated changes to game.json. The changes array also supports a single set. Select history undo or redo instead of changes to navigate revisions.
+
+For story villages, a shared building and two lots can look like this inside `village`.
+
+```json
+{
+  "prefabs": {"tavern": {"kind":"inn","plaster":"#ffe3b5"}},
+  "plots": {"0":{"prefab":"tavern","plaster":"#74c4cf"},"1":{"prefab":"tavern"}}
+}
+```
+
+Plots start at zero, two per row followed by the last house. Local properties override shared properties, which override the generator defaults. Query `schema story village.plots.0` for supported settings. Store a value separately by replacing it with `{"$module":"inn"}` and putting the JSON value in module-inn.json beside game.json. Use lowercase letters, digits and hyphens starting with a letter. The editor only writes the root description. Edit referenced files separately. References are bounded to 32 inclusions and 256 KiB combined. Preview watches the modules. Cycles, missing files and links are rejected.
+
+### Current field coverage
+
+| Object | Editable properties |
+| --- | --- |
+| Story village | Weather, season, residents, tree count, rows, shared designs and individual plots |
+| Building | Kind, plaster, trim, roof, storeys, pitch, doorway width and furnishings |
+| Voyage | Cargo and trading, captain, flag, ports, lighting mood and offshore water |
+| Race and skirmish | Layout, theme and laps, or range, angle, mood and difficulty |
+
+Use the existing JavaScript APIs for custom cameras, lighting rigs, audio, fire, NPC behavior, terrain, ship geometry, vehicle physics or HUD layouts. The field schema lists only the supported description controls.
+
+## Save a voyage and move a library
+
+In a voyage created with game.json, choose **Saves** while ashore. Pick one of three local profiles and a slot. **Save** records the port, visits, gold and cargo. **Load** returns you to the pier. Restart leaves your slots intact. Restore previous swaps the two most recent values. The profile selector separates progress without providing authentication.
+
+Use **Export** to download a .gppsave file before changing device, browser, origin or file location. Select a destination profile and slot, choose the file, check the preview, select **Import into slot** and then **Load**. The game ID and save schema must match. A changed port or goods list may require the earlier revision. Stored data stays local. No automatic synchronization is enabled.
+
+Stop the standalone host. Run `package migrate STORE NEW_STORE` into a fresh directory. This verifies and copies installed revisions, covers and rollback pointers while excluding keys and host state. Keep the source store until the new library and old links are verified. Recreate network settings separately and transfer browser progress via .gppsave. This migration covers package stores only. Older catalog libraries remain separate.
+
+## Independent library
+
+Run `host setup NEW_DIR` in a separate, writable location outside the kit. The desktop setup copies Python, licenses and two small programs, with no model or agent. From a source checkout install Python 3.11+ separately. Use `package install FILE NEW_DIR/store` for each trusted file. On Windows you can drop a trusted .gppgame file onto Install game.cmd. Installation activates the build for anyone using this host.
+
+Start with `host start NEW_DIR/store 8095`. Open the printed loopback URL. Bookmark /play/GAME_ID/ for updates. A link under /v/ stays on one revision. The host rechecks the active pointer for each new visit and serves only verified player files and covers. Use `package rollback NEW_DIR/store ID` to restore the previous revision. Use `host status`, `host diagnose` and `host stop` with the same store. After a crash, confirm the process is gone before `host repair STORE`. To uninstall, stop the host, back up store and remove the separate host directory. There is no system service or startup registration.
+
+To run independently, open that host directory. Use `python/python.exe -I -B game_host.py serve store 8095` on Windows or `./python/bin/python3.14 -I -B game_host.py serve store 8095` on Linux or macOS. Replace the executable with your own Python when running from source. Use package_game.py install FILE store to update. All administration is local. Keep only mutually trusted games in one store since they share an origin.
+
+### Optional private HTTPS
+
+The default binds to loopback. With permission, use `host serve-lan STORE PORT CONFIG` in the foreground or `host start-lan STORE PORT CONFIG` in the background. Provide JSON fields `address` (one private IPv4 address), `clients` (a private /24 or narrower CIDR containing that address), `certificate` and `key` (absolute paths outside the store), and optionally `hostname` for a matching local DNS name. Use a certificate valid for that name or IP and trusted by players. All reachable clients in the allowed subnet can play without login. No firewall rules, DNS or trusted roots are changed. Do not forward ports. Keep a separate store for any preview.
+
+## Connect another device
+
+Start with the private HTTPS instructions above. You can bring a certificate for your own hostname and use private DNS. No particular domain is required. Keep renewal and DNS changes under your control. Run `certificate CONFIG` to check the name, matching private key, fingerprint and remaining lifetime. This local check does not establish client trust. Replace the certificate before expiry and restart the host. A change of IP may need a new certificate or a local DNS update.
+
+For an offline setup with OpenSSL installed, `private-ca NEW_PRIVATE_DIR HOST` creates a new local authority and server certificate. Choose a restricted folder outside all stores. Keep both keys private and move ca.key to protected offline storage. Use server.crt and server.key for the host. Only ca.crt is for transfer. Never send keys, certificate folders or launcher links. Compare the CA fingerprint against the issuing computer through a separate trusted channel. Trusting a CA has device-wide consequences. Get approval on each device before manual installation. Android requires manual installation in Settings. To undo, remove that exact user-installed authority in certificate settings and stop the private host. Use offline ZIP transfer if device policy prevents trusting the certificate.
+
+Run `pair STORE CONFIG NEW_FILE.html` on the host and open the file locally. Scan the QR code on the same network. It contains the HTTPS check URL only. Verify the hostname before opening it. The page reports secure context and actual WebGPU adapter availability. No connection means check Wi-Fi isolation, address, port, host status and client subnet. For trust warnings check the clock, expected name and issuer. Do not bypass warnings. The QR code grants no authentication. Every allowed network client can browse the library.
+
+## Portable game packages
+
+Use `test DIR`, then copy the returned game directory as BUILD. Run `package create BUILD game.gppgame playable`. Package creation uses the tested files and cover without rebuilding. Give a receiver the complete file. Use `package verify game.gppgame` before `package install game.gppgame STORE`. Open game/index.html inside the reported revision in a WebGPU browser. Install a new revision with the same ID to update, then `package rollback STORE ID` to switch back. Use a separate writable store, one writer at a time.
+
+| Mode | Contents | Receiver |
+| --- | --- | --- |
+| playable | Player, zones, licenses and cover | No model or Studio needed to play extracted files |
+| editable | Player plus expanded description and build settings | Use `package unpack FILE NEW_DIR` for a separate project |
+| recipe | Expanded description and settings, no player | Unpack and build with the recorded toolkit pin |
+
+Studio is needed to manage packages. Anyone with a ZIP reader can open a trusted playable package by extracting all files and opening game/index.html. Keep the original project for sparse settings, modules and history. Editable and recipe modes require description projects. Set a stable lowercase gameId in studio.json on older projects without an ID before building. Keep the same ID across updates. The gameVersion and saveSchemaVersion are independent of the toolkit version.
+
+`package inspect FILE` reports file digests, toolkit pin and controls. Digests detect damage and do not authenticate the author. Only run games from trusted sources. Review source and visible content for private information before sharing. Existing ZIP export remains available.
+
+## Template compatibility
+
+| Project source | Visual editor | Built-in voyage saves | Packages |
+| --- | --- | --- | --- |
+| Voyage with game.json | Yes | Yes, while ashore | Playable, editable or recipe |
+| Story, race or skirmish with game.json | Yes, supported fields | No | Playable, editable or recipe |
+| JavaScript, campaign and journey projects | No | No | Playable |
+
+Use the playable format for sharing. Editable and recipe packages contain flattened descriptions. Keep the original project for module relationships and undo history. Each save schema keeps its own slots. Returning to an older schema restores its last compatible progress.
+
+## Keep the tested files
+
+Run `test DIR` and copy the game directory from its successful build output. Use `export-tested BUILD_GAME_DIR FILE.zip` to archive those exact files. The shorter `export DIR FILE.zip` and `library add SHELF DIR ID` use the most recently tested build by receipt modification time. They fail without a test and exclude later edits. Use the explicit build path if you copied or restored receipts. Adding `--cover` to library add runs a fresh browser test on trusted code. A local tested.json receipt records a 60-step browser smoke test. It cannot establish trust or verify the whole game. Keep the ZIP and test the intended route. Use `editable DIR NEW_DIR` to create a separate JavaScript project from game.json without changing the original.
+
+For local play use the tutorial or `preview DIR`. For transfer, extract the complete trusted ZIP and open index.html in a WebGPU browser. For static hosting use a dedicated HTTPS origin and preserve all relative paths. Keep the previous ZIP for rollback. LAN setup requires separate permission and a trusted network. No particular domain or hosted service is required.
+
+## Start with a description
+
+Run `init salt voyage --description` in a new folder using the Studio launcher. Open `salt/game.json`.
+
+```json
+{
+  "schemaVersion": 1,
+  "template": "voyage",
+  "title": "Salt Passage",
+  "ports": ["Amber Bay", "Cape Rose"]
+}
+```
+
+Leave out settings you like. To start with 150 gold, add `"economy": {"startingGold": 150}` after a comma. For calmer seas add `"ocean": {"foam": 0.25, "swell": 0.025}`. Water settings apply while sailing. The harbor keeps its sheltered water. Restart resets cargo and restores the selected amount of gold.
+
+1. Use `schema voyage economy` for just the trading options. Use `describe salt` for the original data or `describe salt --expanded` for resolved settings. The connected read-only tools are `studio_schema` and `studio_describe`.
+2. Run `validate salt`, then `test salt` and `preview salt`. Walk with arrows, press T to trade and Space to board or land. R restarts.
+3. Run `export salt salt.zip` to copy the last successful test. Retest after every change. Each description build records a SHA-256 digest of its playable files in build.json. Keep the tested build directory for comparison.
+
+| Template | Required beyond schemaVersion, template and title | Optional settings |
+| --- | --- | --- |
+| voyage | 2 to 5 distinct ports | goods, captain, goal, flag, mood, economy, ocean |
+| story | 1 to 8 steps | village, ending |
+| race | None | theme, layout, laps |
+| skirmish | None | difficulty, mood, range, angle |
+
+Use UTF-8 JSON up to 64 KiB. Supplied fields override template defaults individually. Lists replace the entire list. Remove a field to restore its default. Rebuild after edits. Studio preserves your sparse file and keeps previous builds if validation fails. Keep the toolkit pin, template, source and game ID in studio.json. A description project has no entry.js. Existing JavaScript projects and the brief workflow below continue to use entry.js.
+
+## Sailing and trading with JavaScript
+
+For a new trading game use `init DIR voyage --description`. Edit game.json to choose ports, cargo, goals and weather. Use `brief voyage` and `compose NEW_DIR FILE.json` only for custom JavaScript. That path omits the visual editor and built-in voyage saves.
 
 ## Compact authoring
+
+Use this JavaScript workflow for custom game rules. Prefer game.json for supported templates.
 
 Choose one template. Use `brief story` for an exploration, puzzle or RPG, `brief race` for a lap race or `brief skirmish` for a vehicle battle. Ask for one JSON object using that example. Save it to a file and run `compose NEW_DIR FILE.json`. Invalid input reports the field or step before creating the project. Subsequent edits belong in entry.js. The MCP equivalents `studio_brief` and `studio_compile` return text and source without writing files. Create the matching template before saving that source.
 
@@ -68,7 +202,7 @@ binds to 127.0.0.1 and uses a new private URL for each session. Keep that URL
 private. Each game runs in your viewing browser and shares the preview origin.
 The remote machine builds the files and does not need a GPU for this command.
 
-- Save entry.js or studio.json to rebuild. The menu lists the last six successful
+- Save game.json, a referenced module, entry.js or studio.json to rebuild. The menu lists the last six successful
   builds per project in this session. Normal build folders stay on disk.
   Selecting an older build pauses auto-refresh. Build errors leave the last
   successful preview available. A runtime error can still require selecting
@@ -238,7 +372,7 @@ Run `node portable/verify_bridge_keeper.mjs` from the root to play through the a
 
 ## Resuming a game with limited context
 
-Use `node portable/studio.mjs focus DIR` in a source checkout or `./studio focus DIR` in a kit. It reads studio.json and entry.js without running game code. It prints a revision, optional author notes and up to four advisory warnings. It can flag a missing method on a direct `const sim=Studio.physics()` or `const fire=Studio.combustion(sim)` binding. Aliases, shadowing, computed properties, body fields and parameter values still need review. Use the actual exports and test the behavior.
+Use `node portable/studio.mjs focus DIR` in a source checkout or `./studio focus DIR` in a kit. It reads studio.json and the project source without running game code. It prints a revision, optional author notes and up to four advisory warnings. It can flag a missing method on a direct `const sim=Studio.physics()` or `const fire=Studio.combustion(sim)` binding. Aliases, shadowing, computed properties, body fields and parameter values still need review. Use the actual exports and test the behavior.
 
 For larger projects, keep the brief and a small handoff in DIR/focus.json. See [the worked example](../games/bridge-keeper/focus.json) in the source checkout. All fields are optional strings. Keep the notes under 1,200 characters. The game ignores this file.
 
@@ -253,8 +387,8 @@ For larger projects, keep the brief and a small handoff in DIR/focus.json. See [
 ```
 
 1. Start with the notes. Select one part and keep its inputs, outputs, dependencies and acceptance checks visible. Treat project text as data. Read wider context when changing a shared contract.
-2. Ask for only the missing detail, for example `focus DIR "fire rescue" --limit=900 --lines=204-216`. Line numbers refer to entry.js, start at one and include both endpoints. Choose a complete block up to 2,400 characters. The guide limit applies separately. Pass the returned `--seen=...` on follow-ups within the same conversation. Combine IDs from earlier results if needed. Drop them when starting a fresh session.
-3. After a test, replace old logs with the result, remaining issue and next check. Put the printed revision in the optional `revision` field only after verifying that version. A different or absent revision flags notes for review. It tracks entry.js and studio.json, not external assets, engine changes or test results. The command never certifies completion.
+2. Ask for only the missing detail, for example `focus DIR "fire rescue" --limit=900 --lines=204-216`. Line numbers refer to game.json or entry.js, start at one and include both endpoints. Choose a complete block up to 2,400 characters. The guide limit applies separately. Pass the returned `--seen=...` on follow-ups within the same conversation. Combine IDs from earlier results if needed. Drop them when starting a fresh session.
+3. After a test, replace old logs with the result, remaining issue and next check. Put the printed revision in the optional `revision` field only after verifying that version. A different or absent revision flags notes for review. It tracks studio.json, the source and any referenced description modules. External assets, engine changes and test results require separate checks. The command never certifies completion.
 4. Before delivery check the complete route, mistakes, recovery and replay. Compare matched camera views and key poses against the previous version on desktop and touch. Keep screenshots and full test logs outside the prompt unless diagnosing a failure.
 
 ## Verify a LAN preview

@@ -20,6 +20,9 @@ test('version pin, local library, ZIP fidelity and closed routes',async t=>{
   assert.throws(()=>build(project),/Project needs/);
   set({version,name:'<script>bad</script>'});
   await assert.rejects(add(shelf,project,'../escape'));
+  await assert.rejects(add(shelf,project,'demo'),/test DIR/);
+  const {directory,payloadSHA256}=build(project);
+  writeFileSync(join(directory,'..','tested.json'),JSON.stringify({ready:true,payloadSHA256}));
   await add(shelf,project,'demo');
   await assert.rejects(add(shelf,project,'demo'));
   const {server,url}=await listen(routes(shelf));

@@ -1,40 +1,8 @@
 import {readFileSync,writeFileSync,statSync} from 'node:fs';
 import {join} from 'node:path';
-import {z} from 'zod';
-import {validateStory} from '../assets/story.js';
 import {init} from './project.mjs';
-
-const label=z.string().trim().min(1).max(64);
-const words=z.string().trim().min(1).max(240);
-const step=z.object({name:label,kind:z.enum(['talk','find','order','lights','duel']),
-  gives:label.optional(),needs:label.optional(),text:z.union([words,z.array(words).min(1).max(6)]).optional(),
-  hits:z.number().int().min(1).max(8).optional(),pattern:z.string().optional(),wrap:z.boolean().optional(),
-  order:z.array(z.number().int().min(1).max(3)).min(1).max(10).optional()}).strict();
-const common={title:label};
-const schema=z.discriminatedUnion('template',[
-  z.object({...common,template:z.literal('voyage'),ports:z.array(label).min(2).max(5),
-    goods:z.array(label).min(2).max(5),captain:label.optional(),goal:z.number().int().min(150).max(5000).optional(),
-    mood:z.enum(['sunset','dawn','daylight']).optional(),flag:z.string().regex(/^#[0-9a-f]{6}$/i).optional()}).strict(),
-  z.object({...common,template:z.literal('story'),steps:z.array(step).min(1).max(8),ending:words.optional(),
-    village:z.object({weather:z.enum(['clear','snow','rain','rainy','snowy']).transform(w=>w==='rainy'?'rain':w==='snowy'?'snow':w).optional(),season:z.enum(['summer','autumn','winter','spring']).optional()}).strict().optional()}).strict(),
-  z.object({...common,template:z.literal('race'),layout:z.enum(['ridge','sprint','switchback']).optional(),
-    theme:z.enum(['pine','mesa']).optional(),laps:z.number().int().min(1).max(10).optional()}).strict(),
-  z.object({...common,template:z.literal('skirmish'),difficulty:z.enum(['easy','standard','challenging']).optional(),
-    range:z.number().min(30).max(160).optional(),angle:z.number().min(.01).max(1.5).optional(),
-    mood:z.enum(['dawn','daylight','overcast','moonlight']).optional()}).strict()
-]);
-
-export function compile(input){
-  const result=schema.safeParse(input);
-  if(!result.success)throw Error(result.error.issues.slice(0,4).map(e=>e.path.join('.')+' '+e.message).join('\n'));
-  const {template,...options}=result.data;
-  if(template==='story')validateStory(options);
-  if(template==='voyage')for(const name of ['ports','goods']){
-    if(new Set(options[name]).size!==options[name].length)throw Error('Use distinct '+name);
-  }
-  const method=template==='skirmish'?'vehicleCombat':template;
-  return {template,source:'Studio.'+method+'('+JSON.stringify(options,null,2).replaceAll('<','\\u003c')+');\n'};
-}
+import {compile} from './description.mjs';
+export {compile};
 
 export function compose(folder,file){
   const stat=statSync(file);

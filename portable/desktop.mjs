@@ -85,13 +85,13 @@ export async function start({open=true,base=root,agents=profiles(base)}={}){
             bytes.toString()+'<script src="preview.js"></script>':bytes});
         }
         previews.set(prefix+'preview.js',{type:'js',data:readFileSync(join(ui,'preview.js'))});
-        current=candidate;
+        current={...candidate,files:data};
         return summary();
       }
       case 'publish':{
         if(!current||current.id!==input.id)throw Error('This preview changed. Reload Studio.');
         if(!current.published){
-          publish(shelf,current.id,current.info,current.directory);
+          publish(shelf,current.id,current.info,current.directory,undefined,current.files);
           current.published=true;
         }
         refresh();

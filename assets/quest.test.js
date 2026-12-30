@@ -14,7 +14,7 @@ test('quest options preserve the player preset and delegate styling',()=>{
   const original=globalThis.window;
   try{
     globalThis.window={Studio:{start:(_,options)=>options}};
-    assert.deepEqual(quest(()=>{},{style:'cel'}),{style:'cel',shadows:true,controls:{preset:'player',arrows:true}});
+    assert.deepEqual(quest(()=>{},{style:'cel'}),{style:'cel',shadows:true,controls:{preset:'player',arrows:true,buttons:[]}});
   }finally{
     if(original===undefined)delete globalThis.window;
     else globalThis.window=original;

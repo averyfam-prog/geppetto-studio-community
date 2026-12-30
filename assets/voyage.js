@@ -1,13 +1,15 @@
 import * as T from 'three/webgpu';
+import {voyageSaves} from './saves.js';
 import {sailingShip,harbor} from './maritime.js';
 
-export function exchange(ports,goods,capacity=8){
+export function exchange(ports,goods,capacity=8,startingGold=100){
   for(const list of [ports,goods]){
     if(!Array.isArray(list)||list.length<2||list.length>5||new Set(list).size!==list.length||
       list.some(x=>typeof x!=='string'||!x.trim()))throw Error('Expected 2-5 distinct names');
   }
   if(!Number.isInteger(capacity)||capacity<1)throw Error('Expected positive capacity');
-  let gold=100;
+  if(!Number.isSafeInteger(startingGold)||startingGold<0)throw Error('Expected nonnegative starting gold');
+  let gold=startingGold;
   const cargo=goods.map(()=>0);
   const used=()=>cargo.reduce((a,b)=>a+b,0);
   function price(port,i){
@@ -19,7 +21,13 @@ export function exchange(ports,goods,capacity=8){
     if(!Number.isInteger(count)||count===0||used()+count>capacity||gold<cost||cargo[i]+count<0)return false;
     gold-=cost;cargo[i]+=count;return true;
   }
-  return {price,trade,used,capacity,cargo,get gold(){return gold;},reset(){cargo.fill(0);gold=100;}};
+  return {price,trade,used,capacity,cargo,get gold(){return gold;},
+    restore(state){
+      if(!Number.isSafeInteger(state.gold)||state.gold<0||!Array.isArray(state.cargo)||state.cargo.length!==cargo.length||
+        state.cargo.some(x=>!Number.isSafeInteger(x)||x<0)||state.cargo.reduce((a,b)=>a+b,0)>capacity)
+        throw Error('Invalid balance or cargo');
+      gold=state.gold;cargo.splice(0,cargo.length,...state.cargo);
+    },reset(){cargo.fill(0);gold=startingGold;}};
 }
 export function inReach(point,a,b,radius){
   const x=b.x-a.x,z=b.z-a.z;
@@ -72,8 +80,8 @@ function overlay(title,action){
 }
 
 export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goods=['Tea','Linen'],
-  captain='Morgan',goal=360,flag='#892739',mood='sunset'}={}){
-  const S=window.Studio,ledger=exchange(ports,goods);
+  captain='Morgan',goal=360,flag='#892739',mood='sunset',economy={},ocean={},saveIdentity}={}){
+  const S=window.Studio,ledger=exchange(ports,goods,economy.capacity,economy.startingGold);
   return S.start(({scene,camera,seed})=>{
     const sea=window.Assets.make('open-ocean',seed,{swell:.035,ripples:1.25,foam:1.3,
       reflection:.85,clarity:.6,shallow:'#387580',deep:'#132d48'});
@@ -119,6 +127,10 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
     const p=hero.group.position;
     let port=0,mode='intro',prev=new Set(),orders=[],x=0,z=0,yaw=0,speed=0,visited=0;
     const ui=overlay(title,cmd=>orders.push(cmd));
+    const log=saveIdentity?voyageSaves(saveIdentity,ports,goods,ledger.capacity,
+      ()=>({port:ports[port],visited,gold:ledger.gold,goods,cargo:ledger.cargo}),
+      state=>orders.push({load:state})):null;
+    const saves=log?ui.button(ui.nav,'Saves','saves'):null;
     const contact=new T.Mesh(new T.CircleGeometry(.45,24),new T.MeshBasicMaterial({
       color:0x150f20,transparent:true,opacity:.34,depthWrite:false}));
     contact.rotation.x=-Math.PI/2;scene.add(contact);
@@ -130,7 +142,7 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
       dress(sailing?next():port);
       hero.group.visible=mode==='port';ship.userData.sails(sailing);wake.visible=sailing;
       wake.userData.reset();
-      water.tune({swell:sailing?.105:.035,foam:sailing?1.95:1.3});
+      water.tune({swell:sailing?(ocean.swell??.105):.035,foam:sailing?(ocean.foam??1.95):1.3});
       speed=0;yaw=0;x=sailing?0:-4.65;z=sailing?214:38;
       if(!sailing){hero.reset();p.set(0,.04,38);}
       ui.banner.hidden=mode!=='intro';
@@ -158,14 +170,20 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
       ui.button(el,'Leave market','market');
     }
     setMode('intro');
+    const touch=window.matchMedia?.('(pointer: coarse)').matches;
     return (dt,keys,tick)=>{
+      if(log?.active())return;
       const pressed=k=>keys.has(k)&&!prev.has(k);
       if(pressed('KeyR'))orders.push('reset');
-      if(pressed('Space')||pressed('Enter'))orders.push('use');
+      if(pressed('Space')||pressed('Enter')||pressed('KeyF'))orders.push('use');
       if(pressed('KeyT')||pressed('Escape')&&!ui.shop.hidden)orders.push('market');
       const board=()=>inReach(p,{x:0,z:30},{x:0,z:45},2.25);
       const land=()=>Math.hypot(x,z-41)<23;
       for(const cmd of orders){
+        if(cmd.load){
+          ledger.restore(cmd.load);port=ports.indexOf(cmd.load.port);visited=cmd.load.visited;setMode('port');break;
+        }
+        if(cmd==='saves'&&mode==='port'){log.open();break;}
         if(cmd==='reset'){ledger.reset();port=visited=0;setMode('port');break;}
         if(mode==='intro'){setMode('port');break;}
         if(mode==='port'&&cmd==='market'){if(ui.shop.hidden)market();else ui.shop.hidden=true;continue;}
@@ -212,11 +230,15 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
       ui.prompt.hidden=sailing&&!land();
       const prompt=sailing?'Disembark':board()?'Board ship':'Visit trader';
       ui.market.hidden=sailing||!board();
+      if(saves)saves.hidden=sailing;
       if(ui.prompt.textContent!==prompt)ui.prompt.textContent=prompt;
       const target=ports[next()],progress=ledger.gold>=goal?'Fortune made!':ledger.gold+' / '+goal+' gold';
       const status=sailing?'Sail to '+target+'   \u00b7   '+Math.round(Math.hypot(x,z-41))+' m':
         ports[port]+'   \u00b7   Captain '+captain+'   \u00b7   '+progress;
-      const hint=sailing?(land()?'Space to land':'\u2191 Sail   \u2190 \u2192 Steer   \u00b7   Follow the chart'):
+      const hint=touch?
+        (sailing?(land()?'Tap Disembark':'Steer with the stick  /  Follow the chart'):
+          board()?'Trade or board for '+target+'  /  Drag to look':'Walk with the stick  /  Drag to look'):
+        sailing?(land()?'Space to land':'\u2191 Sail   \u2190 \u2192 Steer   \u00b7   Follow the chart'):
         board()?'T Trade   \u00b7   Space to sail for '+target+'   \u00b7   \u2191 Walk':'Arrows to explore   \u00b7   Return to the pier to sail';
       const label=status+'\n'+hint;
       if(ui.info.textContent!==label)ui.info.textContent=label;
@@ -224,5 +246,5 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
         x:sailing?x:p.x,z:sailing?z:p.z,heading:sailing?yaw:-hero.group.rotation.y,
         board:mode==='port'&&board(),land:sailing&&land(),market:!ui.shop.hidden,won:ledger.gold>=goal};
     };
-  },{style:'cinematic',controls:{preset:'player',arrows:true}});
+  },{style:'cinematic',controls:{preset:'player',arrows:true,buttons:[]}});
 }

@@ -15,26 +15,28 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 - Agree on a goal, action and visible feedback. Consult assets/DESIGN.md for pacing, discovery, accessibility and visual review. Try init DIR adventure for a complete six-trial example. Ask studio_recipe or recipe for reusable gameplay functions. Consult studio_api or api for exact methods before inventing names. Check dependencies and failure tests.
 - Resume using studio_focus and studio_plan. Use studio_save_plan only with --plan and the latest digest. Keep changes local to the connected game. Run validate and review before building. Use playtest on trusted projects with input assertions in playtest.json. Browser MCP tools require --inspect. Compare matched screenshots and test missed actions, recovery, victory and replay. See portable/README.md.
 - For a trusted project run `inspect DIR --seed 42 --ticks 60` to check a scene without image input. Read portable/INSPECTION.md. Check coverage before interpreting totals. Use inspection.json to declare named solids, framing targets, grounded objects, routes and budgets. Rerun with the same inputs after repairs. For MCP, studio_inspect requires a project connection explicitly started with --inspect. Ask before granting execution permission.
-- Preserve existing projects. For a new game use `init DIR TEMPLATE` with world for terrain, drive for vehicles or village for buildings and residents. These are studies. Choose wrenlow for a playable exploration example. Keep game rules in DIR/entry.js and the version pin in DIR/studio.json.
+- Preserve existing pins and formats. For new voyage, story, race and skirmish games use `init DIR TEMPLATE --description` and change only the necessary game.json fields. For other templates keep the generated source format. Use JavaScript when custom behavior requires it.
 - Use studio_context or `assets context "topic"` for focused help. Check asset names and parameters with studio_assets or `assets card ID`. Add extra asset IDs to studio.json under assets. Use local hybrid search by default. Leave external provider selection to the user. Check fallback with `brain explain TERMS`. For cited evidence use abrain_search then abrain_read with the record_id, or `brain search TERMS` and `brain read ID`.
 - For a third-person village start with init DIR quest. Studio.quest handles movement, dialogue, camera, buttons and sword. Use assets context "quest starter". Write one interaction or encounter per small patch, then validate and test. Preserve working sections when output is truncated.
 - Reuse the starter's Studio.start callback and fixed step. Provide discoverable controls. Prefer arrows and WASD with smooth steering where appropriate. Keep player steering manual unless requested. Reserve route assistance for NPCs or an intro by default.
-- Run `build DIR` or studio_build for the configured project. Review warnings. For trusted code run `test DIR`, inspect the resulting image and check requested interactions manually. Report any untested controls, sound or browser limitations. Export with `export DIR FILE.zip` to a fresh path. Preserve earlier playable outputs.
+- Run `validate DIR`. For trusted games run `test DIR` and check the actual route and controls. Use `export-tested BUILD_GAME_DIR FILE.zip` with the successful build path. Retest after edits. Report untested controls, sound and browser limitations.
 - For a requested local library use `library add SHELF DIR ID` then `library serve SHELF`. Keep private games local unless sharing is explicitly authorized.
 
 ## Players and Character Workshop
 
+- For first- and third-person games use {controls:{preset:'player'}}, player.step(dt,player.input(keys)) and player.follow(camera,dt). Set view:'first' on Studio.player for first person. Use the built-in keyboard, mouse and touch defaults. See assets/CHARACTERS.md for action callbacks and remapping.
+
 - Read assets/CHARACTERS.md and assets/examples/characters.js. Use `init DIR characters` for a playable woodland course or `init DIR workshop` for an editor. Use a fresh directory and run `preview DIR` on trusted code. Choose Full screen for the editor.
 - Fit a drawing or describe the character under Create. Check the leg count and style under Body, then adjust proportions and Concept ↔ Literal for a fitted drawing. Explain that the fit approximates the reference. Keep sketches local unless the user approves sending the canvas to the optional vision service.
 - For a new Adventure body set `meshMode:'adventure'` with a biped explorer or a quadruped fox, wolf, cat, dog or horse. Robots stay segmented. Preserve the mesh mode of existing characters, including the Classic default when omitted.
-- When a look is requested, use Studio.start(build,{style:'cinematic'}) with cinematic, dark-fantasy, cel, sci-fi or retro. Otherwise omit style. Keep scene setup and controls unchanged.
+- When a look is requested, use Studio.start(build,{style:'cinematic'}) with cinematic, dark-fantasy, cel, sci-fi or retro. Otherwise leave style and quality automatic. Studio selects Storybook for villages and cinematic for other scenes, adapting to load. Use classic only on request.
 - Landscaped Studio.village scenes include Storybook lighting and detail automatically. Keep normal village.step and player.follow calls. Use style:'classic' for earlier daylight. Leave graphics quality automatic unless comparing budgets.
 - For sword combat see assets/CHARACTERS.md. Supply action:{name:'sword',ready:keys.has('KeyG'),attack:keys.has('KeyF')} every equipped tick and check player.melee.contact and range. Check studio_info compatibility before editing a pinned game.
 - In a village spread ...v.playerOptions() into Studio.player, keep movement unconstrained by street bounds, and set player.group.position.copy(v.start) at spawn and after player.reset(). The player input helper supports arrow keys. Add arrows:true to the player preset for desktop buttons.
 - For third-person touch use Studio.start with {controls:{preset:'player'}} and player.step(dt,player.input(keys)) followed by player.follow(camera,dt). Left turns counterclockwise. Use stick:'strafe' only for lateral movement.
 - Check the selected body in Motion and Try on trail. Export JSON from Library to transfer it. Preserve the full definition including appearance and drawing parameters. Embed it as data in the project and pass it to `Studio.player({character:spec})`.
 - Add `player.group` once. At 60 Hz pass axes from −1 to 1 and sprint, crouch and jump flags to `player.step`, then call `player.follow(camera,dt)`. Supply terrain and solids for collision. Use the player controls preset and test turning, jumping and crouching on touch.
-- For physics puzzles and multi-stage adventures use `assets context "physics puzzle"` and read ?Physics puzzles and quest checkpoints? in assets/ENVIRONMENT.md. Start from `init DIR playground`. Study The Bridge Keeper's Debt in games/bridge-keeper/entry.js and run `node portable/verify_bridge_keeper.mjs`. Use the example's actual impact and body checks. Verify failure, retry and replay with controls on desktop and touch layouts.
+- For physics puzzles and multi-stage adventures use `assets context "physics puzzle"` and read `Physics puzzles and quest checkpoints` in assets/ENVIRONMENT.md. Start from `init DIR playground`. Study The Bridge Keeper's Debt in games/bridge-keeper/entry.js and run `node portable/verify_bridge_keeper.mjs`. Use the example's actual impact and body checks. Verify failure, retry and replay with controls on desktop and touch layouts.
 - For debris that disappears after repeated hits, see looseHits, sim.strike and sim.launch in assets/ENVIRONMENT.md. The playground appearance() helper shows damage with cached surface textures.
 - For destructible buildings see assets/ENVIRONMENT.md and building() in the playground. Build supports before dependents, use tilt for pitched roof boxes and keep trims attached to their physical member.
 - For wood fire and water see Studio.combustion in assets/CHARACTERS.md. Set presets.flame.radius and presets.water.radius for area effects. Use fire.level(body) for flame size. Water removes one level per hit. Step fire before physics and use the playground for mesh-to-body mapping.
@@ -43,10 +45,36 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 - Use the playground template for two-handed biped actions. See assets/CHARACTERS.md for pickup, carry, throw and player.setSolids. Animate the hands on simulation ticks and release the same body into physics.
 - For an NPC or pose preview, use `Studio.character(spec)` and drive `rig.step` with local velocities in metres per second. Move the group separately. Check walk and run for bipeds or walk, trot and gallop for quadrupeds.
 
+## First-run welcome
+
+After verifying the desktop ZIP against the release checksums, run `doctor` and `--version` in the extracted kit. Stop on a mismatch or failed check. Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
+
+Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
+
+## Host
+
+Ask before installing on a live shelf or changing network access. Use host setup NEW_DIR outside the kit, package install FILE NEW_DIR/store and host start NEW_DIR/store PORT for an approved local shelf. Keep loopback unless the user explicitly requests LAN access. See the independent library guide.
+
+For an existing HTTPS host use certificate CONFIG then pair STORE CONFIG NEW_FILE.html. Keep the pairing file local. Never install trust roots, change DNS, create a CA, expose a host or modify a firewall without explicit consent. No domain is required.
+
+For voyage progress, use Saves at a port. Export a .gppsave before moving. Preserve the game ID and save schema across revisions. Use package migrate STORE NEW_STORE only with a stopped package host. Keep the source and move player progress separately.
+
+## Transfer
+
+Use test DIR, then package create BUILD_GAME_DIR FILE.gppgame playable and package verify FILE.gppgame. Preserve the tested bytes. Use editable or recipe only when the user wants to share the description. Do not publish without permission.
+
+Offer editor DIR for human visual editing. Compare saved and draft at the same seed. Use At sea for voyage water. Save before testing, reload on external conflicts and never send the private editor link to other users.
+
+## Small edits
+
+Use studio_get or `get DIR FIELD` for the current revision. Use `set DIR FIELD JSON REV` for one change or `patch DIR FILE REV` for a batch. Add `--preview` for a dry run. With explicit `--edit` access use studio_edit. Refresh on conflicts. Use undo or redo with the latest revision. Keep module references and local overrides intact.
+
 ## Short projects
 
-## Sailing and trading
+Use `init DIR TEMPLATE --description` for voyage, story, race or skirmish. Edit only game.json, leaving defaults out. Ask `schema TEMPLATE FIELD` or studio_schema for one setting. Check `describe DIR --expanded` or studio_describe, then validate and test. If cached tool choices differ from studio_info.descriptionTemplates, reconnect and use the CLI meanwhile.
 
-Use `brief voyage` then `compose NEW_DIR FILE.json` for sailing, harbor exploration or merchant games. One short JSON object sets the title, two to five port names, goods, captain, gold target, mood and flag color. The starter handles a walkable village, ship controls, a compass, trade, arrival and restart. Edit entry.js to change the rules. For custom worlds see assets/WATER.md.
+## Sailing and trading with JavaScript
 
-Ask for just one example with brief TEMPLATE or studio_brief. Return one JSON object. Use studio_compile to check it without writing. Prefer compose NEW_DIR FILE.json or init DIR story, race or skirmish for a matching brief. Consult assets/VILLAGE.md or assets/DRIVE.md. Supply only title and options, preserving gameplay defaults. Change one step at a time. Run balance DIR 42 for trusted skirmish projects. Keep scenario checks for narrative goals and replay failure cases.
+For a new trading game use `init DIR voyage --description`. Edit game.json to choose ports, cargo, goals and weather. Use `brief voyage` and `compose NEW_DIR FILE.json` only for custom JavaScript. That path omits the visual editor and built-in voyage saves.
+
+Use studio_brief and studio_compile only for the JavaScript workflow. Preserve gameplay defaults and change one step at a time. Run balance DIR 42 for trusted skirmish projects. Keep scenario checks for narrative goals and replay failure cases.

@@ -14,6 +14,7 @@ export function quest(setup,{style='cinematic',village={},character={},sword=tru
     const panel=document.createElement('aside');
     panel.style.cssText='position:fixed;top:3%;left:3%;max-width:min(68vw,30em);background:#151727dd;color:#fff1ce;padding:.7em 1em;border-radius:9px;font:clamp(14px,2vw,18px)/1.4 Georgia;white-space:pre-line;pointer-events:none';
     panel.setAttribute('aria-live','polite');
+    const touch=window.matchMedia?.('(pointer: coarse)').matches;
     const buttons=document.createElement('div');
     buttons.style.cssText='position:fixed;bottom:5%;right:3%;display:flex;flex-wrap:wrap-reverse;justify-content:end;gap:5px;max-width:48vw';
     document.body.append(panel,buttons);
@@ -21,7 +22,7 @@ export function quest(setup,{style='cinematic',village={},character={},sword=tru
       if(!sword&&['KeyG','KeyF'].includes(code))continue;
       const b=document.createElement('button');
       b.dataset.playerKey=code;
-      b.textContent=label+' '+code.replace('Key','');
+      b.textContent=touch?label:label+' '+code.replace('Key','');
       b.style.cssText='touch-action:none;min-height:44px;background:#141524dc;border:1px solid #e0b36c;border-radius:8px;color:#ffe1a5;padding:8px;font:14px Georgia';
       buttons.append(b);
     }
@@ -69,7 +70,7 @@ export function quest(setup,{style='cinematic',village={},character={},sword=tru
         const p=s.point,d=Math.hypot(p.x-position.x,p.z-position.z);
         if(d<s.radius&&d<best&&town.locate(p.x,p.z)===house){best=d;target=s;}
       }
-      if(!restart&&!toggle&&!journal&&pressed('Space')){
+      if(!restart&&!toggle&&!journal&&(pressed('Space')||pressed('Enter'))){
         if(dialog)dialog=pages.shift()??'';
         else target?.interact();
       }
@@ -77,12 +78,12 @@ export function quest(setup,{style='cinematic',village={},character={},sword=tru
       if(!paused&&!dialog)story.step?.(dt,{keys,tick,house,guard,contact:hero.melee.contact});
       hero.follow(camera,dt,{snap:restart});
       const prompt=target?.label??'';
-      const text=journal?['Journal',objective,...notes,'J to close'].join('\n'):dialog?dialog+'\nSpace to continue':objective+(prompt?'\nSpace  /  '+prompt:'');
+      const text=journal?['Journal',objective,...notes,touch?'Tap Journal to close':'J to close'].join('\n'):dialog?dialog+(touch?'\nTap Talk to continue':'\nSpace to continue'):objective+(prompt?(touch?'\nTalk  /  ':'\nSpace  /  ')+prompt:'');
       if(panel.textContent!==text)panel.textContent=text;
       panel.hidden=!text;
       window.gameState={x:position.x,z:position.z,yaw:hero.group.rotation.y,house:house?.id??null,
         dialog,prompt,objective,journal,notes:[...notes],guard,contact:hero.melee.contact,story:story.state?.()??{}};
       previous=new Set(keys);
     };
-  },{style,shadows:true,controls:{preset:'player',arrows:true}});
+  },{style,shadows:true,controls:{preset:'player',arrows:true,buttons:[]}});
 }

@@ -27,7 +27,8 @@ export function clock(update, replay) {
   function advance(seconds, keys) {
     elapsed += seconds * 60;
     while (elapsed >= 1 - 1e-9) {
-      if (!step(keys)) break;
+      // Sample relative input exactly once, including during catch-up.
+      if (!step(typeof keys==='function'?keys():keys)) break;
       elapsed -= 1;
     }
   }

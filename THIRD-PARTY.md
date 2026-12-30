@@ -8,6 +8,9 @@ The browser player includes Three.js r188. The Studio and Three.js MIT texts tra
 
 ## Desktop kits
 
+The offline pairing command includes qrcode-generator 2.0.4 by Kazuhiko Arase (copyright 2009 Kazuhiko Arase), distributed under the MIT license. The permission and warranty terms in LICENSE apply with that copyright notice. The encoder is installed from the npm package pinned by package-lock.json and is absent from game exports.
+
+
 - The Node distribution and its dependencies are covered by runtime/NODE-LICENSE.txt. The target and pinned native download sources and digests are in runtime/target.json.
 - Python comes from [python-build-standalone](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215). The kit omits development headers and site packages. The Python license is in its runtime tree. runtime/notices/python.json records the corresponding full build and the checksums of its dependency notices. The accompanying texts include OpenSSL, libffi and compression libraries. Some notices cover optional features absent from this kit.
 - JavaScript package versions and integrity values are in package-lock.json. Notices are retained in each package directory under node_modules, including the esbuild MIT text in esbuild/LICENSE.md and Playwright's LICENSE, NOTICE and ThirdPartyNotices.txt in playwright-core.

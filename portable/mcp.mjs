@@ -1,3 +1,4 @@
+import {gameSchema,describe,gameTemplates} from './description.mjs';
 import {brief,compile} from './compose.mjs';
 import {start,lookup,plan,changes,validate,review} from './author.mjs';
 import {specialists,specialist,teamSetup,roleSchema,teamSchema} from './specialists.mjs';
@@ -19,15 +20,16 @@ export function checkVersion(project){
   const pin=file&&existsSync(file)?JSON.parse(readFileSync(file,'utf8')).version:null;
   return {installed,pin,restart:installed!==version,needsMatchingKit:!!pin&&pin!==installed};
 }
-export function connection(project,inspect=false,canPlan=false){
+export function connection(project,inspect=false,canPlan=false,canEdit=false){
   const args=[join(root,'portable','studio.mjs'),'mcp'];
   if(project)args.push(realpathSync(project));
   if(project&&inspect)args.push('--inspect');
+  if(project&&canEdit)args.push('--edit');
   if(project&&canPlan)args.push('--plan');
   const env=!bundled&&process.env.GEPPETTO_PYTHON?{GEPPETTO_PYTHON:process.env.GEPPETTO_PYTHON}:{};
   return {mcpServers:{geppetto:{command:process.execPath,args,env}}};
 }
-export async function serve(project,inspect=false,canPlan=false){
+export async function serve(project,inspect=false,canPlan=false,canEdit=false){
   const server=new McpServer({name:'geppetto-studio',version:version.slice(1)});
   const query={query:z.string().trim().min(1).max(300)};
   function tool(name,description,inputSchema,fn,readOnlyHint=true){
@@ -60,12 +62,15 @@ export async function serve(project,inspect=false,canPlan=false){
   tool('studio_start','Start here for a concise game design, discovery and verification workflow.',{},()=>start);
   tool('studio_testing','Read the agent test guide. Learn how to observe state, reproduce input and verify repairs.',{},()=>
     readFileSync(join(root,'assets','TESTING.md'),'utf8'));
-  tool('studio_brief','Get a short JSON example for one game type.',{template:z.enum(['story','race','skirmish','voyage'])},a=>brief(a.template));
+  tool('studio_schema','Read the editable game.json schema or a single field such as ocean.',{
+    template:z.enum(gameTemplates),field:z.string().max(128).optional()
+  },a=>gameSchema(a.template,a.field));
+  tool('studio_brief','Get a short JSON example for one game type.',{template:z.enum(gameTemplates)},a=>brief(a.template));
   tool('studio_compile','Validate a short JSON string and return the generated entry.js without writing files.',{json:z.string().max(65536)},a=>compile(JSON.parse(a.json)));
   tool('studio_recipe','Get a tested gameplay function, dependencies and examples. Omit query for the list.',{query:query.query.optional()},a=>lookup('recipes',a.query));
   tool('studio_api','Look up an exact Studio API card or guide passage.',query,a=>lookup('api',a.query));
   tool('studio_info','Show toolkit release, starter names and CLI commands.',{},()=>({
-    version,compatibility:checkVersion(project),first:'Call studio_start',templates:Object.keys(templates),commands:['brief TEMPLATE','compose NEW_DIR FILE.json','balance DIR [SEED ...]','init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','validate DIR','review DIR','playtest DIR','scenario DIR [FILE.json|RUN_ID]','journey test DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
+    version,compatibility:checkVersion(project),first:'Call studio_start',templates:Object.keys(templates),descriptionTemplates:gameTemplates,commands:['editable DIR NEW_DIR','export-tested BUILD_GAME_DIR FILE.zip','schema TEMPLATE [FIELD]','describe DIR [--expanded]','init DIR TEMPLATE --description','brief TEMPLATE','compose NEW_DIR FILE.json','balance DIR [SEED ...]','init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','validate DIR','review DIR','playtest DIR','scenario DIR [FILE.json|RUN_ID]','journey test DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
   }));
   tool('studio_context','Look up toolkit usage by method or topic. Pass prior seen IDs to omit duplicates.',{...query,...help},a=>guide(options(a)));
   tool('studio_assets','Find up to five matching parametric asset cards.',query,({query})=>search(catalog(),query,5).map(item=>card(item)));
@@ -79,13 +84,21 @@ export async function serve(project,inspect=false,canPlan=false){
     const folder=realpathSync(resolve(project));
     function checkProject(){
       if(realpathSync(folder)!==folder)throw Error('Project moved');
-      for(const name of ['entry.js','studio.json','builds']){
+      for(const name of ['studio.json','entry.js','game.json','builds']){
         const path=join(folder,name);
-        if(name==='builds'&&!existsSync(path))continue;
+        if(name!=='studio.json'&&!lstatSync(path,{throwIfNoEntry:false}))continue;
         const stat=lstatSync(path);
         if(name==='builds'?!stat.isDirectory():!stat.isFile())throw Error('Use regular project files and directories.');
       }
     }
+    const {getGame,editGame,editSchema}=await import('./edit.mjs');
+    tool('studio_get','Read a game.json field and the current revision.',{path:z.string().optional()},
+      a=>{checkProject();return getGame(folder,a.path);});
+    if(canEdit)tool('studio_edit','Set fields in one batch, undo or redo. Preview first if needed.',
+      {request:editSchema},a=>{checkProject();return editGame(folder,a.request);},false);
+    tool('studio_describe','Read validated game.json with optional defaults.',{
+      expanded:z.boolean().optional()
+    },a=>{checkProject();return describe(folder,a.expanded);});
     const isJourney=()=>{
       checkProject();
       const config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
@@ -99,7 +112,7 @@ export async function serve(project,inspect=false,canPlan=false){
       const {journeyCommand}=await import('./journey-test.mjs');
       return journeyCommand(zone?'zone':'check',folder,zone);
     });
-    tool('studio_focus','Read a project handoff and optionally one entry.js range plus a short guide excerpt.',{
+    tool('studio_focus','Read a project handoff and optionally one source range plus a short guide excerpt.',{
       ...help,query:query.query.optional(),lines:z.string().regex(/^\d+-\d+$/).optional()
     },a=>{
       checkProject();
@@ -107,13 +120,14 @@ export async function serve(project,inspect=false,canPlan=false){
       const args=a.query?options(a):[];
       if(!a.lines)return focus(folder,...args);
       const [from,to]=a.lines.split('-').map(Number);
-      const lines=readFileSync(join(folder,'entry.js'),'utf8').replace(/^\uFEFF/,'').split(/\r?\n/);
-      if(from<1||from>lines.length||to<from)throw Error('entry.js has '+lines.length+' lines. Request a range starting within 1-'+lines.length);
+      const source=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8')).source==='game.json'?'game.json':'entry.js';
+      const lines=readFileSync(join(folder,source),'utf8').replace(/^\uFEFF/,'').split(/\r?\n/);
+      if(from<1||from>lines.length||to<from)throw Error(source+' has '+lines.length+' lines. Request a range starting within 1-'+lines.length);
       let end=from-1,size=0;
       while(end<Math.min(to,lines.length)&&size+lines[end].length<=2400){
         size+=lines[end++].length+1;
       }
-      if(end<from)return 'entry.js line '+from+' exceeds 2400 characters. First 2300 characters:\n'+lines[from-1].slice(0,2300);
+      if(end<from)return source+' line '+from+' exceeds 2400 characters. First 2300 characters:\n'+lines[from-1].slice(0,2300);
       return focus(folder,...args,'--lines='+from+'-'+end)+(end<to&&end<lines.length?'\nContinue at line '+(end+1):'');
     });
     tool('studio_plan','Read local project notes and digest. Writes require --plan.',{},()=>{checkProject();return plan(folder);});

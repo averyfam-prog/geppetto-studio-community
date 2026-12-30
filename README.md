@@ -1,22 +1,109 @@
 # Geppetto Studio
 
-**Install with your coding agent** — Copy this prompt into an agent that can run commands on your computer.
+![A sailing ship approaches a hilltop harbor at sunset](gallery/sailing.jpg)
+
+Make procedural WebGPU games with a coding agent and play the exported games offline.
+
+[Download the latest desktop kit](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest) | [Manual install and tutorial](#play-your-first-game) | [Deployment](#where-to-play)
+
+**Install with your coding agent**
 
 ```text
-Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest, verify it against SHA256SUMS.txt and extract it into a new folder. Read skills/geppetto-studio/SKILL.md, run the bundled launcher with the doctor command, then launch Studio and guide me through my first game.
+Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest, verify it against SHA256SUMS.txt and extract it into a new folder. Read skills/geppetto-studio/SKILL.md. Check the launcher version against the release and run doctor. Follow the first-run welcome instructions in this conversation. Leave sharing off and ask before changing my agent settings.
 ```
 
-Geppetto Studio is for people who want to make games with an AI coding agent, especially those using smaller models or a limited token budget. You describe an idea, your agent builds a playable version and you try it. Tell your agent what felt great, what felt awkward and what you want to try next. The goal is simple. **More fun, more quickly.**
+For [targeted edits](portable/README.md#edit-one-property), ask your agent to change one property, show the preview and preserve the rest of the project. Use undo to return to the previous revision.
 
-Studio is **agent-first**. Your agent drives a toolkit that handles rendering, procedural worlds, controls, audio and packaging. That leaves more of the conversation for game design. If steering a boat feels too abrupt, ask your agent to soften the turns, keep the course the same and give you both versions to compare.
+Open [the visual editor](portable/README.md#visual-editor) with `editor DIR`. Search for a property, compare the saved and draft games, and save only the changes you want.
+
+![Visual editor comparing foamy and calm water on the same sailing route](gallery/editor.png)
+
+## Woodland trail
+
+![Explorer on the forest trail with layered trees and afternoon shadows](gallery/woodland.png)
+
+Try `init trail characters` and `preview trail`. Press V or tap View to switch perspectives. Drag to look around.
+
+## Try a game idea
+
+| Village hearth | Canyon race |
+| --- | --- |
+| ![Firelight on a timber ceiling and tavern table](gallery/hearth.jpg) | ![Two cars at the first gate of a canyon race](gallery/race.jpg) |
+| A fire animates inside a village house. | Follow the gates and beat a rival. |
+| ![A captain on the quay beside a moored ship](gallery/dock.jpg) | ![A ship approaching port with a touch stick and compass](gallery/touch.jpg) |
+| Walk ashore and trade goods. | Sail with arrows or a touch stick. |
+
+Copy one request into your coding agent.
+
+```text
+Build a sunset trading voyage called Copper Wind between Amber Bay, Cape Rose and Saffron Quay. Let me walk ashore, trade Spices and Tea and sail to the next harbor.
+```
+
+```text
+Keep the route and seed. Make the waves smaller and show me both versions side by side.
+```
+
+```text
+Create a two-lap canyon race with checkpoint gates, keyboard steering and touch controls.
+```
+
+```text
+Make a village quest. Have Orla give me an ember, solve a three-lantern puzzle, beat a two-hit sentinel and find the bell.
+```
+
+[See how these screenshots were captured](gallery/README.md). For a small editable project use [game.json](portable/README.md#start-with-a-description). The toolkit fills in omitted settings.
+
+## Transfer a game
+
+Ask your agent to package the tested game as a playable .gppgame file. Choose editable to include a resolved description, or recipe for a smaller rebuildable project. [See the three modes and rollback commands](portable/README.md#portable-game-packages).
+
+For a local shelf independent of your agent, [set up a separate library](portable/README.md#independent-library), install a trusted package and bookmark its stable play link. Private HTTPS is optional.
+
+[Connect another device](portable/README.md#connect-another-device) using an optional HTTPS address and an offline QR code. Check browser support on the receiving device before sharing a game.
+
+[Save at the harbor](portable/README.md#save-a-voyage-and-move-a-library) and carry your voyage to another browser with a .gppsave file. Keep your browser saves separate from the library backup.
+
+## Where to play
+
+```text
+Idea -> game.json -> validate -> test -> export-tested -> verify -> play
+```
+
+Players need a WebGPU browser. Studio runs on the authoring computer. No particular domain, account or online service is required.
+
+| Destination | Setup and access | Update or roll back |
+| --- | --- | --- |
+| [Local preview](portable/README.md#start-with-a-description) | Studio on this computer, loopback only | Select another build or restore the previous description |
+| [Offline transfer](portable/README.md#keep-the-tested-files) | Extract the entire trusted ZIP on the player's computer and open index.html | Keep separate folders for each version |
+| [Private LAN](portable/README.md#publish-a-preview-on-a-private-lan) | Optional trusted HTTPS host, reachable devices on the network, no login | Verify the chosen snapshot, retain the previous link |
+| [Static web](portable/README.md#keep-the-tested-files) | Upload the extracted files to an isolated HTTPS site. Access follows host policy | Publish a new folder and keep the prior URL |
+
+Ask your agent for the destination you want.
+
+- **Local** `Open my tested game locally and explain the controls.`
+- **Offline** `Export the exact build I tested and verify the extracted ZIP offline.`
+- **LAN** `Check my private hosting prerequisites. Show me the access scope before changing anything.`
+- **Web** `Prepare the tested files for an HTTPS subfolder. Check relative paths and wait for my approval before upload.`
+
+If the player stays blank, check the browser's WebGPU support, HTTPS trust and that every file was copied. Keep the launcher address private.
+
+## Template compatibility
+
+| Project source | Visual editor | Built-in voyage saves | Packages |
+| --- | --- | --- | --- |
+| Voyage with game.json | Yes | Yes, while ashore | Playable, editable or recipe |
+| Story, race or skirmish with game.json | Yes, supported fields | No | Playable, editable or recipe |
+| JavaScript, campaign and journey projects | No | No | Playable |
+
+Use the playable format for sharing. Editable and recipe packages contain flattened descriptions. Keep the original project for module relationships and undo history. Each save schema keeps its own slots. Returning to an older schema restores its last compatible progress.
 
 ## Sailing and trading
 
-Use `brief voyage` then `compose NEW_DIR FILE.json` for sailing, harbor exploration or merchant games. One short JSON object sets the title, two to five port names, goods, captain, gold target, mood and flag color. The starter handles a walkable village, ship controls, a compass, trade, arrival and restart. Edit entry.js to change the rules. For custom worlds see assets/WATER.md.
+For a new trading game use `init DIR voyage --description`. Edit game.json to choose ports, cargo, goals and weather. Use `brief voyage` and `compose NEW_DIR FILE.json` only for custom JavaScript. That path omits the visual editor and built-in voyage saves.
 
 ## Compact authoring in local development
 
-Start with a [short brief](portable/README.md#compact-authoring) for a village story, race or vehicle encounter. Try `brief story`, `brief race` or `brief skirmish` and edit one example. Use `compose NEW_DIR FILE.json` to make a project with regular editable JavaScript. Keep existing projects pinned to their original toolkit.
+Start a story, race or skirmish with `init DIR TEMPLATE --description`. Edit game.json and leave unchanged settings out. For custom JavaScript, see [compact authoring](portable/README.md#compact-authoring). Keep existing games pinned to their original toolkit.
 
 ## Quest starter
 

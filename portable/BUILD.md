@@ -22,6 +22,11 @@ conversation, touch, combat input and restart in a WebGPU browser.
 
 ## Check visual styles
 
+Run `node portable/verify_renderers.mjs evidence/renderers` to build and
+start every game template offline. Check the screenshots and results.json
+in the new run directory. Each starter must select an enhanced renderer.
+This checks initial rendering. Use the gameplay checks for interaction.
+
 Run `node portable/verify_styles.mjs evidence/style-check` in a source
 checkout with WebGPU. Compare the default with each named look at the
 same seed and inputs in the lagoon, race, forest and rainy village. Check
@@ -72,3 +77,7 @@ The builder indexes every reference from the staged kit using its pinned model a
 Run `node portable/verify_short.mjs` and `node portable/verify_skirmish.mjs` from a checkout with an evidence folder. The first tests a complete story, a race checkpoint and narrow touch input. The second tests the standard vehicle battle with a parked, reversing and maneuvering driver.
 
 For a repeatable evaluation, use portable/short-briefs.json with one fresh context per entry, temperature zero and 1,800 completion tokens. Give the author only the output of `brief TEMPLATE` and the corresponding request. Save each response as 0.json through 5.json in a new ignored directory. Log completion counts, stop reasons, interventions and all failed attempts separately. Compare against a low-level JavaScript arm at the same cap. Never run unreviewed model scripts. Use `node portable/verify_six.mjs DIRECTORY` after checking the JSON. It builds, exports and drives the six cases. Its route checks assume the requested objective order and count. Review fidelity to the prompts separately. Inspect the WebGPU output, reset and expected results. Test new unseen briefs before making general performance claims.
+
+### Test editable descriptions
+
+Run `node portable/verify_short.mjs --description` to exercise a story, a two-lap race and touch combat. For a fresh voyage use `node portable/studio.mjs init evidence/salt voyage --description`, then `node portable/verify_voyage.mjs evidence/salt evidence/original 100`. Set economy.startingGold to 150 and change ocean.foam and ocean.swell in game.json. Repeat with a new output directory and 150 as the final argument. Remove those overrides and repeat with another fresh directory and 100. Compare the route, initial and restart gold, sea images and payload digests. The verifier runs with networking disabled. The touch pass uses emulated taps and the stick for the outbound leg, then keyboard movement for the return.

@@ -1,4 +1,5 @@
-import {artStyle,artPipeline} from './assets/looks.js';
+import {forest} from './assets/village/foliage.js';
+import {artStyle,artPipeline,sceneStyle} from './assets/looks.js';
 import {fitPlayerView,qualityPlan} from './assets/quality.js';
 import {character,player} from './assets/character.js';
 import {surfaces,relief} from './assets/environment.js';
@@ -27,11 +28,11 @@ async function start(build, options = {}) {
   const mobile=matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<1100;
   const mode=options.quality??'auto';
   const style=artStyle(options.style??window.Studio.defaults?.style);
-  report.style=style??null;
+  // Resolve automatic rendering after the game supplies its scene.
   const renderer = new T.WebGPURenderer({powerPreference: 'high-performance',
     // Styled games render to a single-sample scene pass. Water reads its depth.
-    antialias:!style&&mode!=='mobile'&&!(mobile&&mode==='auto')});
-  if(options.shadows===true)renderer.shadowMap.enabled=true;
+    antialias:style==='classic'&&mode!=='mobile'});
+  renderer.shadowMap.enabled=options.shadows??(style!=='classic');
   await renderer.init();
   if (!renderer.backend.isWebGPUBackend) throw Error('WebGPU required');
   const device = renderer.backend.device;
@@ -40,7 +41,7 @@ async function start(build, options = {}) {
     timestamps:device.features.has('timestamp-query'), resolution:[1920,1080]});
   device.addEventListener('uncapturederror', e => log('device', e.error.message));
   device.lost.then(e => log('lost', e.message));
-  const quality=qualityPlan({mode,mobile,adaptiveDetail:!!style,fallback:isFallbackAdapter,
+  const quality=qualityPlan({mode,mobile,adaptiveDetail:true,fallback:isFallbackAdapter,
     fixed:query.has('inspect')||query.has('benchmark')||!!options.replay});
   report.quality=quality.tier;
   document.body.append(renderer.domElement);
@@ -72,21 +73,32 @@ async function start(build, options = {}) {
   const keys = new Set();
   const input = controls(options.controls);
   input.attach(renderer.domElement);
+  function sample(){
+    const held=input.read(keys);
+    input.consume?.();
+    return held;
+  }
   addEventListener('keydown', e => {
+    if(e.target?.isContentEditable||e.target?.matches?.('input,textarea,select'))return;
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     keys.add(e.code);
   });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
-  const pipeline=style?artPipeline(renderer,scene,camera,quality.tier,style):
-    window.Studio.createPipeline?.(renderer,scene,camera,quality.tier);
-  report.storybook=!style&&!!pipeline;
+  const chosen=sceneStyle(scene,style);
+  const story=chosen==='storybook'&&window.Studio.createPipeline;
+  report.storybook=!!story;
+  report.style=story||chosen==='classic'?null:chosen==='storybook'?'cinematic':chosen;
+  report.renderer=story?'storybook':report.style??'classic';
+  const pipeline=story?story(renderer,scene,camera,quality.tier):
+    report.style?artPipeline(renderer,scene,camera,quality.tier,report.style):null;
   const timer = new T.GPUTimer(renderer);
   device.pushErrorScope('validation');
   await renderer.compileAsync(scene,camera);
   const error = await device.popErrorScope();
   if (error) throw Error(error.message);
   function draw(cpuStart, interval) {
+    report.detail=quality.detail;
     timer.begin();
     if(pipeline)pipeline.render(sim.trace.length/60,quality.detail);else renderer.render(scene,camera);
     const timing = {cpu:performance.now()-cpuStart,interval};
@@ -100,9 +112,7 @@ async function start(build, options = {}) {
     const interval = prev == null ? 0 : now-prev;
     prev = now;
     if(!document.hidden&&quality.sample(interval))resize();
-    const before=sim.trace.length;
-    sim.advance(Math.min(interval / 1000, .25),input.read(keys));
-    if(sim.trace.length!==before)input.consume?.();
+    sim.advance(Math.min(interval / 1000, .25),sample);
     draw(start, interval);
     report.controlMs ??= performance.now();
     if (!report.errors.length) requestAnimationFrame(frame);
@@ -110,9 +120,7 @@ async function start(build, options = {}) {
   window.studioTrace = () => ({seed,inputs:sim.trace});
   window.studioStep = count => {
     const start = performance.now();
-    const held=input.read(keys);
-    for (let i=0;i<count;i++) sim.step(held);
-    if(count>0)input.consume?.();
+    for (let i=0;i<count;i++) sim.step(sample());
     draw(start,0);
   };
   draw(performance.now(),0);
@@ -122,7 +130,7 @@ async function start(build, options = {}) {
   if (!query.has('inspect')) requestAnimationFrame(frame);
 }
 
-window.Studio = {character,player,npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
+window.Studio = {forest,character,player,npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
   AmbientLight:T.AmbientLight, DirectionalLight:T.DirectionalLight, PointLight:T.PointLight,
   HemisphereLight:T.HemisphereLight, Fog:T.Fog, FogExp2:T.FogExp2, Color:T.Color,
   Vector2:T.Vector2, Vector3:T.Vector3, Group:T.Group, Object3D:T.Object3D,

@@ -460,11 +460,15 @@ export function character({skeleton='biped',height,legs=1,width=1,color,accent='
   return {group,joints,step,reset,dispose,get bladeTip(){return blade?.grip.visible?blade.tip:null;}};
 }
 
-// Third-person controller. The rig can also be driven separately by an NPC.
-export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}={}){
+// Shared first- and third-person controller. The rig can also be driven separately by an NPC.
+export function player({character:options={},walk=1.35,run=4,turn=2.6,view='third',onActivate,onGrab,onDrop,...world}={}){
+  if(!['first','third'].includes(view))throw Error('Expected first or third view');
   range('walk',walk,.01,100);
   range('run',run,walk,100);
   range('turn',turn,0,20);
+  const actions={activate:onActivate,grab:onGrab,drop:onDrop};
+  for(const fn of Object.values(actions))if(fn!==undefined&&typeof fn!=='function')throw Error('Expected player action callback');
+  const held=new Set();
   const rig=character(options);
   const {group}=rig;
   const height=options.height??(options.skeleton==='quadruped'?1.1:1.8);
@@ -474,7 +478,7 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
   const melee={active:false,contact:false,progress:0};
   let elapsed=Infinity,sprinting=false;
   const cameras=new WeakMap();
-  let generation=0;
+  let generation=0,pitch=0,hiddenByCamera=false;
   // Smooth the desired orbit before the existing wall, beam and terrain
   // checks. Never interpolate a resolved camera through a wall.
   function follow(camera,dt,options={}){
@@ -487,6 +491,18 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
       s={base:camera.fov,applied:camera.fov};
       cameras.set(camera,s);
     }
+    const mode=options.view??view;
+    if(!['first','third'].includes(mode))throw Error('Expected first or third view');
+    if(mode==='first'){
+      if(group.visible){hiddenByCamera=true;group.visible=false;}
+      camera.position.copy(group.position);
+      camera.position.y+=height*(state.crouched ? .72 : .91);
+      camera.rotation.set(pitch,group.rotation.y+orbit,0,'YXZ');
+      if(camera.fov!==s.base){camera.fov=s.applied=s.base;camera.updateProjectionMatrix();}
+      s.generation=undefined;
+      return;
+    }
+    if(hiddenByCamera){group.visible=true;hiddenByCamera=false;}
     const yaw=group.rotation.y;
     const immediate=snap||s.generation!==generation||!cinematic;
     const delta=immediate?0:Math.atan2(Math.sin(s.yaw-yaw),Math.cos(s.yaw-yaw));
@@ -502,11 +518,20 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
       s.applied=Math.abs(next-target)<.001?target:next;
       if(camera.fov!==s.applied){camera.fov=s.applied;camera.updateProjectionMatrix();}
     }
+    const boom=Math.min(40,distance+.32*s.combat);
+    const lift=options.lift??1.1;
+    range('lift',lift,-10,20);
+    // Orbit the avatar until terrain or a ceiling limits the boom. Allow
+    // the remaining look angle without pushing the camera through solids.
+    const angle=Math.atan2(lift,boom)-pitch;
+    const radius=Math.hypot(boom,lift);
     body.follow(camera,dt,{...options,orbit:orbit+(s.yaw-yaw)+.13*s.combat,
-      distance:Math.min(40,distance+.32*s.combat)});
+      distance:pitch?Math.max(.3,Math.min(40,radius*Math.cos(angle))):boom,
+      lift:pitch?Math.max(-10,Math.min(20,radius*Math.sin(angle))):lift});
+    if(pitch)camera.rotation.set(Math.max(-1.55,Math.min(1.55,-angle)),s.yaw+orbit+.13*s.combat,0,'YXZ');
   }
   function reset(){
-    elapsed=Infinity;sprinting=false;generation++;
+    elapsed=Infinity;sprinting=false;generation++;pitch=0;held.clear();
     Object.assign(melee,{active:false,contact:false,progress:0});
     rig.reset();
     body.reset();
@@ -514,7 +539,8 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
     heading.dx=0;
     heading.dz=-1;
   }
-  function step(dt,{forward=0,right=0,steer=0,sprint=false,crouch=false,jump=false,action}={}){
+  function step(dt,input={}){
+    let {forward=0,right=0,steer=0,lookX=0,lookY=0,sprint=false,crouch=false,jump=false,action}=input;
     range('dt',dt,0,.25);
     for(const [name,value] of Object.entries({forward,right,steer})) range(name,value,-1,1);
     if(typeof jump!=='boolean'||typeof sprint!=='boolean'||typeof crouch!=='boolean') throw Error('Expected boolean sprint, crouch and jump');
@@ -522,11 +548,19 @@ export function player({character:options={},walk=1.35,run=4,turn=2.6,...world}=
     if(!dt)return state;
     const speed=(crouch||body.low()?walk*.5:sprint?run:walk)/Math.max(1,Math.hypot(forward,right));
     const f=forward*speed,r=right*speed;
-    group.rotation.y-=steer*turn*dt;
+    range('lookX',lookX,-1e6,1e6);
+    range('lookY',lookY,-1e6,1e6);
+    pitch=Math.max(-1.55,Math.min(1.55,pitch-lookY));
+    group.rotation.y-=steer*turn*dt+lookX;
     heading.dx=-Math.sin(group.rotation.y);
     heading.dz=-Math.cos(group.rotation.y);
     const {x,z}=group.position,wasGrounded=state.grounded;
     body.step(dt,(f*heading.dx-r*heading.dz)*dt,(f*heading.dz+r*heading.dx)*dt,crouch,jump);
+    for(const name of ['activate','grab','drop']){
+      if(!actions[name])continue;
+      if(!input[name])held.delete(name);
+      else if(!held.has(name)){held.add(name);actions[name]();}
+    }
     const vx=(group.position.x-x)/dt,vz=(group.position.z-z)/dt;
     sprinting=sprint&&!state.crouched&&Math.hypot(vx,vz)>walk;
     const limit=n=>Math.max(-100,Math.min(100,n));

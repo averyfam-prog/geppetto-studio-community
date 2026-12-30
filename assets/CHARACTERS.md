@@ -1,6 +1,6 @@
 # Procedural characters
 
-Use `Studio.player` for third-person movement over terrain. Use
+Use `Studio.player` for first- or third-person movement over terrain. Use
 `Studio.character` directly for a pose preview or an NPC driven by existing logic.
 Both use three.js joints. Organic limbs share a continuous surface across each
 elbow or knee with blended rotations near the bend. Both rigs
@@ -292,6 +292,45 @@ uses the same surface for rendering, movement and foot placement.
   The view shortens at walls and dips under beams. The camera checks boxes
   and samples the height field. Decorative meshes alone do not block it.
 
+### Keyboard, mouse and touch
+
+Use the player preset for first-person and third-person games. Set
+view:'first' on Studio.player for eye height or omit it for third person.
+Try V or View on the woodland trail to switch views.
+Call player.follow(camera,dt) after movement. Drag to look up, down and
+around. Set pointerLock:true for click-to-capture mouse look (Esc releases).
+Touch uses the left stick and a simultaneous swipe on the scene.
+
+| Action | Default keys |
+| --- | --- |
+| forward / back | W / S or Up / Down |
+| left / right strafe | A / D |
+| turnLeft / turnRight | Q / E or Left / Right |
+| sprint / crouch / jump | either Shift / C / Space |
+| activate / grab / drop | F / G / X |
+
+Pass onActivate, onGrab and onDrop callbacks to Studio.player for a single
+event per press. The game chooses targets, reach and inventory rules.
+player.input(keys) also exposes activate, grab and drop while held. Quest
+reserves F and G for combat and Space or Enter for interaction. Voyage uses
+Space, Enter or F to interact. Both supply their own buttons.
+
+For custom controls pass these options to Studio.start as its second argument.
+
+```js
+const options = {controls:{preset:'player',pointerLock:true,
+  sensitivity:.003,touchSensitivity:.006,invertY:false,
+  bindings:{activate:['KeyE'],grab:['KeyF'],jump:['Space','KeyJ']},
+  buttons:['jump','crouch','activate','grab','drop']}};
+```
+
+Bindings replace physical KeyboardEvent codes for one action. Explicit keys
+take priority over default aliases. An empty list clears the keyboard action.
+Use buttons to choose and order touch actions, including optional sprint.
+Existing data-player-key buttons take priority. Use buttons:[] for custom UI.
+Sensitivity is radians per CSS pixel. Set look:false for legacy touch turning.
+Camera input is recorded as relative motion once per simulation tick.
+
 ### Phone controls
 
 Use {controls:{preset:'player'}} as the second Studio.start argument.
@@ -306,8 +345,7 @@ produces W/S and pushing vertically past 84% adds Shift. Horizontal travel
 has a 20% dead zone. Partial turns record Turn1 through Turn99 alongside
 Q/E. Manual Q/E handlers still turn digitally. Keyboard A/D still strafe.
 Use {controls:{preset:'player',stick:'strafe'}} for legacy A/D stick
-movement with radial sprint. Drag on the
-canvas and hold left or right to turn with Q/E. Add buttons during setup with
+movement with radial sprint. Add buttons during setup with
 data-player-key set to a KeyboardEvent code such as Space or KeyC. Input
 is recorded with keyboard actions before each simulation tick. Set touch
 to false to omit the stick and canvas gestures.
