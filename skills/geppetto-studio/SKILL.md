@@ -43,6 +43,12 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 - Use the playground template for two-handed biped actions. See assets/CHARACTERS.md for pickup, carry, throw and player.setSolids. Animate the hands on simulation ticks and release the same body into physics.
 - For an NPC or pose preview, use `Studio.character(spec)` and drive `rig.step` with local velocities in metres per second. Move the group separately. Check walk and run for bipeds or walk, trot and gallop for quadrupeds.
 
+## First-run welcome
+
+After verifying the desktop ZIP against the release checksums, run `doctor` and `--version` in the extracted kit. Stop on a mismatch or failed check. Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
+
+Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
+
 ## Short projects
 
 Use `init DIR TEMPLATE --description` for voyage, story, race or skirmish. Edit only game.json, leaving defaults out. Ask `schema TEMPLATE FIELD` or studio_schema for one setting. Check `describe DIR --expanded` or studio_describe, then validate and test. If cached tool choices differ from studio_info.descriptionTemplates, reconnect and use the CLI meanwhile.

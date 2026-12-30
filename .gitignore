@@ -1,4 +1,5 @@
 node_modules/
+.studio-welcome-*.json
 evidence/
 __pycache__/
 .scratch/

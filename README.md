@@ -1,14 +1,69 @@
 # Geppetto Studio
 
-**Install with your coding agent** — Copy this prompt into an agent that can run commands on your computer.
+![A sailing ship approaches a hilltop harbor at sunset](gallery/sailing.jpg)
+
+Make procedural WebGPU games with a coding agent and play the exported games offline.
+
+[Download the latest desktop kit](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest) ? [Manual install and tutorial](#play-your-first-game) ? [Deployment](#where-to-play)
+
+**Install with your coding agent**
 
 ```text
-Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest, verify it against SHA256SUMS.txt and extract it into a new folder. Read skills/geppetto-studio/SKILL.md, run the bundled launcher with the doctor command, then launch Studio and guide me through my first game.
+Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest, verify it against SHA256SUMS.txt and extract it into a new folder. Read skills/geppetto-studio/SKILL.md. Check the launcher version against the release and run doctor. Follow the first-run welcome instructions in this conversation. Leave sharing off and ask before changing my agent settings.
 ```
 
-Geppetto Studio is for people who want to make games with an AI coding agent, especially those using smaller models or a limited token budget. You describe an idea, your agent builds a playable version and you try it. Tell your agent what felt great, what felt awkward and what you want to try next. The goal is simple. **More fun, more quickly.**
+## Try a game idea
 
-Studio is **agent-first**. Your agent drives a toolkit that handles rendering, procedural worlds, controls, audio and packaging. That leaves more of the conversation for game design. If steering a boat feels too abrupt, ask your agent to soften the turns, keep the course the same and give you both versions to compare.
+| Village hearth | Canyon race |
+| --- | --- |
+| ![Firelight on a timber ceiling and tavern table](gallery/hearth.jpg) | ![Two cars at the first gate of a canyon race](gallery/race.jpg) |
+| A fire animates inside a village house. | Follow the gates and beat a rival. |
+| ![A captain on the quay beside a moored ship](gallery/dock.jpg) | ![A ship approaching port with a touch stick and compass](gallery/touch.jpg) |
+| Walk ashore and trade goods. | Sail with arrows or a touch stick. |
+
+Copy one request into your coding agent.
+
+```text
+Build a sunset trading voyage called Copper Wind between Amber Bay, Cape Rose and Saffron Quay. Let me walk ashore, trade Spices and Tea and sail to the next harbor.
+```
+
+```text
+Keep the route and seed. Make the waves smaller and show me both versions side by side.
+```
+
+```text
+Create a two-lap canyon race with checkpoint gates, keyboard steering and touch controls.
+```
+
+```text
+Make a village quest. Have Orla give me an ember, solve a three-lantern puzzle, beat a two-hit sentinel and find the bell.
+```
+
+[See how these screenshots were captured](gallery/README.md). For a small editable project use [game.json](portable/README.md#start-with-a-description). The toolkit fills in omitted settings.
+
+## Where to play
+
+```text
+Idea -> game.json -> validate -> test -> export-tested -> verify -> play
+```
+
+Players need a WebGPU browser. Studio runs on the authoring computer. No particular domain, account or online service is required.
+
+| Destination | Setup and access | Update or roll back |
+| --- | --- | --- |
+| [Local preview](portable/README.md#start-with-a-description) | Studio on this computer, loopback only | Select another build or restore the previous description |
+| [Offline transfer](portable/README.md#keep-the-tested-files) | Extract the entire trusted ZIP on the player's computer and open index.html | Keep separate folders for each version |
+| [Private LAN](portable/README.md#publish-a-preview-on-a-private-lan) | Optional trusted HTTPS host, reachable devices on the network, no login | Verify the chosen snapshot, retain the previous link |
+| [Static web](portable/README.md#keep-the-tested-files) | Upload the extracted files to an isolated HTTPS site. Access follows host policy | Publish a new folder and keep the prior URL |
+
+Ask your agent for the destination you want.
+
+- **Local** `Open my tested game locally and explain the controls.`
+- **Offline** `Export the exact build I tested and verify the extracted ZIP offline.`
+- **LAN** `Check my private hosting prerequisites. Show me the access scope before changing anything.`
+- **Web** `Prepare the tested files for an HTTPS subfolder. Check relative paths and wait for my approval before upload.`
+
+If the player stays blank, check the browser's WebGPU support, HTTPS trust and that every file was copied. Keep the launcher address private.
 
 ## Sailing and trading
 

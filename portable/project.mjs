@@ -1,6 +1,6 @@
 import {readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
-import {join,resolve} from 'node:path';
+import {join,resolve,dirname} from 'node:path';
 import {sketchTools} from '../assets/sketch.js';
 import {listen,readGame} from './server.mjs';
 import {zipSync} from 'fflate';
@@ -70,13 +70,36 @@ export function build(folder){
 }
 // Hash sorted relative names and exact bytes, independent of ZIP metadata.
 export function payloadDigest(directory){
+  return digestFiles(readGame(directory));
+}
+function digestFiles(files){
   const hash=createHash('sha256');
-  const files=readGame(directory);
   for(const name of Object.keys(files).sort()){
     const bytes=files[name];
     hash.update(JSON.stringify([name,bytes.length])+'\n').update(bytes);
   }
   return hash.digest('hex');
+}
+
+export function editable(folder,destination){
+  const config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
+  if(config.version!==version||config.source!=='game.json')throw Error('Use a matching pinned description project');
+  const source=projectEntry(folder,config);
+  delete config.source;
+  init(destination,config.template);
+  writeFileSync(join(destination,'studio.json'),JSON.stringify(config,null,2)+'\n');
+  writeFileSync(join(destination,'entry.js'),source);
+  return {folder:resolve(destination),gameId:config.gameId};
+}
+
+// Archive the same snapshot we check, even if the directory changes later.
+export function exportTested(directory,destination){
+  const receipt=JSON.parse(readFileSync(join(dirname(resolve(directory)),'tested.json'),'utf8'));
+  const files=readGame(directory);
+  if(receipt.ready!==true||receipt.payloadSHA256!==digestFiles(files))
+    throw Error('Build differs from the tested files. Test a fresh build.');
+  writeFileSync(destination,zipSync(files),{flag:'wx'});
+  return {destination:resolve(destination),payloadSHA256:receipt.payloadSHA256};
 }
 
 export function archive(directory,destination){
@@ -87,7 +110,8 @@ export async function testGame(directory){
   const executablePath=browser();
   if(!executablePath)throw Error('Set GEPPETTO_BROWSER to Chrome or Edge.');
   const {chromium}=await import('playwright-core');
-  const routes=new Map(Object.entries(readGame(directory)).map(([name,data])=>['/'+name,{data,type:name.split('.').pop()}]));
+  const files=readGame(directory);
+  const routes=new Map(Object.entries(files).map(([name,data])=>['/'+name,{data,type:name.split('.').pop()}]));
   const {server,url}=await listen(routes);
   let app;
   try{
@@ -107,6 +131,8 @@ export async function testGame(directory){
     await page.screenshot({path:screenshot});
     errors.push(...report.errors, ...await page.evaluate(()=>window.report.errors));
     if(!report.ready||errors.length)throw Error(JSON.stringify([...new Set(errors)]));
-    return {ready:true,steps:60,screenshot};
+    const receipt={ready:true,steps:60,payloadSHA256:digestFiles(files)};
+    writeFileSync(resolve(directory,'..','tested.json'),JSON.stringify(receipt,null,2),{flag:'wx'});
+    return {...receipt,screenshot};
   }finally{server.close();await app?.close();}
 }

@@ -1,4 +1,16 @@
-# Geppetto Studio v0.51.0
+# Geppetto Studio v0.52.0
+
+## First-run welcome
+
+After verifying the desktop ZIP against the release checksums, run `doctor` and `--version` in the extracted kit. Stop on a mismatch or failed check. Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
+
+Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
+
+## Keep the tested files
+
+Run `test DIR` and copy the game directory from its successful build output. Use `export-tested BUILD_GAME_DIR FILE.zip` to archive those exact files. A local tested.json receipt records a 60-step browser smoke test. It cannot establish trust or verify the whole game. Keep the ZIP and test the intended route. Use `editable DIR NEW_DIR` to create a separate JavaScript project from game.json without changing the original.
+
+For local play use the tutorial or `preview DIR`. For transfer, extract the complete trusted ZIP and open index.html in a WebGPU browser. For static hosting use a dedicated HTTPS origin and preserve all relative paths. Keep the previous ZIP for rollback. LAN setup requires separate permission and a trusted network. No particular domain or hosted service is required.
 
 ## Start with a description
 
