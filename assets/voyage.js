@@ -1,13 +1,14 @@
 import * as T from 'three/webgpu';
 import {sailingShip,harbor} from './maritime.js';
 
-export function exchange(ports,goods,capacity=8){
+export function exchange(ports,goods,capacity=8,startingGold=100){
   for(const list of [ports,goods]){
     if(!Array.isArray(list)||list.length<2||list.length>5||new Set(list).size!==list.length||
       list.some(x=>typeof x!=='string'||!x.trim()))throw Error('Expected 2-5 distinct names');
   }
   if(!Number.isInteger(capacity)||capacity<1)throw Error('Expected positive capacity');
-  let gold=100;
+  if(!Number.isSafeInteger(startingGold)||startingGold<0)throw Error('Expected nonnegative starting gold');
+  let gold=startingGold;
   const cargo=goods.map(()=>0);
   const used=()=>cargo.reduce((a,b)=>a+b,0);
   function price(port,i){
@@ -19,7 +20,7 @@ export function exchange(ports,goods,capacity=8){
     if(!Number.isInteger(count)||count===0||used()+count>capacity||gold<cost||cargo[i]+count<0)return false;
     gold-=cost;cargo[i]+=count;return true;
   }
-  return {price,trade,used,capacity,cargo,get gold(){return gold;},reset(){cargo.fill(0);gold=100;}};
+  return {price,trade,used,capacity,cargo,get gold(){return gold;},reset(){cargo.fill(0);gold=startingGold;}};
 }
 export function inReach(point,a,b,radius){
   const x=b.x-a.x,z=b.z-a.z;
@@ -72,8 +73,8 @@ function overlay(title,action){
 }
 
 export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goods=['Tea','Linen'],
-  captain='Morgan',goal=360,flag='#892739',mood='sunset'}={}){
-  const S=window.Studio,ledger=exchange(ports,goods);
+  captain='Morgan',goal=360,flag='#892739',mood='sunset',economy={},ocean={}}={}){
+  const S=window.Studio,ledger=exchange(ports,goods,economy.capacity,economy.startingGold);
   return S.start(({scene,camera,seed})=>{
     const sea=window.Assets.make('open-ocean',seed,{swell:.035,ripples:1.25,foam:1.3,
       reflection:.85,clarity:.6,shallow:'#387580',deep:'#132d48'});
@@ -130,7 +131,7 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
       dress(sailing?next():port);
       hero.group.visible=mode==='port';ship.userData.sails(sailing);wake.visible=sailing;
       wake.userData.reset();
-      water.tune({swell:sailing?.105:.035,foam:sailing?1.95:1.3});
+      water.tune({swell:sailing?(ocean.swell??.105):.035,foam:sailing?(ocean.foam??1.95):1.3});
       speed=0;yaw=0;x=sailing?0:-4.65;z=sailing?214:38;
       if(!sailing){hero.reset();p.set(0,.04,38);}
       ui.banner.hidden=mode!=='intro';

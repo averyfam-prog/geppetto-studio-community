@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,readFileSync,writeFileSync,existsSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {init,build,payloadDigest} from './project.mjs';
+import {validate} from './author.mjs';
+import {resolveGame,gameSchema} from './description.mjs';
+import {compile,brief} from './compose.mjs';
+import {exchange} from '../assets/voyage.js';
+
+const voyage={schemaVersion:1,template:'voyage',title:'Salt Passage',ports:['Amber Bay','Cape Rose']};
+test('sparse descriptions resolve idempotently and compact briefs still compile',()=>{
+  const full=resolveGame(voyage);
+  assert.equal(full.economy.startingGold,100);
+  assert.deepEqual(full.goods,['Tea','Linen']);
+  assert.equal(gameSchema('voyage','economy').properties.capacity.default,8);
+  for(const template of ['race','voyage','skirmish','story']){
+    const sample=JSON.parse(brief(template).split('\n')[1]);
+    const resolved=resolveGame({schemaVersion:1,...sample});
+    assert.deepEqual(resolveGame(resolved),resolved);
+    assert.match(compile(sample).source,/^Studio\./);
+  }
+  assert.equal(resolveGame({schemaVersion:1,template:'race',title:'Pass'}).laps,1);
+  assert.throws(()=>compile(voyage),/goods/);
+});
+test('reject unsupported versions, unknown paths, duplicate identifiers and invalid overrides',()=>{
+  for(const [change,path] of [[{schemaVersion:2},/schemaVersion/],[{ports:undefined},/ports/],
+    [{ports:['Bay',' Bay']},/ports/],[{economy:{startingGold:'150'}},/economy.startingGold/],
+    [{economy:{capacity:0}},/economy.capacity/],[{ocean:{foem:1}},/ocean.foem.*foam/],
+    [{ocean:{foam:3}},/ocean.foam/],[{economy:{startingGold:500}},/goal/]]){
+    assert.throws(()=>resolveGame({...voyage,...change}),path);
+  }
+});
+test('edited ledger resets and enforces capacity',()=>{
+  const ledger=exchange(voyage.ports,['Tea','Silk'],1,150);
+  assert.equal(ledger.gold,150);
+  assert(ledger.trade(0,0,1));
+  assert(!ledger.trade(0,0,1));
+  ledger.reset();
+  assert.equal(ledger.gold,150);
+  assert.equal(ledger.used(),0);
+});
+test('invalid edits preserve the last build and source ownership is exclusive',t=>{
+  const root=mkdtempSync(join(tmpdir(),'game52-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const dir=join(root,'game'),file=join(dir,'game.json');
+  init(dir,'voyage',{description:true});
+  assert.deepEqual(JSON.parse(readFileSync(file)),voyage);
+  assert(!existsSync(join(dir,'entry.js')));
+  assert(validate(dir).valid);
+  const result=build(dir);
+  const index=join(result.directory,'index.html'),bytes=readFileSync(index);
+  assert.equal(result.payloadSHA256,payloadDigest(result.directory));
+  assert.deepEqual(JSON.parse(readFileSync(file)),voyage);
+  writeFileSync(file,JSON.stringify(resolveGame(voyage)));
+  assert.equal(build(dir).payloadSHA256,result.payloadSHA256);
+  writeFileSync(file,'{');
+  assert.match(validate(dir).errors.join(' '),/game.json/);
+  assert.throws(()=>build(dir),/game.json/);
+  assert.deepEqual(readFileSync(index),bytes);
+  writeFileSync(file,JSON.stringify(voyage));
+  writeFileSync(join(dir,'entry.js'),'throw Error()');
+  assert.throws(()=>build(dir),/entry.js/);
+  const legacy=join(root,'legacy');
+  init(legacy,'race');
+  assert(validate(legacy).valid);
+  assert(!existsSync(join(legacy,'game.json')));
+  writeFileSync(join(legacy,'game.json'),'{}');
+  assert(!validate(legacy).valid);
+});

@@ -1,6 +1,34 @@
 # Geppetto Studio v0.51.0
 
-## Sailing and trading
+## Start with a description
+
+Run `init salt voyage --description` in a new folder using the Studio launcher. Open `salt/game.json`.
+
+```json
+{
+  "schemaVersion": 1,
+  "template": "voyage",
+  "title": "Salt Passage",
+  "ports": ["Amber Bay", "Cape Rose"]
+}
+```
+
+Leave out settings you like. To start with 150 gold, add `"economy": {"startingGold": 150}` after a comma. For calmer seas add `"ocean": {"foam": 0.25, "swell": 0.025}`. Water settings apply while sailing. The harbor keeps its sheltered water. Restart resets cargo and restores the selected amount of gold.
+
+1. Use `schema voyage economy` for just the trading options. Use `describe salt` for the original data or `describe salt --expanded` for resolved settings. The connected read-only tools are `studio_schema` and `studio_describe`.
+2. Run `validate salt`, then `test salt` and `preview salt`. Walk with arrows, press T to trade and Space to board or land. R restarts.
+3. Run `export salt salt.zip` for a fresh offline build. Each description build records a SHA-256 digest of its playable files in build.json. Keep the tested build directory for comparison.
+
+| Template | Required beyond schemaVersion, template and title | Optional settings |
+| --- | --- | --- |
+| voyage | 2 to 5 distinct ports | goods, captain, goal, flag, mood, economy, ocean |
+| story | 1 to 8 steps | village, ending |
+| race | None | theme, layout, laps |
+| skirmish | None | difficulty, mood, range, angle |
+
+Use UTF-8 JSON up to 64 KiB. Supplied fields override template defaults individually. Lists replace the entire list. Remove a field to restore its default. Rebuild after edits. Studio preserves your sparse file and keeps previous builds if validation fails. Keep the toolkit pin, template, source and game ID in studio.json. A description project has no entry.js. Existing JavaScript projects and the brief workflow below continue to use entry.js.
+
+## Sailing and trading with JavaScript
 
 Use `brief voyage` then `compose NEW_DIR FILE.json` for sailing, harbor exploration or merchant games. One short JSON object sets the title, two to five port names, goods, captain, gold target, mood and flag color. The starter handles a walkable village, ship controls, a compass, trade, arrival and restart. Edit entry.js to change the rules. For custom worlds see assets/WATER.md.
 

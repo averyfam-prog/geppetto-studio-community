@@ -1,5 +1,5 @@
 import {readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {sketchTools} from '../assets/sketch.js';
 import {listen,readGame} from './server.mjs';
@@ -7,14 +7,17 @@ import {zipSync} from 'fflate';
 import {root,version,browser} from './config.mjs';
 import {pack,catalog,select} from '../assets/library.js';
 
+import {starter,projectEntry} from './description.mjs';
 import {campaignFiles,initCampaign} from './campaign.mjs';
 
 export const templates={voyage:'assets/examples/voyage.js',story:'assets/examples/story.js',race:'assets/examples/race.js',skirmish:'assets/examples/skirmish.js',quest:'assets/examples/quest.js',journey:'journey.json',campaign:'campaign.json',adventure:'games/bridge-keeper/entry.js',playground:'assets/examples/playground.js',characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
   world:'assets/examples/world.js',wrenlow:'games/wrenlow-in-the-vale/entry.js'};
-export function init(folder,template='village'){
+export function init(folder,template='village',{description=false}={}){
   if(!Object.hasOwn(templates,template))throw Error('Choose '+Object.keys(templates).join(', '));
+  const game=description?starter(template):null;
   mkdirSync(folder);
-  if(template==='journey'){
+  if(game)writeFileSync(join(folder,'game.json'),JSON.stringify(game,null,2)+'\n',{flag:'wx'});
+  else if(template==='journey'){
     writeFileSync(join(folder,'entry.js'),'// Optional shared JavaScript\n');
     writeFileSync(join(folder,'campaign.json'),JSON.stringify({id:'game-'+randomUUID(),start:'study',zones:[{id:'study',chapter:'study',seed:1}]}));
     writeFileSync(join(folder,'journey.json'),JSON.stringify({title:'Study',cloak:'#dd9944',start:'study',zones:[
@@ -27,6 +30,7 @@ export function init(folder,template='village'){
   }else copyFileSync(join(root,templates[template]),join(folder,'entry.js'));
   if(template==='adventure')for(const file of ['focus.json','playtest.json'])copyFileSync(join(root,'games/bridge-keeper',file),join(folder,file));
   const project=template==='adventure'?JSON.parse(readFileSync(join(root,'games/bridge-keeper/studio.json'),'utf8')):{version,template,...(template==='playground'?{name:'Physics Playground',description:'Test structural collapse, fire, water and throwable debris.',controls:'WASD or stick to walk. Select equipment and tap a target.'}:{}),...(template==='wrenlow'?{name:'Wrenlow-in-the-Vale',description:'Explore a mountain village.',controls:'W/S to walk, A/D to turn, Q/E to sidestep. Drag to look.'}:{}),mode:template==='drive'?'drive':'world',assets:[],music:template==='wrenlow'?'ambient':null};
+  if(game)Object.assign(project,{source:'game.json',gameId:randomUUID()});
   // The example manifest is a pinned source. Only the newly created copy
   // uses the running toolkit, just like the other templates.
   if(template==='adventure')project.version=version;
@@ -38,6 +42,7 @@ export function init(folder,template='village'){
   writeFileSync(join(folder,'studio.json'),JSON.stringify(project,null,2)+'\n',{flag:'wx'});
   writeFileSync(join(folder,'README.md'),[
     '# Studio '+version+' / '+template,'',
+    game?'Edit game.json. Run describe PROJECT --expanded to see defaults.':
     ['skirmish','race','story'].includes(template)?'Edit the options in entry.js. See assets/DRIVE.md or assets/VILLAGE.md.':['wrenlow','adventure'].includes(template)?'Playable example by Geppetto.':'Component study. Add your own rules and controls in entry.js.',
     template==='journey'?'Edit journey.json. See assets/JOURNEY.md.':'Edit studio.json for music and extra asset IDs. Preserve the toolkit version.',
     'From the extracted kit run ./studio test PROJECT (Windows .\\studio.cmd test PROJECT) with this directory as PROJECT.',
@@ -52,16 +57,28 @@ export function build(folder){
   const items=catalog();
   const ids=new Set(['alpine-lake','forest-pond','mountain-stream',...config.assets]);
   const campaign=['campaign','journey'].includes(config.template)?campaignFiles(folder,config.template==='journey'):null;
-  const entry=readFileSync(join(folder,'entry.js'),'utf8')+(campaign?.bootstrap??'');
+  const entry=projectEntry(folder,config)+(campaign?.bootstrap??'');
   const builds=resolve(folder,'builds');
   mkdirSync(builds,{recursive:true});
   const out=mkdtempSync(join(builds,'run-'));
   const directory=join(out,'game');
   const report=pack([...ids].map(id=>select(items,id)),entry,directory,{world:true,drive:config.mode==='drive',music:config.music,defaults:config.defaults,zoneSources:Object.values(campaign?.scripts??{})});
   if(campaign)for(const [name,data] of Object.entries(campaign.scripts))writeFileSync(join(directory,name),data);
+  if(config.source==='game.json')report.payloadSHA256=payloadDigest(directory);
   writeFileSync(join(out,'build.json'),JSON.stringify(report,null,2));
   return {...report,directory};
 }
+// Hash sorted relative names and exact bytes, independent of ZIP metadata.
+export function payloadDigest(directory){
+  const hash=createHash('sha256');
+  const files=readGame(directory);
+  for(const name of Object.keys(files).sort()){
+    const bytes=files[name];
+    hash.update(JSON.stringify([name,bytes.length])+'\n').update(bytes);
+  }
+  return hash.digest('hex');
+}
+
 export function archive(directory,destination){
   writeFileSync(destination,zipSync(readGame(directory)),{flag:'wx'});
   return {destination:resolve(destination)};

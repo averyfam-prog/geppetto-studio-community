@@ -38,3 +38,29 @@ test('read-only MCP session with cited retrieval',async t=>{
     assert((await client.callTool({name:'abrain_read',arguments:{id}})).isError);
   }
 });
+
+test('MCP exposes the installed description templates and reads a sparse project',async t=>{
+  const {init}=await import('./project.mjs');
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const root=mkdtempSync(join(tmpdir(),'studio-description-'));
+  const dir=join(root,'test');
+  init(dir,'voyage',{description:true});
+  const client=new Client({name:'description-tests',version:'1.0.0'});
+  t.after(async()=>{await client.close();rmSync(root,{recursive:true,force:true});});
+  await client.connect(new StdioClientTransport(connection(dir).mcpServers.geppetto));
+  async function call(name,args={}){
+    const response=await client.callTool({name,arguments:args});
+    assert(!response.isError,response.content[0].text);
+    return JSON.parse(response.content[0].text);
+  }
+  const tools=(await client.listTools()).tools;
+  const info=await call('studio_info');
+  for(const name of ['studio_brief','studio_schema'])
+    assert.deepEqual(tools.find(tool=>tool.name===name).inputSchema.properties.template.enum,info.descriptionTemplates);
+  assert.equal((await call('studio_schema',{template:'voyage',field:'economy.capacity'})).default,8);
+  assert.equal((await call('studio_describe')).economy,undefined);
+  assert.equal((await call('studio_describe',{expanded:true})).economy.startingGold,100);
+  assert((await call('studio_validate')).valid);
+});

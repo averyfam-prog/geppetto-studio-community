@@ -1,7 +1,7 @@
 import {chromium} from 'playwright-core';
 import {browser} from './config.mjs';
 import {init,build} from './project.mjs';
-import {mkdtempSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
@@ -11,7 +11,20 @@ const app=await chromium.launch({executablePath:browser(),chromiumSandbox:true})
 try{
   for(const name of ['story','race','skirmish']){
     const folder=join(out,name);
-    init(folder,name);
+    const description=process.argv.includes('--description');
+    init(folder,name,{description});
+    if(description){
+      const file=join(folder,'game.json');
+      const game=JSON.parse(readFileSync(file,'utf8'));
+      if(name==='race')Object.assign(game,{laps:2,theme:'mesa'});
+      if(name==='story')game.steps=[
+        {kind:'talk',name:'Orla',text:['Take the ember.','Light the path.'],gives:'Ember'},
+        {kind:'lights',name:'Lanterns',pattern:'000',needs:'Ember'},
+        {kind:'duel',name:'Sentinel',hits:2},
+        {kind:'find',name:'Bell'}
+      ];
+      writeFileSync(file,JSON.stringify(game,null,2));
+    }
     const {directory}=build(folder);
     const mobile=name==='skirmish';
     const p=await app.newPage({offline:true,hasTouch:mobile,viewport:mobile?{width:390,height:844}:{width:1280,height:720}});
@@ -25,6 +38,7 @@ try{
     let s=await step(3);
     await shot(name);
     if(name==='race'){
+      if(description)assert.match(await p.locator('body').innerText(),/Lap 1\/2/);
       await p.keyboard.down('ArrowUp');await press('ArrowRight',22);s=await step(180);await p.keyboard.up('ArrowUp');
       assert.ok(s.gates>0&&s.speed>0);
       assert.equal((await press('KeyR')).gates,0);

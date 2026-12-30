@@ -45,7 +45,9 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 
 ## Short projects
 
-## Sailing and trading
+Use `init DIR TEMPLATE --description` for voyage, story, race or skirmish. Edit only game.json, leaving defaults out. Ask `schema TEMPLATE FIELD` or studio_schema for one setting. Check `describe DIR --expanded` or studio_describe, then validate and test. If cached tool choices differ from studio_info.descriptionTemplates, reconnect and use the CLI meanwhile.
+
+## Sailing and trading with JavaScript
 
 Use `brief voyage` then `compose NEW_DIR FILE.json` for sailing, harbor exploration or merchant games. One short JSON object sets the title, two to five port names, goods, captain, gold target, mood and flag color. The starter handles a walkable village, ship controls, a compass, trade, arrival and restart. Edit entry.js to change the rules. For custom worlds see assets/WATER.md.
 
