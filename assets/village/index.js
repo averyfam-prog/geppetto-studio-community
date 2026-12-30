@@ -136,7 +136,10 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
   }
   const land=landscape?countryside({seed,clearing,trees,season,relief,story,material,snowCover:story&&weather==='snow'}):null;
   if(land)group.add(land.group);
-  if(story)group.userData.storybook=true;
+  if(story){
+    group.userData.storybook=true;
+    group.userData.street={seed,rows,half,spacing,edge,roadWidth,head,roadEnd};
+  }
   const air=story?weatherLayer(group,land,chimneys,seed,weather):null;
   const height=land?.height??(()=>0),radius=land?.radius??clearing;
   const feet=story?contacts(group,people):null;

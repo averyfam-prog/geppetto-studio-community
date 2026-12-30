@@ -57,6 +57,7 @@ export function venue(scene,seed,{layout='ridge',width=13,mood='daylight',theme=
     tmp.updateMatrix();batches.get(key).list.push(tmp.matrix.clone());
   }
   if(track){
+    group.userData.studioTrack={track,height};
     const p=[],c=[],idx=[];
     function band(s,t,left,right,col,lift=.065){
       const k=p.length/3,rgb=new Color(col);

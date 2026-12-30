@@ -1,6 +1,6 @@
-import {isolateMirror} from './reflection.js';
+import {wetRoads} from './reflection.js';
 import {RenderPipeline,NeutralToneMapping,PCFShadowMap} from 'three/webgpu';
-import {wgslFn,cameraPosition,pass,reflector,screenUV,texture,positionWorld,vec4,vec3,uv,getViewPosition,uniform,smoothstep,mix} from 'three/tsl';
+import {wgslFn,cameraPosition,pass,vec4,vec3,uv,getViewPosition,uniform,smoothstep,mix} from 'three/tsl';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
 
@@ -39,25 +39,7 @@ export function createPipeline(renderer,scene,camera,tier){
     });
     return {render:()=>renderer.render(scene,camera)};
   }
-  // One low-resolution planar capture for the entire rainy street.
-  // Mobile still gets wet roughness and darkening without an extra pass.
-  const roads=[];
-  scene.traverseVisible(o=>{if(o.material?.userData.wetStreet)roads.push(o);});
-  for(const road of roads){
-    const mat=road.material;
-    const reflection=reflector({resolutionScale:tier==='ultra'?.5:.3,bounces:false});
-    isolateMirror(reflection.reflector);
-    reflection.target.rotation.x=-Math.PI/2;
-    reflection.target.position.y=.026;
-    road.userData.skipReflection=true;
-    road.add(reflection.target);
-    const patch=texture(mat.roughnessMap,positionWorld.xz.mul(.29)).b;
-    const ripple=texture(mat.normalMap,positionWorld.xz.mul(.8)).rg.sub(.5);
-    reflection.uvNode=screenUV.flipX().add(ripple.mul(.045)).clamp(.002,.998);
-    const wet=smoothstep(.26,.64,patch);
-    mat.emissiveNode=reflection.rgb.mul(wet.mul(.43).add(.055));
-    mat.addEventListener('dispose',()=>reflection.dispose());
-  }
+  wetRoads(scene,tier);
   const pipeline=new RenderPipeline(renderer);
   const world=pass(scene,camera,{samples:0});
   const color=world.getTextureNode();

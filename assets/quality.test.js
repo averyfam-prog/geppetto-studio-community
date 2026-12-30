@@ -31,3 +31,18 @@ test('phone rotation keeps perspective proportions within the pixel budget',()=>
   }
   assert.deepEqual(fitPlayerView([960,540],0,0),[960,540]);
 });
+
+test('decoration range falls only after pixels and recovers first',()=>{
+  const q=qualityPlan({mobile:true,adaptiveDetail:true});
+  for(let i=0;i<180;i++)q.sample(33);
+  assert.deepEqual(q.size,[960,540]);
+  assert.equal(q.detail,1);
+  for(let i=0;i<550;i++)q.sample(33);
+  assert.equal(q.detail,.5);
+  for(let i=0;i<500;i++)q.sample(16);
+  assert.equal(q.detail,.75);
+  assert.deepEqual(q.size,[960,540]);
+  for(let i=0;i<1100;i++)q.sample(16);
+  assert.equal(q.detail,1);
+  assert.deepEqual(q.size,[1280,720]);
+});

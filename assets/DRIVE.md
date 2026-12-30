@@ -73,3 +73,11 @@ run('evidence/build',test)
 ```
 
 Provide your own gameState and assertions. Each step takes 0 to 600 ticks and the full desired key set. Omitted keys release. The helper records checks, file hashes, seed, step inputs and pictures. Use it once per Python process. For an exact short screen use `run('evidence/build',test,width=844,height=390)`. Width alone gives 16:9. Check visible HUD text against game state at the finish and after restart.
+
+## Vehicle encounter
+
+Use init DIR skirmish. The entire entry can be Studio.vehicleCombat({difficulty:'standard'}). Difficulty supports easy, standard and challenging. Optional mood, range (30 to 160 metres) and angle (half-angle in radians) adjust the defaults. Steer and change speed after a warning. Hold Space with a clear lock. R restores both vehicles. gameState exposes hp, tankHP, range, locked, incoming, shots, hits, enemyShots and outcome (null, victory or defeat).
+
+Use init DIR race for one AI rival, gates and a finish. Studio.race({title:'Run',layout:'sprint',theme:'pine',laps:1}) accepts ridge, sprint or switchback, pine or mesa and 1 to 10 laps. Race cars can pass through each other. Use compose NEW_DIR FILE.json with template race or skirmish and title plus optional settings.
+
+Use balance DIR 42 to test held inputs, recovery, damage and HUD on a trusted skirmish project.

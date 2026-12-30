@@ -1,3 +1,4 @@
+import {artStyle,artPipeline} from './assets/looks.js';
 import {fitPlayerView,qualityPlan} from './assets/quality.js';
 import {character,player} from './assets/character.js';
 import {surfaces,relief} from './assets/environment.js';
@@ -25,8 +26,11 @@ async function start(build, options = {}) {
   const seed = Number(query.get('seed') ?? options.seed ?? window.Studio.defaults?.seed ?? 42) >>> 0;
   const mobile=matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<1100;
   const mode=options.quality??'auto';
+  const style=artStyle(options.style??window.Studio.defaults?.style);
+  report.style=style??null;
   const renderer = new T.WebGPURenderer({powerPreference: 'high-performance',
-    antialias:mode!=='mobile'&&!(mobile&&mode==='auto')});
+    // Styled games render to a single-sample scene pass. Water reads its depth.
+    antialias:!style&&mode!=='mobile'&&!(mobile&&mode==='auto')});
   if(options.shadows===true)renderer.shadowMap.enabled=true;
   await renderer.init();
   if (!renderer.backend.isWebGPUBackend) throw Error('WebGPU required');
@@ -36,7 +40,7 @@ async function start(build, options = {}) {
     timestamps:device.features.has('timestamp-query'), resolution:[1920,1080]});
   device.addEventListener('uncapturederror', e => log('device', e.error.message));
   device.lost.then(e => log('lost', e.message));
-  const quality=qualityPlan({mode,mobile,fallback:isFallbackAdapter,
+  const quality=qualityPlan({mode,mobile,adaptiveDetail:!!style,fallback:isFallbackAdapter,
     fixed:query.has('inspect')||query.has('benchmark')||!!options.replay});
   report.quality=quality.tier;
   document.body.append(renderer.domElement);
@@ -45,7 +49,7 @@ async function start(build, options = {}) {
     ? new T.OrthographicCamera(-8,8,4.5,-4.5,0.05,1000)
     : new T.PerspectiveCamera(55,16/9,0.05,1000);
   camera.position.z = 8;
-  const fit=mobile&&camera.isPerspectiveCamera&&options.controls?.preset==='player';
+  const fit=mobile&&camera.isPerspectiveCamera&&(options.controls?.preset==='player'||options.controls?.fit===true);
   function resize(){
     report.resolution=fit?fitPlayerView(quality.size,innerWidth,innerHeight):quality.size;
     if(fit&&innerWidth>0&&innerHeight>0){
@@ -74,8 +78,9 @@ async function start(build, options = {}) {
   });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
-  const pipeline=window.Studio.createPipeline?.(renderer,scene,camera,quality.tier);
-  report.storybook=!!pipeline;
+  const pipeline=style?artPipeline(renderer,scene,camera,quality.tier,style):
+    window.Studio.createPipeline?.(renderer,scene,camera,quality.tier);
+  report.storybook=!style&&!!pipeline;
   const timer = new T.GPUTimer(renderer);
   device.pushErrorScope('validation');
   await renderer.compileAsync(scene,camera);
@@ -83,7 +88,7 @@ async function start(build, options = {}) {
   if (error) throw Error(error.message);
   function draw(cpuStart, interval) {
     timer.begin();
-    if(pipeline)pipeline.render();else renderer.render(scene,camera);
+    if(pipeline)pipeline.render(sim.trace.length/60,quality.detail);else renderer.render(scene,camera);
     const timing = {cpu:performance.now()-cpuStart,interval};
     report.frames.push(timing);
     if (report.frames.length > 10000) report.frames.splice(0,1000);

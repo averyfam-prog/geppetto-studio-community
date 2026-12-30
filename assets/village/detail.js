@@ -6,7 +6,7 @@ import {craft} from './craft.js';
 // Keep coordinates local so LOD distances track each cluster, not the origin.
 export function verge({seed,edge,head,roadEnd,roadWidth,houses,material,season}){
   const rng=random(seed^0x54657272),group=new Group();
-  group.name='Street borders';
+  group.name='Street borders';group.userData.studioBorders=true;
   const greens=season==='autumn'?[0xb8812c,0xe3a436,0x958338]:[0x577331,0x8da73b,0x99ae45];
   const flowers=[0xffb532,0xffe9c4,0xd36040,0xabb3fd];
   for(const side of [-1,1])for(let z=head+2;z<roadEnd;z+=9){

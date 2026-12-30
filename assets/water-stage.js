@@ -56,6 +56,7 @@ export function makeWaterStudy(T, random, id,course,mood='natural',lights=true) 
     }`)(T.uv(),T.uniform(new T.Color(sky[0])),T.uniform(new T.Color(sky[1])),
       T.uniform(sun),T.uniform(gain),T.uniform(new T.Color(mood==='natural'?'#ffefd1':light)),T.uniform(moon?1:0));
   const dome=new T.Mesh(new T.SphereGeometry(160,64,32),backdrop);
+  dome.userData.studioSky='water';
   group.add(dome);
   const phase=random()*6.283;
   const nearest={};

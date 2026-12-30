@@ -1,4 +1,14 @@
 import './water-engine.js';
+import {sequence,lamps} from './objectives.js';
+Object.assign(window.Studio,{sequence,lamps});
+import {hud} from './hud.js';
+window.Studio.hud=hud;
+import {encounter} from './encounter.js';
+window.Studio.encounter=encounter;
+import {story} from './story.js';
+window.Studio.story=story;
+import {quest} from './quest.js';
+window.Studio.quest=quest;
 import {createPipeline} from './storybook.js';
 window.Studio.createPipeline=createPipeline;
 import {physics,combustion} from './physics.js';
