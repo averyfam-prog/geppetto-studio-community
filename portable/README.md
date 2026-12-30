@@ -1,4 +1,4 @@
-# Geppetto Studio v0.54.0
+# Geppetto Studio v0.55.0
 
 ## First-run welcome
 
@@ -33,6 +33,18 @@ Plots start at zero, two per row followed by the last house. Local properties ov
 | Race and skirmish | Layout, theme and laps, or range, angle, mood and difficulty |
 
 Use the existing JavaScript APIs for custom cameras, lighting rigs, audio, fire, NPC behavior, terrain, ship geometry, vehicle physics or HUD layouts. The field schema lists only the supported description controls.
+
+## Independent library
+
+Run `host setup NEW_DIR` in a separate, writable location outside the kit. The desktop setup copies Python, licenses and two small programs, with no model or agent. From a source checkout install Python 3.11+ separately. Use `package install FILE NEW_DIR/store` for each trusted file. On Windows you can drop a trusted .gppgame file onto Install game.cmd. Installation activates the build for anyone using this host.
+
+Start with `host start NEW_DIR/store 8095`. Open the printed loopback URL. Bookmark /play/GAME_ID/ for updates. A link under /v/ stays on one revision. The host rechecks the active pointer for each new visit and serves only verified player files and covers. Use `package rollback NEW_DIR/store ID` to restore the previous revision. Use `host status`, `host diagnose` and `host stop` with the same store. After a crash, confirm the process is gone before `host repair STORE`. To uninstall, stop the host, back up store and remove the separate host directory. There is no system service or startup registration.
+
+To run independently, open that host directory. Use `python/python.exe -I -B game_host.py serve store 8095` on Windows or `./python/bin/python3.14 -I -B game_host.py serve store 8095` on Linux or macOS. Replace the executable with your own Python when running from source. Use package_game.py install FILE store to update. All administration is local. Keep only mutually trusted games in one store since they share an origin.
+
+### Optional private HTTPS
+
+The default binds to loopback. With permission, use `host serve-lan STORE PORT CONFIG` in the foreground or `host start-lan STORE PORT CONFIG` in the background. Provide JSON fields `address` (one private IPv4 address), `clients` (a private /24 or narrower CIDR containing that address), `certificate` and `key` (absolute paths outside the store), and optionally `hostname` for a matching local DNS name. Use a certificate valid for that name or IP and trusted by players. All reachable clients in the allowed subnet can play without login. No firewall rules, DNS or trusted roots are changed. Do not forward ports. Keep a separate store for any preview.
 
 ## Portable game packages
 

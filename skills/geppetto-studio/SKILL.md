@@ -49,6 +49,10 @@ After verifying the desktop ZIP against the release checksums, run `doctor` and 
 
 Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
 
+## Host
+
+Ask before installing on a live shelf or changing network access. Use host setup NEW_DIR outside the kit, package install FILE NEW_DIR/store and host start NEW_DIR/store PORT for an approved local shelf. Keep loopback unless the user explicitly requests LAN access. See the independent library guide.
+
 ## Transfer
 
 Use test DIR, then package create BUILD_GAME_DIR FILE.gppgame playable and package verify FILE.gppgame. Preserve the tested bytes. Use editable or recipe only when the user wants to share the description. Do not publish without permission.

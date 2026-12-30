@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,writeFileSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {chromium} from 'playwright-core';
+import {browser,python,root} from './config.mjs';
+const [first,second]=process.argv.slice(2);
+const store=mkdtempSync('evidence/host-test-');
+const invoke=(name,...args)=>JSON.parse(execFileSync(python,['-I','-B',join(root,'portable',name+'.py'),...args]));
+const install=file=>invoke('package_game','install',file,store);
+const before=install(first);
+const host=(action,...args)=>invoke('game_host',action,store,...args);
+const {url}=host('start','0');
+let app;
+try{
+  console.log(store);
+  app=await chromium.launch({executablePath:browser(),chromiumSandbox:true});
+  const page=await app.newPage();
+  const play=async (link,gold)=>{
+    await page.goto(link+'?inspect&seed=42');
+    await page.waitForFunction(()=>window.report?.ready||window.report?.errors?.length,null,{timeout:15000});
+    const state=await page.evaluate(()=>{studioStep(15);return gameState;});
+    assert.equal(state.gold,gold);
+    assert.deepEqual(await page.evaluate(()=>report.errors),[]);
+    return page.url().split('?')[0];
+  };
+  await page.goto(url);
+  await page.screenshot({path:join(store,'home.png')});
+  const button=page.locator('a').first();
+  assert((await button.boundingBox()).y<680);
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:join(store,'phone.png')});
+  assert((await button.boundingBox()).y<790);
+  await page.setViewportSize({width:1280,height:720});
+  const stable=await page.locator('a').first().evaluate(a=>a.href);
+  const old=await play(stable,100);
+  const after=install(second);
+  assert.notEqual(after.current,before.current);
+  await play(stable,150);
+  await play(old,100);
+  assert.equal((await fetch(old.replace('game/index.html','source/game.json'))).status,404);
+  assert.equal((await fetch(url+'active.json')).status,404);
+  assert.equal((await fetch(url,{method:'POST'})).status,501);
+  invoke('package_game','rollback',store,before.gameId);
+  await play(stable,100);
+  const pointer=join(store,before.gameId,'active.json');
+  const original=readFileSync(pointer);
+  writeFileSync(pointer,JSON.stringify({current:'a'.repeat(64)}));
+  await play(stable,100);
+  assert(host('diagnose').errors[before.gameId]);
+  writeFileSync(pointer,original);
+  assert.equal(host('status').running,true);
+  console.log('PASS independent host, stable link, old link, rollback, failed activation');
+}finally{
+  await app?.close();
+  assert.equal(host('stop').running,false);
+}
