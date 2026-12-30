@@ -61,6 +61,8 @@ For voyage progress, use Saves at a port. Export a .gppsave before moving. Prese
 
 Use test DIR, then package create BUILD_GAME_DIR FILE.gppgame playable and package verify FILE.gppgame. Preserve the tested bytes. Use editable or recipe only when the user wants to share the description. Do not publish without permission.
 
+Offer editor DIR for human visual editing. Compare saved and draft at the same seed. Use At sea for voyage water. Save before testing, reload on external conflicts and never send the private editor link to other users.
+
 ## Small edits
 
 Use studio_get or `get DIR FIELD` for the current revision. Use `set DIR FIELD JSON REV` for one change or `patch DIR FILE REV` for a batch. Add `--preview` for a dry run. With explicit `--edit` access use studio_edit. Refresh on conflicts. Use undo or redo with the latest revision. Keep module references and local overrides intact.

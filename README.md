@@ -4,7 +4,7 @@
 
 Make procedural WebGPU games with a coding agent and play the exported games offline.
 
-[Download the latest desktop kit](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest) ? [Manual install and tutorial](#play-your-first-game) ? [Deployment](#where-to-play)
+[Download the latest desktop kit](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest) | [Manual install and tutorial](#play-your-first-game) | [Deployment](#where-to-play)
 
 **Install with your coding agent**
 
@@ -13,6 +13,10 @@ Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.c
 ```
 
 For [targeted edits](portable/README.md#edit-one-property), ask your agent to change one property, show the preview and preserve the rest of the project. Use undo to return to the previous revision.
+
+Open [the visual editor](portable/README.md#visual-editor) with `editor DIR`. Search for a property, compare the saved and draft games, and save only the changes you want.
+
+![Visual editor comparing foamy and calm water on the same sailing route](gallery/editor.png)
 
 ## Try a game idea
 

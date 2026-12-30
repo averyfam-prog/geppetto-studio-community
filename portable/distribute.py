@@ -37,7 +37,9 @@ if names - tracked:
 with ZipFile(out, "x", compression=ZIP_DEFLATED) as archive:
     for name in sorted(names):
         data = (root / name).read_bytes()
-        if any(s in data.lower() for s in (b"192.168.", b"c:\\users\\", b"begin private key", b"ghp_")):
+        # The host policy declares RFC 1918 network ranges, never a site address.
+        inspected = data.replace(b"'192.168.0.0/16'", b"''", 1) if name == 'portable/game_host.py' else data
+        if any(s in inspected.lower() for s in (b"192.168.", b"c:\\users\\", b"begin private key", b"ghp_")):
             sys.exit(f"Review local data in {name}")
         archive.writestr(name, data)
         if name == "portable/README.md":

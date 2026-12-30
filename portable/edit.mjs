@@ -81,7 +81,7 @@ function history(folder,revision){
   }
   return {revision,undo:[],redo:[]};
 }
-export function editGame(folder,request){
+export function editGame(folder,request,includeGame=false){
   const {revision,changes,history:action,preview}=editSchema.parse(request);
   const lock=join(folder,'.studio-edit.lock');
   if(!preview)writeFileSync(lock,String(process.pid),{flag:'wx'});
@@ -105,7 +105,7 @@ export function editGame(folder,request){
     const next=snapshot(folder,raw);
     const diff=(changes??[{path:'*'}]).map(({path})=>path==='*'?{before:current.input,after:next.input}:
       {path,before:at(current.input,path),after:at(next.input,path)});
-    if(preview)return {revision,preview:true,diff};
+    if(preview)return {revision,preview:true,diff,...(includeGame?{game:next.game}:{})};
     if(next.revision===revision)return {revision,diff};
     const after={revision:next.revision,undo:undo.slice(-10),redo:redo.slice(-10)};
     if(snapshot(folder).revision!==revision)throw Error('Project changed during edit');

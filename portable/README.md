@@ -1,10 +1,18 @@
-# Geppetto Studio v0.57.0
+# Geppetto Studio v0.58.0
 
 ## First-run welcome
 
 After verifying the desktop ZIP against the release checksums, run `doctor` and `--version` in the extracted kit. Stop on a mismatch or failed check. Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
 
 Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
+
+## Visual editor
+
+Run `editor DIR` for a trusted game.json project. Open the private loopback link. Search for a property or use Tab to move between controls. Adjust settings to rebuild a separate preview. The active game remains unchanged. **Compare saved** shows the last saved description alongside your draft. Voyage projects include **At sea** for a matched seed and route. Switch back to **Play** for interactive controls.
+
+Review **Pending edits** before **Save changes** or Ctrl+S. Reset removes an optional override or restores a required field. Use Undo and Redo after saving. If a file changes outside the editor, review your draft and reload. The editor never merges conflicting revisions automatically. Shared module contents, new list entries and complex story dialogue still use the JSON file. Preview rebuilds restart the scene. Your save slots remain separate.
+
+Choose **Test and export ZIP** after saving. A successful 60-step smoke test creates tested.zip next to that build. Play through the intended route before distributing the ZIP. Nothing is published automatically. Stop the editor with Ctrl+C.
 
 ## Edit one property
 
