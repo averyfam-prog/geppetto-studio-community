@@ -37,7 +37,7 @@ export function makeWaterStudy(T, random, id,course,mood='natural',lights=true) 
   }
   const backdrop=new T.MeshBasicNodeMaterial();
   backdrop.side=T.BackSide;
-  backdrop.colorNode=T.wgslFn(`
+  backdrop.colorNode=(T.dualShader??(code=>T.wgslFn(code)))(`
     fn waterSky(uv: vec2f, zenith: vec3f, horizon: vec3f, sunDir: vec3f, strength: f32,
                 glow: vec3f,night: f32) -> vec3f {
       let lat=(uv.y-0.5)*3.141593;
@@ -53,6 +53,22 @@ export function makeWaterStudy(T, random, id,course,mood='natural',lights=true) 
       let point=1.0-smoothstep(0.017,0.11,length(fract(grid)-vec2f(0.5)));
       let stars=night*point*smoothstep(0.91,1.0,rand)*smoothstep(0.0,0.21,ray.y);
       return colour+glow*light+vec3f(stars);
+    }`,`
+    vec3 waterSky(vec2 uv, vec3 zenith, vec3 horizon, vec3 sunDir, float strength,
+                vec3 glow,float night) {
+      float lat=(uv.y-0.5)*3.141593;
+      float a=uv.x*6.283185;
+      vec3 ray=vec3(-cos(a)*cos(lat),sin(lat),sin(a)*cos(lat));
+      float d=length(ray-sunDir);
+      float haze=exp(-max(0.0,ray.y)*mix(3.4,10.0,night));
+      vec3 colour=mix(zenith,horizon,haze);
+      float wisps=0.5+0.25*sin(ray.z*27.0+sin(ray.x*19.0)+ray.y*89.0)+0.25*sin(ray.y*65.0+ray.x*14.0);
+      float light=0.06*wisps*(1.0-0.96*night)+strength*(mix(0.6,0.12,night)*exp(-d*6.5)+1.0-smoothstep(0.034,0.037,d));
+      vec2 grid=uv*vec2(480.0,240.0);
+      float rand=fract(sin(dot(floor(grid),vec2(12.983,78.233)))*43758.54);
+      float point=1.0-smoothstep(0.017,0.11,length(fract(grid)-vec2(0.5)));
+      float stars=night*point*smoothstep(0.91,1.0,rand)*smoothstep(0.0,0.21,ray.y);
+      return colour+glow*light+vec3(stars);
     }`)(T.uv(),T.uniform(new T.Color(sky[0])),T.uniform(new T.Color(sky[1])),
       T.uniform(sun),T.uniform(gain),T.uniform(new T.Color(mood==='natural'?'#ffefd1':light)),T.uniform(moon?1:0));
   const dome=new T.Mesh(new T.SphereGeometry(160,64,32),backdrop);
@@ -111,7 +127,7 @@ export function makeWaterStudy(T, random, id,course,mood='natural',lights=true) 
   // Use an emissive contribution on the existing opaque draw so depth and
   // contact foam continue to see the real floor.
   if(sea && !storm && !moon){
-    bed.emissiveNode=T.wgslFn(`
+    bed.emissiveNode=(T.dualShader??(code=>T.wgslFn(code)))(`
       fn studioCaustics(pos: vec3f, t: f32, strength: f32) -> vec3f {
         let p=pos.xz*3.6+vec2f(pos.y*0.32+sin(t*0.6),t*0.53);
         let drift=sin(p.yx*1.22+t*0.78)+0.5*cos(p.xy*1.69-t*1.24);
@@ -121,6 +137,16 @@ export function makeWaterStudy(T, random, id,course,mood='natural',lights=true) 
         let under=smoothstep(0.03,0.63,-pos.y);
         let visibility=1.0-smoothstep(0.08,0.36,max(fwidth(p.x),fwidth(p.y)));
         return vec3f(0.27,0.66,0.68)*under*lines*visibility*strength;
+      }`,`
+      vec3 studioCaustics(vec3 pos, float t, float strength) {
+        vec2 p=pos.xz*3.6+vec2(pos.y*0.32+sin(t*0.6),t*0.53);
+        vec2 drift=sin(p.yx*1.22+t*0.78)+0.5*cos(p.xy*1.69-t*1.24);
+        vec2 q=p+drift*0.63;
+        float folds=cos(q.x)+cos(dot(q,vec2(-0.5,0.866)))+cos(dot(q,vec2(-0.5,-0.866)));
+        float lines=1.0-smoothstep(0.0,0.17+fwidth(folds),abs(folds+0.61));
+        float under=smoothstep(0.03,0.63,-pos.y);
+        float visibility=1.0-smoothstep(0.08,0.36,max(fwidth(p.x),fwidth(p.y)));
+        return vec3(0.27,0.66,0.68)*under*lines*visibility*strength;
       }`)(positionWorld,clock,T.uniform(gain*0.55));
   }
   group.add(new T.Mesh(shore,bed));

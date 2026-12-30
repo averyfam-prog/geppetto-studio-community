@@ -25,6 +25,8 @@ conversation, touch, combat input and restart in a WebGPU browser.
 Run `node portable/verify_renderers.mjs evidence/renderers` to build and
 start every game template offline. Check the screenshots and results.json
 in the new run directory. Each starter must select an enhanced renderer.
+Repeat with `node portable/verify_renderers.mjs evidence/gl --webgl2` to hide WebGPU and check the WebGL 2 backend, phone-sized touch controls, unavailable adapter and missing graphics message. Run `node portable/verify_styles.mjs evidence/styles-gl --webgl2` for fallback styles. These browser checks do not replace physical Android testing.
+
 This checks initial rendering. Use the gameplay checks for interaction.
 
 Run `node portable/verify_styles.mjs evidence/style-check` in a source

@@ -149,7 +149,7 @@ function status(){
     const n=win.studioTrace().inputs.length;
     const playback=window.previewTrace;
     return (playback?(n===playback.inputs.length?'Replay complete':'Replaying'):'Playing')+
-      ' · '+n+' ticks · '+(report.vendor||'WebGPU');
+      ' · '+n+' ticks · '+(report.vendor|| (report.backend==='webgl2'?'WebGL 2':'WebGPU'));
   };
   $('info').textContent='#'+selected.id+'  '+describe(game)+(comparing?'   /   #'+previous()?.id+'  '+describe(prior):'');
 }

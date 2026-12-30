@@ -93,7 +93,7 @@ export async function inspectProject(folder,overrides={}){
   const started=performance.now();
   const cfg=inspectionSettings(folder,overrides);
   const executablePath=browser();
-  if(!executablePath)throw Error('Set GEPPETTO_BROWSER to Chrome or Edge with WebGPU.');
+  if(!executablePath)throw Error('Set GEPPETTO_BROWSER to Chrome or Edge with WebGPU or WebGL 2.');
   const {chromium}=await import('playwright-core');
   const {directory}=build(folder);
   const files=readGame(directory);
@@ -108,7 +108,6 @@ export async function inspectProject(folder,overrides={}){
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
     await page.goto(url+'index.html?inspect'+(cfg.seed===undefined?'':'&seed='+cfg.seed));
-    if(!await page.evaluate(async()=>Boolean(await navigator.gpu?.requestAdapter())))throw Error('WebGPU unavailable in headless browser.');
     await page.waitForFunction(()=>window.report?.ready||window.report?.errors?.length,null,{timeout:45000});
     const run=page.evaluate(config=>{
       if(!window.report.ready)throw Error(window.report.errors[0]?.message||'Scene failed to load.');

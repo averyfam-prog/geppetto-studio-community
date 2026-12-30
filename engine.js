@@ -33,14 +33,30 @@ async function start(build, options = {}) {
     // Styled games render to a single-sample scene pass. Water reads its depth.
     antialias:style==='classic'&&mode!=='mobile'});
   renderer.shadowMap.enabled=options.shadows??(style!=='classic');
-  await renderer.init();
-  if (!renderer.backend.isWebGPUBackend) throw Error('WebGPU required');
-  const device = renderer.backend.device;
-  const {vendor, architecture, isFallbackAdapter} = device.adapterInfo;
-  Object.assign(report, {seed,vendor,architecture,isFallbackAdapter,
-    timestamps:device.features.has('timestamp-query'), resolution:[1920,1080]});
-  device.addEventListener('uncapturederror', e => log('device', e.error.message));
-  device.lost.then(e => log('lost', e.message));
+  // Three chooses WebGPU first and retries with WebGL 2 if the adapter
+  // or device is unavailable. Never require GPUDevice APIs on that path.
+  try {
+    await renderer.init();
+  } catch(cause) {
+    const message='Graphics unavailable. This game needs WebGPU or WebGL 2. Try enabling hardware acceleration, updating your browser or opening the game in Chrome.';
+    const warning=document.createElement('div');
+    warning.setAttribute('role','alert');
+    warning.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#102b30;color:white;padding:12vh 9vw;font:20px/1.6 system-ui';
+    warning.textContent=message;
+    document.body.append(warning);
+    log('graphics',message);
+    throw new Error(message,{cause});
+  }
+  const device=renderer.backend.isWebGPUBackend?renderer.backend.device:null;
+  const {vendor,architecture,isFallbackAdapter=false}=device?.adapterInfo??{};
+  Object.assign(report,{seed,vendor,architecture,isFallbackAdapter,
+    backend:device?'webgpu':'webgl2',timestamps:device?.features.has('timestamp-query')??false});
+  if(device){
+    device.addEventListener('uncapturederror', e=>log('device',e.error.message));
+    device.lost.then(e=>log('lost',e.message));
+  }else{
+    renderer.domElement.addEventListener('webglcontextlost',()=>log('lost','Graphics context lost. Reload the game to try again.'));
+  }
   const quality=qualityPlan({mode,mobile,adaptiveDetail:true,fallback:isFallbackAdapter,
     fixed:query.has('inspect')||query.has('benchmark')||!!options.replay});
   report.quality=quality.tier;
@@ -92,19 +108,19 @@ async function start(build, options = {}) {
   report.renderer=story?'storybook':report.style??'classic';
   const pipeline=story?story(renderer,scene,camera,quality.tier):
     report.style?artPipeline(renderer,scene,camera,quality.tier,report.style):null;
-  const timer = new T.GPUTimer(renderer);
-  device.pushErrorScope('validation');
+  const timer = device ? new T.GPUTimer(renderer) : null;
+  device?.pushErrorScope('validation');
   await renderer.compileAsync(scene,camera);
-  const error = await device.popErrorScope();
+  const error = await device?.popErrorScope();
   if (error) throw Error(error.message);
   function draw(cpuStart, interval) {
     report.detail=quality.detail;
-    timer.begin();
+    timer?.begin();
     if(pipeline)pipeline.render(sim.trace.length/60,quality.detail);else renderer.render(scene,camera);
     const timing = {cpu:performance.now()-cpuStart,interval};
     report.frames.push(timing);
     if (report.frames.length > 10000) report.frames.splice(0,1000);
-    timer.end().then(t => timing.gpu = t?.delta);
+    timer?.end().then(t => timing.gpu = t?.delta);
   }
   let prev;
   function frame(now) {
@@ -124,7 +140,7 @@ async function start(build, options = {}) {
     draw(start,0);
   };
   draw(performance.now(),0);
-  await device.queue.onSubmittedWorkDone();
+  await device?.queue.onSubmittedWorkDone();
   report.firstPictureMs = performance.now();
   report.ready = true;
   if (!query.has('inspect')) requestAnimationFrame(frame);

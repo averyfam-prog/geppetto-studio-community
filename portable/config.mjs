@@ -40,5 +40,5 @@ export function doctor(){
   }
   const ready=!problems.length&&Number(process.versions.node.split('.')[0])>=22&&!missing.length;
   return {version,bundled,localEmbeddings,preindexed,problems,node:process.version,ready,missing,browser:executable&&existsSync(executable)?executable:null,
-    python,advice:!ready?(bundled?'Extract the complete ZIP for this computer into a fresh folder.':'Use Node 22+ and run npm ci in the toolkit.'):'Run test on a project to verify WebGPU. Set GEPPETTO_BROWSER if needed.'};
+    python,advice:!ready?(bundled?'Extract the complete ZIP for this computer into a fresh folder.':'Use Node 22+ and run npm ci in the toolkit.'):'Run test on a project to verify graphics support. Set GEPPETTO_BROWSER if needed.'};
 }

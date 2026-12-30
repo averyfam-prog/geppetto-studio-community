@@ -6,7 +6,7 @@ export default function lightShafts(T, random, p) {
   g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const time = T.uniform(0);
-  const glow = T.wgslFn(`
+  const glow = (T.dualShader??(code=>T.wgslFn(code)))(`
     fn shaftGlow(coord: vec2f, seconds: f32, phase: f32, samples: f32, tint: vec3f) -> vec3f {
       // Approximate an oblique slice through a lit column. Integrate a
       // smooth radial profile and travelling ripples at segment midpoints.
@@ -24,12 +24,36 @@ export default function lightShafts(T, random, p) {
         light += density * (0.85 + 0.55*ripple + 0.28*streak);
       }
       return tint * (light / samples) * (1.25 - 0.8*y);
+    }`,`
+    vec3 shaftGlow(vec2 coord, float seconds, float phase, float samples, vec3 tint) {
+      // Approximate an oblique slice through a lit column. Integrate a
+      // st_smooth radial profile and travelling ripples at segment midpoints.
+      float x = coord.x * 2.0 - 1.0;
+      float y = coord.y;
+      float drift = phase + seconds * 0.85;
+      float light = 0.0;
+      for (int i = 0; i < int(samples); i++) {
+        float z = 2.0 * (float(i) + 0.5) / samples - 1.0;
+        float u = x + 0.14 * sin(3.0*y + drift + z);
+        float v = z + 0.42 * (y-0.5);
+        float density = exp(-3.8*u*u - 9.0*v*v);
+        float ripple = sin(14.0*v + 6.0*y + drift + 2.0*u);
+        float streak = sin(18.0*u + 1.4*v + drift);
+        light += density * (0.85 + 0.55*ripple + 0.28*streak);
+      }
+      return tint * (light / samples) * (1.25 - 0.8*y);
     }`);
-  const edge = T.wgslFn(`
+  const edge = (T.dualShader??(code=>T.wgslFn(code)))(`
     fn shaftEdge(coord: vec2f, feather: f32) -> f32 {
       let d = abs(coord.x - 0.5) * 2.0;
       let side = 1.0 - smoothstep(1.0 - feather, 1.0, d);
       let ends = smoothstep(0.0, 0.22, coord.y) * (1.0 - smoothstep(0.78, 1.0, coord.y));
+      return side * ends;
+    }`,`
+    float shaftEdge(vec2 coord, float feather) {
+      float d = abs(coord.x - 0.5) * 2.0;
+      float side = 1.0 - smoothstep(1.0 - feather, 1.0, d);
+      float ends = smoothstep(0.0, 0.22, coord.y) * (1.0 - smoothstep(0.78, 1.0, coord.y));
       return side * ends;
     }`);
   const tilt = p.tilt * Math.PI / 180;

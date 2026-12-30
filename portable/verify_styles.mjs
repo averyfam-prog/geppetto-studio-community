@@ -27,6 +27,7 @@ try{
     for(const style of [undefined,...Object.keys(looks)]){
       const phone=mode==='forest',quality=phone?'mobile':mode==='drive'?'ultra':'high';
       const page=await app.newPage({offline:true,hasTouch:phone,viewport:{width:960,height:540}});
+      if(process.argv.includes('--webgl2'))await page.addInitScript(()=>Object.defineProperty(navigator,'gpu',{value:undefined}));
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.goto(pathToFileURL(join(dir,'test.html')).href+'?inspect&seed=42');

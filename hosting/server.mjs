@@ -54,7 +54,7 @@ function library(playable) {
   }).join('');
   return Buffer.from(template.replace('<!--games-->',(config.comparison === true ?
     '<p><a href="/compare.html">Compare the two views</a></p>' : '')+items).replace('<!--connection-->',playable ?
-    'Open a game in a WebGPU browser. Press Alt + Left to return.' :
+    'Open a game in a browser with WebGPU or WebGL 2. Press Alt + Left to return.' :
     'Open the downloaded HTML file in Chrome or Edge to play offline. Direct browser play requires a trusted HTTPS connection.').replace('<!--fingerprint-->',issuer.fingerprint256)
     .replace('<!--certificate-->',issuer===cert?'Server certificate':'Issuing CA certificate')
     .replace('href="/studio.cer"',issuer===cert?'href="/studio.cer"':'href="/ca.cer"')

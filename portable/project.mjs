@@ -66,6 +66,7 @@ export function build(folder){
   const report=pack([...ids].map(id=>select(items,id)),entry,directory,{world:true,drive:config.mode==='drive',music:config.music,defaults:config.defaults,zoneSources:Object.values(campaign?.scripts??{})});
   if(campaign)for(const [name,data] of Object.entries(campaign.scripts))writeFileSync(join(directory,name),data);
   report.payloadSHA256=payloadDigest(directory);
+  report.graphics=['webgpu','webgl2'];
   const recipe=config.source==='game.json'?describe(folder,true,config):null;
   if(recipe&&projectEntry(folder,config)!==entry)throw Error('Project changed while building');
   const metadata={gameId:config.gameId,gameVersion:config.gameVersion??'1.0.0',
@@ -154,7 +155,6 @@ export async function testGame(directory){
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
     await page.goto(url+'index.html?inspect');
-    if(!await page.evaluate(async()=>Boolean(await navigator.gpu?.requestAdapter())))throw Error('WebGPU adapter unavailable');
     await page.waitForFunction(()=>window.report?.ready||window.report?.errors?.length,null,{timeout:60000});
     const report=await page.evaluate(()=>{
       if(window.report.ready)window.studioStep(60);

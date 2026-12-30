@@ -9,7 +9,7 @@ export default function underwaterHaze(T,random,p){
   const optics=T.uniform(new T.Vector3(1,0,p.clarity*2));
   const view=T.uniform(new T.Vector3(0,0,1));
   const plane=T.uniform(new T.Vector3(1000,0,0));
-  const shade=T.wgslFn(`
+  const shade=(T.dualShader??(code=>T.wgslFn(code)))(`
     fn studioHaze(st: vec2f, depth: f32, optics: vec3f, view: vec3f, clock: f32, phase: f32,
                   clarity: f32, strength: f32, abyss: vec3f, surface: vec3f, light: vec3f,
                   plane: vec3f) -> vec4f {
@@ -25,6 +25,22 @@ export default function underwaterHaze(T,random,p){
       let shafts=glow*strength*smoothstep(0.33,1.8,bands);
       let tint=mix(abyss,surface,0.09+glow*0.84)+light*shafts*0.48;
       return vec4f(tint,optics.x*clamp(density+shafts*0.13,0.0,1.0));
+    }`,`
+    vec4 studioHaze(vec2 st, float depth, vec3 optics, vec3 view, float clock, float phase,
+                  float clarity, float strength, vec3 abyss, vec3 surface, vec3 light,
+                  vec3 plane) {
+      float vertical=view.y+dot(st-vec2(0.5),plane.yz);
+      float distanceToSurface=plane.x/max(0.00001,vertical);
+      float range=min(optics.y+depth*optics.z,distanceToSurface);
+      float density=1.0-exp(-range/clarity);
+      float y=clamp(st.y+view.y*0.55,0.0,1.0);
+      float glow=pow(y,2.6)*view.z;
+      float x=st.x+0.28*st.y+view.x*0.45;
+      float a=x*24.0+sin(2.0*x+clock*0.43)+phase;
+      float bands=sin(a+clock)+0.51*sin(a*2.31-clock)+0.38*sin(a*4.6+clock*1.9);
+      float shafts=glow*strength*smoothstep(0.33,1.8,bands);
+      vec3 tint=mix(abyss,surface,0.09+glow*0.84)+light*shafts*0.48;
+      return vec4(tint,optics.x*clamp(density+shafts*0.13,0.0,1.0));
     }`)(T.uv(),T.viewportLinearDepth,optics,view,clock,phase,
       T.uniform(p.clarity),T.uniform(p.shafts),T.uniform(new T.Color(p.abyss)),
       T.uniform(new T.Color(p.surface)),T.uniform(new T.Color(p.light)),plane);

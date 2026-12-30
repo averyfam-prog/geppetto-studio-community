@@ -48,9 +48,13 @@ const origin=document.getElementById('origin'),gpu=document.getElementById('gpu'
 origin.textContent=location.host+' / '+(isSecureContext?(location.protocol==='https:'?'HTTPS':'Local preview'):'Secure connection required');
 try{
  if(!isSecureContext){gpu.textContent='Use the HTTPS library address.';return;}
- const adapter=await navigator.gpu?.requestAdapter();
- gpu.textContent=adapter?'WebGPU adapter available':'No WebGPU adapter. Check browser support and hardware acceleration.';
-}catch{gpu.textContent='WebGPU check failed. Try a current WebGPU browser.';}
+ let adapter;
+ try{adapter=await navigator.gpu?.requestAdapter();}catch{}
+ if(adapter){gpu.textContent='WebGPU adapter available';return;}
+ const gl=document.createElement('canvas').getContext('webgl2');
+ gpu.textContent=gl?'WebGL 2 available for compatible games':'Check hardware acceleration and WebGPU or WebGL 2 support.';
+ gl?.getExtension('WEBGL_lose_context')?.loseContext();
+}catch{gpu.textContent='Graphics check failed. Try a current browser.';}
 })();"""
 
 

@@ -32,7 +32,7 @@ export function createPipeline(renderer,scene,camera,tier){
   renderer.shadowMap.type=PCFShadowMap;
   renderer.toneMapping=NeutralToneMapping;
   renderer.toneMappingExposure=1.12;
-  if(tier==='mobile'){
+  if(tier==='mobile'||renderer.backend.isWebGLBackend){
     scene.traverse(node=>{
       if(node.isDirectionalLight&&node.castShadow)node.shadow.mapSize.set(1024,1024);
       if(node.name==='Street borders')for(const lod of node.children)lod.levels[1].distance=19;

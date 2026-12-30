@@ -3,13 +3,21 @@ export default function boatWake(T, random, p) {
   const energy=T.uniform(1);
   const mat=new T.MeshBasicNodeMaterial();
   mat.color.set(p.color);
-  mat.opacityNode=T.wgslFn(`
+  mat.opacityNode=(T.dualShader??(code=>T.wgslFn(code)))(`
     fn wakeFoam(uv: vec2f,t: f32,seed: f32,churn: f32,energy: f32) -> f32 {
       let s=uv.y;
       let y=s*60.0-t*9.0;
       let noise=sin(y+8.0*uv.x+seed)+cos(y*3.2-31.0*uv.x)+sin(77.0*uv.x+y*2.3);
       let x=abs(2.0*uv.x-1.0+0.14*noise);
       let edge=(1.0-smoothstep(0.12,0.9,x))*smoothstep(0.0,0.08,min(uv.x,1.0-uv.x));
+      return edge*energy*(1.0-smoothstep(0.2,1.0,s))*(0.41+0.55*churn*smoothstep(-0.65,0.87,noise));
+    }`,`
+    float wakeFoam(vec2 uv,float t,float seed,float churn,float energy) {
+      float s=uv.y;
+      float y=s*60.0-t*9.0;
+      float noise=sin(y+8.0*uv.x+seed)+cos(y*3.2-31.0*uv.x)+sin(77.0*uv.x+y*2.3);
+      float x=abs(2.0*uv.x-1.0+0.14*noise);
+      float edge=(1.0-smoothstep(0.12,0.9,x))*smoothstep(0.0,0.08,min(uv.x,1.0-uv.x));
       return edge*energy*(1.0-smoothstep(0.2,1.0,s))*(0.41+0.55*churn*smoothstep(-0.65,0.87,noise));
     }`)(T.uv(),clock,phase,T.uniform(p.churn),energy);
   mat.transparent=true;

@@ -58,7 +58,7 @@ export function routes(shelf){
       '">Play &#8599;</a><a download="'+g.id+'.zip" href="'+base+'offline.zip">Download ZIP</a></nav></section></article>';
   });
   const html=readFileSync(join(root,'hosting/library.html'),'utf8').replace(/<details>.*?<\/details>/s,'')
-    .replace('<!--connection-->','Open a game in a WebGPU browser. Use Back to return.')
+    .replace('<!--connection-->','Open a game in a browser with WebGPU or WebGL 2. Use Back to return.')
     .replace('<!--games-->',()=>cards.join(''));
   map.set('/',{type:'html',data:html});
   return map;
