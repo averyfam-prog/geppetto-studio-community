@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import {voyageSaves} from './saves.js';
 import {sailingShip,harbor} from './maritime.js';
 
 export function exchange(ports,goods,capacity=8,startingGold=100){
@@ -20,7 +21,13 @@ export function exchange(ports,goods,capacity=8,startingGold=100){
     if(!Number.isInteger(count)||count===0||used()+count>capacity||gold<cost||cargo[i]+count<0)return false;
     gold-=cost;cargo[i]+=count;return true;
   }
-  return {price,trade,used,capacity,cargo,get gold(){return gold;},reset(){cargo.fill(0);gold=startingGold;}};
+  return {price,trade,used,capacity,cargo,get gold(){return gold;},
+    restore(state){
+      if(!Number.isSafeInteger(state.gold)||state.gold<0||!Array.isArray(state.cargo)||state.cargo.length!==cargo.length||
+        state.cargo.some(x=>!Number.isSafeInteger(x)||x<0)||state.cargo.reduce((a,b)=>a+b,0)>capacity)
+        throw Error('Invalid balance or cargo');
+      gold=state.gold;cargo.splice(0,cargo.length,...state.cargo);
+    },reset(){cargo.fill(0);gold=startingGold;}};
 }
 export function inReach(point,a,b,radius){
   const x=b.x-a.x,z=b.z-a.z;
@@ -73,7 +80,7 @@ function overlay(title,action){
 }
 
 export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goods=['Tea','Linen'],
-  captain='Morgan',goal=360,flag='#892739',mood='sunset',economy={},ocean={}}={}){
+  captain='Morgan',goal=360,flag='#892739',mood='sunset',economy={},ocean={},saveIdentity}={}){
   const S=window.Studio,ledger=exchange(ports,goods,economy.capacity,economy.startingGold);
   return S.start(({scene,camera,seed})=>{
     const sea=window.Assets.make('open-ocean',seed,{swell:.035,ripples:1.25,foam:1.3,
@@ -120,6 +127,10 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
     const p=hero.group.position;
     let port=0,mode='intro',prev=new Set(),orders=[],x=0,z=0,yaw=0,speed=0,visited=0;
     const ui=overlay(title,cmd=>orders.push(cmd));
+    const log=saveIdentity?voyageSaves(saveIdentity,ports,goods,ledger.capacity,
+      ()=>({port:ports[port],visited,gold:ledger.gold,goods,cargo:ledger.cargo}),
+      state=>orders.push({load:state})):null;
+    const saves=log?ui.button(ui.nav,'Saves','saves'):null;
     const contact=new T.Mesh(new T.CircleGeometry(.45,24),new T.MeshBasicMaterial({
       color:0x150f20,transparent:true,opacity:.34,depthWrite:false}));
     contact.rotation.x=-Math.PI/2;scene.add(contact);
@@ -160,6 +171,7 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
     }
     setMode('intro');
     return (dt,keys,tick)=>{
+      if(log?.active())return;
       const pressed=k=>keys.has(k)&&!prev.has(k);
       if(pressed('KeyR'))orders.push('reset');
       if(pressed('Space')||pressed('Enter'))orders.push('use');
@@ -167,6 +179,10 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
       const board=()=>inReach(p,{x:0,z:30},{x:0,z:45},2.25);
       const land=()=>Math.hypot(x,z-41)<23;
       for(const cmd of orders){
+        if(cmd.load){
+          ledger.restore(cmd.load);port=ports.indexOf(cmd.load.port);visited=cmd.load.visited;setMode('port');break;
+        }
+        if(cmd==='saves'&&mode==='port'){log.open();break;}
         if(cmd==='reset'){ledger.reset();port=visited=0;setMode('port');break;}
         if(mode==='intro'){setMode('port');break;}
         if(mode==='port'&&cmd==='market'){if(ui.shop.hidden)market();else ui.shop.hidden=true;continue;}
@@ -213,6 +229,7 @@ export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goo
       ui.prompt.hidden=sailing&&!land();
       const prompt=sailing?'Disembark':board()?'Board ship':'Visit trader';
       ui.market.hidden=sailing||!board();
+      if(saves)saves.hidden=sailing;
       if(ui.prompt.textContent!==prompt)ui.prompt.textContent=prompt;
       const target=ports[next()],progress=ledger.gold>=goal?'Fortune made!':ledger.gold+' / '+goal+' gold';
       const status=sailing?'Sail to '+target+'   \u00b7   '+Math.round(Math.hypot(x,z-41))+' m':

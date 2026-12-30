@@ -158,6 +158,8 @@ export function describe(folder,expanded=false,config=JSON.parse(readFileSync(jo
 export function projectEntry(folder,config){
   if(config.source==='game.json'){
     const {schemaVersion,template,...options}=describe(folder,true,config);
+    if(template==='voyage'&&config.gameId)
+      options.saveIdentity={gameId:config.gameId,schema:config.saveSchemaVersion??1};
     return emit(template,options).source;
   }
   if(config.source!==undefined||existsSync(join(folder,'game.json')))

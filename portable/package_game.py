@@ -202,10 +202,54 @@ def unpack(source,destination):
     return manifest
 
 
+def migrate(store,destination):
+    # Copy only validated package members. Exclude host controls, logs and secrets.
+    source=directory(Path(store))
+    dest=Path(destination)
+    check(not dest.exists() and not dest.is_symlink() and
+          not dest.resolve().is_relative_to(source.resolve()), 'Use a fresh destination outside the store')
+    check(not (source/'.host.json').exists(),'Stop the source host before migration')
+    stage=Path(tempfile.mkdtemp(dir=dest.parent))
+    games={}
+    try:
+        for game in source.iterdir():
+            if not ID.fullmatch(game.name) or not game.is_dir():
+                continue
+            directory(game)
+            pointer=json.loads(regular(game/'active.json'))
+            latest=pointer['current']
+            prior=pointer.get('previous')
+            check(DIGEST.fullmatch(latest) and (prior is None or DIGEST.fullmatch(prior)), 'Bad active revision')
+            out=stage/game.name
+            out.mkdir()
+            for folder in game.iterdir():
+                if not DIGEST.fullmatch(folder.name):
+                    continue
+                manifest=verify_installed(folder)
+                check(manifest['gameId']==game.name,'Wrong game ID')
+                target=out/folder.name
+                target.mkdir()
+                for name in manifest['files']:
+                    (target/name).parent.mkdir(exist_ok=True)
+                    (target/name).write_bytes(regular(folder/name))
+                (target/'manifest.json').write_bytes(encode(manifest))
+                verify_installed(target)
+            if prior:
+                verify_installed(out/prior)
+            activate(out,latest,prior)
+            games[game.name]=latest
+        check(games,'No installed games')
+        stage.rename(dest)
+    except Exception:
+        shutil.rmtree(stage)
+        raise
+    return {'games':games,'destination':str(dest.resolve())}
+
+
 if __name__=='__main__':
     try:
         action,*args=sys.argv[1:]
-        functions={'create':create,'install':install,'rollback':rollback,'unpack':unpack,
+        functions={'migrate':migrate,'create':create,'install':install,'rollback':rollback,'unpack':unpack,
                    'inspect':lambda path:load(path)[0], 'verify':lambda path:load(path)[0]}
         check(action in functions,'Choose create, inspect, verify, install, rollback or unpack')
         print(json.dumps(functions[action](*args)))

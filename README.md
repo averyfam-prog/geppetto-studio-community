@@ -51,6 +51,8 @@ For a local shelf independent of your agent, [set up a separate library](portabl
 
 [Connect another device](portable/README.md#connect-another-device) using an optional HTTPS address and an offline QR code. Check browser support on the receiving device before sharing a game.
 
+[Save at the harbor](portable/README.md#save-a-voyage-and-move-a-library) and carry your voyage to another browser with a .gppsave file. Keep your browser saves separate from the library backup.
+
 ## Where to play
 
 ```text

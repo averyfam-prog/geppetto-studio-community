@@ -56,7 +56,14 @@ test('packages preserve tested content, separate source and reject damaged updat
   const second=command('install',update,store);
   assert.notEqual(second.current,original.current);
   assert.equal(command('rollback',store,gameId).current,original.current);
+  const copy=join(base,'migrated');
+  writeFileSync(join(store,'private.key'),'private');
+  command('migrate',store,copy);
+  assert.throws(()=>readFileSync(join(copy,'private.key')),/ENOENT/);
+  assert.equal(command('rollback',copy,gameId).current,second.current);
+  assert.throws(()=>command('migrate',store,copy),/fresh/);
   writeFileSync(join(second.folder,'game','scene.js'),'stale');
+  assert.throws(()=>command('migrate',store,copy+'-bad'),/digest/);
   assert.throws(()=>command('rollback',store,gameId),/digest/);
   assert.equal(JSON.parse(readFileSync(join(store,gameId,'active.json'))).current,original.current);
 });

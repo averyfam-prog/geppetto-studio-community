@@ -1,7 +1,8 @@
 import './water-engine.js';
 import {harbor,sailingShip} from './maritime.js';
+import {saveSlots} from './saves.js';
 import {voyage,exchange,inReach} from './voyage.js';
-Object.assign(window.Studio,{harbor,sailingShip,voyage,exchange,inReach});
+Object.assign(window.Studio,{saveSlots,harbor,sailingShip,voyage,exchange,inReach});
 import {sequence,lamps} from './objectives.js';
 Object.assign(window.Studio,{sequence,lamps});
 import {hud} from './hud.js';

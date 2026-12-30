@@ -1,4 +1,4 @@
-# Geppetto Studio v0.56.0
+# Geppetto Studio v0.57.0
 
 ## First-run welcome
 
@@ -33,6 +33,14 @@ Plots start at zero, two per row followed by the last house. Local properties ov
 | Race and skirmish | Layout, theme and laps, or range, angle, mood and difficulty |
 
 Use the existing JavaScript APIs for custom cameras, lighting rigs, audio, fire, NPC behavior, terrain, ship geometry, vehicle physics or HUD layouts. The field schema lists only the supported description controls.
+
+## Save a voyage and move a library
+
+In a voyage created with game.json, choose **Saves** while ashore. Pick one of three local profiles and a slot. **Save** records the port, visits, gold and cargo. **Load** returns you to the pier. Restart leaves your slots intact. Restore previous swaps the two most recent values. The profile selector separates progress without providing authentication.
+
+Use **Export** to download a .gppsave file before changing device, browser, origin or file location. Select a destination profile and slot, choose the file, check the preview, select **Import into slot** and then **Load**. The game ID and save schema must match. A changed port or goods list may require the earlier revision. Stored data stays local. No automatic synchronization is enabled.
+
+Stop the standalone host. Run `package migrate STORE NEW_STORE` into a fresh directory. This verifies and copies installed revisions, covers and rollback pointers while excluding keys and host state. Keep the source store until the new library and old links are verified. Recreate network settings separately and transfer browser progress via .gppsave. This migration covers package stores only. Older catalog libraries remain separate.
 
 ## Independent library
 
