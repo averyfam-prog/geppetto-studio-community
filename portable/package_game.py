@@ -103,7 +103,7 @@ def create(directory, destination, mode='playable'):
     files['LICENSE']=regular(Path(__file__).resolve().parents[1]/'LICENSE')
     check(report['metadata'].get('gameId'),'Set a stable gameId in studio.json and retest')
     manifest={**report['metadata'],'mode':mode,'packageVersion':1,'payloadSHA256':digest,
-              'requires':['Studio at the recorded pin'] if mode=='recipe' else ['WebGPU browser'],
+              'requires':['Studio at the recorded pin'] if mode=='recipe' else ['WebGPU or WebGL 2 browser' if 'webgl2' in report.get('graphics',[]) else 'WebGPU browser'],
               'files':{k:sha(v) for k,v in files.items()}}
     validate(manifest,files)
     check(len(files)<128 and sum(map(len,files.values()))<LIMIT-131072,'Package too large')

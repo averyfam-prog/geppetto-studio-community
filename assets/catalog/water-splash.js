@@ -8,7 +8,7 @@ export default function waterSplash(T, random, p){
   foam.side=T.DoubleSide;
   foam.forceSinglePass=true;
   const ageNode=T.uniform(0), phase=T.uniform(random()*6.283);
-  const crown=T.wgslFn(`
+  const crown=(T.dualShader??(code=>T.wgslFn(code)))(`
     fn studioSplash(st: vec2f, age: f32, phase: f32, tint: vec3f) -> vec4f {
       let q=st*2.0-1.0;
       let a=atan2(q.y,q.x);
@@ -17,6 +17,15 @@ export default function waterSplash(T, random, p){
       let cells=sin(a*51.0+r*6.0+phase)*cos(r*45.0+m);
       let foam=1.0-smoothstep(0.01,0.11,abs(r-0.79)+cells*0.065);
       return vec4f(tint,foam*(1.0-age)*(1.0-age));
+    }`,`
+    vec4 studioSplash(vec2 st, float age, float phase, vec3 tint) {
+      vec2 q=st*2.0-1.0;
+      float a=atan(q.y,q.x);
+      float m=sin(13.0*a+phase+age*4.0)+0.35*cos(a*43.0+phase);
+      float r=length(q)+m*0.048;
+      float cells=sin(a*51.0+r*6.0+phase)*cos(r*45.0+m);
+      float foam=1.0-smoothstep(0.01,0.11,abs(r-0.79)+cells*0.065);
+      return vec4(tint,foam*(1.0-age)*(1.0-age));
     }`)(T.uv(),ageNode,phase,T.uniform(new T.Color(p.foam)));
   foam.colorNode=crown.rgb;
   foam.opacityNode=crown.a;

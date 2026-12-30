@@ -2,7 +2,7 @@
 
 ![A sailing ship approaches a hilltop harbor at sunset](gallery/sailing.jpg)
 
-Make procedural WebGPU games with a coding agent and play the exported games offline.
+Make procedural browser games with a coding agent and play the exported games offline.
 
 [Download the latest desktop kit](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest) | [Manual install and tutorial](#play-your-first-game) | [Deployment](#where-to-play)
 
@@ -69,7 +69,7 @@ For a local shelf independent of your agent, [set up a separate library](portabl
 Idea -> game.json -> validate -> test -> export-tested -> verify -> play
 ```
 
-Players need a WebGPU browser. Studio runs on the authoring computer. No particular domain, account or online service is required.
+Players need a browser with WebGPU or WebGL 2. Studio tries WebGPU first. If it is unavailable, the same offline game uses WebGL 2 with fewer screen effects. Older exports retain their bundled renderer. Studio runs on the authoring computer. No particular domain, account or online service is required.
 
 | Destination | Setup and access | Update or roll back |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ Ask your agent for the destination you want.
 - **LAN** `Check my private hosting prerequisites. Show me the access scope before changing anything.`
 - **Web** `Prepare the tested files for an HTTPS subfolder. Check relative paths and wait for my approval before upload.`
 
-If the player stays blank, check the browser's WebGPU support, HTTPS trust and that every file was copied. Keep the launcher address private.
+If the player stays blank, check the browser's WebGPU or WebGL 2 support, HTTPS trust and that every file was copied. Keep the launcher address private.
 
 ## Template compatibility
 
@@ -134,7 +134,7 @@ Read [START-HERE.md](START-HERE.md) or ask an MCP agent to call studio_start. Tr
 ## Play your first game
 
 1. [Download a desktop ZIP](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest). Choose Windows, macOS or Linux and x64 for Intel or AMD, arm64 for Apple silicon or other ARM64 hardware. Linux needs glibc. GitHub's automatic source archives omit the runtimes.
-2. Extract the entire ZIP into a writable folder. Double-click **studio.cmd** on Windows or run **./studio** from that folder on macOS or Linux. Keep the terminal open. Use Chrome or Edge with WebGPU.
+2. Extract the entire ZIP into a writable folder. Double-click **studio.cmd** on Windows or run **./studio** from that folder on macOS or Linux. Keep the terminal open. Use Chrome or Edge with WebGPU or WebGL 2.
 3. Choose **Start tutorial**. Set a season, soundtrack and seed for a copy of Wrenlow. Walk through the village, enter a house and save your game to the local library. No agent is required for this tutorial.
 4. Choose **Connect your agent** to configure Codex, Claude Code, Hermes, Cursor or VS Code. Review the destination before saving. Other clients can copy the manual connection. You supply your own agent and model.
 
@@ -146,7 +146,7 @@ The desktop kit includes Node.js, Python, ABrain with local embeddings, a game b
 - **Generate worlds from parameters.** The 3D library uses code to generate objects and scenery. Change the roof color of an inn, the spacing between houses or the terrain around a village.
 - **Keep creative decisions in your hands.** Start with working controls, movement and camera presets. Change any of them and define your own game rules.
 - **Repeat experiments.** A seed recreates a landscape. Project versions and separate builds make it easy to compare changes.
-- **Play offline.** Extract a game ZIP and open index.html in a WebGPU browser. Players need no server, Studio installation or AI model.
+- **Play offline.** Extract a game ZIP and open index.html in a browser with WebGPU or WebGL 2. Players need no server, Studio installation or AI model.
 
 ## Inspect a scene without a vision model
 

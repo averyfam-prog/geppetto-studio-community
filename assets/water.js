@@ -1,3 +1,4 @@
+import {dualShader} from './dual-shader.js';
 // One shared shader implementation for the catalog's horizontal water presets.
 // Lengths are in physical water units. The XZ footprint is independent of wave scale.
 import {Matrix4,Vector4} from 'three/webgpu';
@@ -6,9 +7,9 @@ import {isolateMirror} from './reflection.js';
 import {cameraPosition, cameraFar, cameraNear, linearDepth, modelWorldMatrix,
   positionLocal, positionWorld, positionView, reflector, screenUV, uniform, vec2, vec3, vec4,
   attribute, uv,
-  viewportLinearDepth, viewportSharedTexture, viewportDepthTexture, wgslFn} from 'three/tsl';
+  viewportLinearDepth, viewportSharedTexture, viewportDepthTexture} from 'three/tsl';
 
-const displace=wgslFn(`
+const displace=dualShader(`
   fn studioSwell(local: vec3f, world: vec3f, t: f32, phase: f32,
                  wind: vec2f, settings: vec3f, drift: f32) -> vec3f {
     let dir = vec2f(-wind.y,wind.x);
@@ -19,9 +20,20 @@ const displace=wgslFn(`
           + 0.30*sin(u*3.67+v*4.7+t*1.14)
           + 0.15*sin(v*8.02-u*4.18+t*2.14+phase);
     return local + vec3f(0.0,settings.x*settings.y*h,0.0);
+  }`,`
+  vec3 studioSwell(vec3 local, vec3 world, float t, float phase,
+                 vec2 wind, vec3 settings, float drift) {
+    vec2 dir = vec2(-wind.y,wind.x);
+    vec2 coord = world.xz/settings.x-wind*t*drift;
+    float u = dot(coord,wind)/settings.z;
+    float v = dot(coord,dir)/settings.z;
+    float h = 0.55*sin(u*6.283+phase-t*1.7)
+          + 0.30*sin(u*3.67+v*4.7+t*1.14)
+          + 0.15*sin(v*8.02-u*4.18+t*2.14+phase);
+    return local + vec3(0.0,settings.x*settings.y*h,0.0);
   }`);
 
-const detail=wgslFn(`
+const detail=dualShader(`
   fn studioChop(world: vec3f, eye: vec3f, t: f32, phase: f32, sampleXZ: vec2f, tangent: vec2f,
                 wind: vec2f, settings: vec3f, drift: f32, strength: f32) -> vec3f {
     let dir = vec2f(-wind.y,wind.x);
@@ -41,10 +53,30 @@ const detail=wgslFn(`
     let dv = strength*0.046*sin(q.y+q.x*0.6+warp+t)/(1.0+0.05*d);
     let n = -tangent*(slope.x+chop)-vec2f(-tangent.y,tangent.x)*(slope.y+dv);
     return normalize(vec3f(n.x,1.0,n.y));
+  }`,`
+  vec3 studioChop(vec3 world, vec3 eye, float t, float phase, vec2 sampleXZ, vec2 tangent,
+                vec2 wind, vec3 settings, float drift, float strength) {
+    vec2 dir = vec2(-wind.y,wind.x);
+    vec2 coord = sampleXZ/settings.x-wind*t*drift;
+    float u = dot(coord,wind)/settings.z;
+    float v = dot(coord,dir)/settings.z;
+    float a = cos(u*6.283+phase-t*1.7);
+    float b = cos(u*3.67+v*4.7+t*1.14);
+    float c = cos(v*8.02-u*4.18+t*2.14+phase);
+    vec2 slope = settings.y/settings.z*vec2(3.456*a+1.101*b-0.627*c,1.41*b+1.203*c);
+    float d = distance(world,eye)/(settings.x*settings.z);
+    vec2 q = vec2(u,v)*32.0;
+    float warp = 1.8*sin(q.y*0.63+q.x*0.14+t*0.57)+sin(q.x*0.48+phase-t*0.39);
+    float broad = sin(q.x+warp-t*2.23)+0.57*sin(1.7*q.x+q.y+warp+t*2.9);
+    float fine = cos(3.1*q.x-q.y+2.7*warp-t*4.8)+0.5*sin(5.3*q.x+2.1*q.y+t*4.0);
+    float chop = strength*0.055*(broad+fine*(1.0-smoothstep(2.0,14.0,d)))/(1.0+0.035*d);
+    float dv = strength*0.046*sin(q.y+q.x*0.6+warp+t)/(1.0+0.05*d);
+    vec2 n = -tangent*(slope.x+chop)-vec2(-tangent.y,tangent.x)*(slope.y+dv);
+    return normalize(vec3(n.x,1.0,n.y));
   }`);
 
 // A bounded ring buffer keeps splashes cheap. Inactive slots skip the ripple math.
-const disturb=wgslFn(`
+const disturb=dualShader(`
   fn studioDisturb(world: vec3f, normal: vec3f, t: f32, scale: f32,
                    a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> vec3f {
     let events = array<vec4f,4>(a,b,c,d);
@@ -62,11 +94,29 @@ const disturb=wgslFn(`
       }
     }
     return normalize(normal+vec3f(tilt.x,0.0,tilt.y));
+  }`,`
+  vec3 studioDisturb(vec3 world, vec3 normal, float t, float scale,
+                   vec4 a, vec4 b, vec4 c, vec4 d) {
+    vec4 events[4] = vec4[4](a,b,c,d);
+    vec2 tilt = vec2(0.0);
+    for(int i=0; i<4; i++) {
+      vec4 impulse = events[i];
+      float age = t-impulse.z;
+      if(impulse.w>0.0 && age>=0.0 && age<3.0) {
+        vec2 delta = (world.xz-impulse.xy)/scale;
+        float r = max(0.001,length(delta));
+        float front = r-age*1.45;
+        float wave = cos(30.0*front)*exp(-11.0*front*front);
+        float fade = (1.0-smoothstep(0.0,3.0,age))*smoothstep(0.0,0.07,age)/(1.0+age);
+        tilt += (delta/r)*(impulse.w*0.48*wave*fade);
+      }
+    }
+    return normalize(normal+vec3(tilt.x,0.0,tilt.y));
   }`);
 
 // Looking up through the surface. The bright cone approximates the angular
 // window into air. Beyond it the diver sees the colour of the deeper water.
-const fromBelow=wgslFn(`
+const fromBelow=dualShader(`
   fn studioWindow(world: vec3f,eye: vec3f,N: vec3f,shallow: vec3f,deep: vec3f,
                   sun: vec3f,sunlight: vec3f) -> vec4f {
     let V=normalize(world-eye);
@@ -77,9 +127,20 @@ const fromBelow=wgslFn(`
     let outer=mix(deep,shallow,0.12+0.26*cosA);
     let inner=mix(shallow,vec3f(0.73,0.94,1.0),0.58)+sunlight*glint;
     return vec4f(mix(outer,inner,opening),mix(0.95,0.47,opening));
+  }`,`
+  vec4 studioWindow(vec3 world,vec3 eye,vec3 N,vec3 shallow,vec3 deep,
+                  vec3 sun,vec3 sunlight) {
+    vec3 V=normalize(world-eye);
+    float cosA=clamp(dot(N,V),0.0,1.0);
+    float opening=smoothstep(0.625,0.71,cosA);
+    float shaft=max(0.0,dot(V,refract(-sun,N,0.751)*-1.0));
+    float glint=pow(shaft,128.0);
+    vec3 st_outer=mix(deep,shallow,0.12+0.26*cosA);
+    vec3 st_inner=mix(shallow,vec3(0.73,0.94,1.0),0.58)+sunlight*glint;
+    return vec4(mix(st_outer,st_inner,opening),mix(0.95,0.47,opening));
   }`);
 
-const illuminate=wgslFn(`
+const illuminate=dualShader(`
   fn studioWater(world: vec3f, eye: vec3f, N: vec3f, depthGap: f32, reflection: vec3f,
                  tint: vec3f, deep: vec3f, sun: vec3f, sunlight: vec3f,
                  params: vec4f, t: f32, phase: f32, scale: f32, foamWidth: f32,
@@ -114,6 +175,41 @@ const illuminate=wgslFn(`
     let shaded = mix(body*ambient,reflection,weight)+sunlight*glint;
     let opacity = clamp(1.0-0.88*transmission+weight+glint+foam,0.0,1.0);
     return vec4f(mix(shaded,vec3f(0.88,0.96,0.94)*ambient,foam),opacity);
+  }`,`
+  vec4 studioWater(vec3 world, vec3 eye, vec3 N, float depthGap, vec3 reflection,
+                 vec3 tint, vec3 deep, vec3 sun, vec3 sunlight,
+                 vec4 params, float t, float phase, float scale, float foamWidth,
+                 float waveHeight, float breakers, vec2 transport, float debugView,
+                 vec3 ambient) {
+    vec3 V = normalize(eye-world);
+    float facing = clamp(dot(V,N),0.0,1.0);
+    float fresnel = 0.04+0.96*pow(1.0-facing,4.0);
+    float path = max(depthGap,0.0)/scale;
+    float depth = path*max(0.07,V.y);
+    float transmission = exp(-path/params.x);
+    vec3 body = mix(deep,tint,exp(-(depth*1.4+path*0.36)/params.x));
+    float weight = params.y*(0.34+0.66*fresnel)*(1.0-0.36*transmission);
+    float gloss = max(dot(reflect(-V,N),sun),0.0);
+    float glint = params.w*(1.65*pow(gloss,540.0)+0.19*pow(gloss,48.0));
+    vec2 xz = world.xz/scale;
+    vec2 q = xz - transport*t;
+    float drift = sin(q.x*8.0+phase+t+sin(q.y*4.0))+cos(q.y*11.0-q.x*3.0-t*1.71);
+    float pulse = 0.74+0.26*sin(t*1.63+drift+0.83*xz.y);
+    float bank = 1.0-smoothstep(0.0,foamWidth*pulse,depth);
+    float folds = sin(q.y*16.0+drift*3.0+t*1.3)+cos(q.x*17.0+drift*2.1);
+    float grain = sin(q.x*42.0+q.y*17.0+folds*1.8)*cos(q.y*37.0+folds*2.1)
+                +0.32*sin(dot(q,vec2(93.0,47.0))+folds*4.0);
+    float crest = smoothstep(0.34,0.82,waveHeight+drift*0.085)*breakers;
+    float contrast = 1.0-smoothstep(0.012,0.065,max(fwidth(q.x),fwidth(q.y)));
+    float lace = smoothstep(-0.15,0.7,grain*contrast+drift*0.32+bank*0.33);
+    float foam = clamp(params.z*(bank+crest)*(0.1+1.04*lace),0.0,1.0);
+    if(debugView==1.0){return vec4(reflection,1.0);}
+    if(debugView==2.0){return vec4(vec3(1.0-transmission),1.0);}
+    if(debugView==3.0){return vec4(vec3(foam),1.0);}
+    if(debugView==4.0){return vec4(N*0.5+0.5,1.0);}
+    vec3 shaded = mix(body*ambient,reflection,weight)+sunlight*glint;
+    float opacity = clamp(1.0-0.88*transmission+weight+glint+foam,0.0,1.0);
+    return vec4(mix(shaded,vec3(0.88,0.96,0.94)*ambient,foam),opacity);
   }`);
 
 export function waterSurface(T, random, p, style) {

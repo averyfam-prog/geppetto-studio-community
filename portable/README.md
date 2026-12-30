@@ -1,4 +1,6 @@
-# Geppetto Studio v0.58.0
+# Geppetto Studio v0.59.0
+
+Games automatically try WebGPU and then WebGL 2. Both paths run offline with the same controls and simulation. WebGL 2 keeps lighting, animated water and shadows but skips expensive screen effects. Use built-in materials for portability. Custom WGSL-only effects still require WebGPU. Older exports keep the player they shipped with. To update, rebuild and test a copy of the project with this version.
 
 ## First-run welcome
 
@@ -72,11 +74,11 @@ Start with the private HTTPS instructions above. You can bring a certificate for
 
 For an offline setup with OpenSSL installed, `private-ca NEW_PRIVATE_DIR HOST` creates a new local authority and server certificate. Choose a restricted folder outside all stores. Keep both keys private and move ca.key to protected offline storage. Use server.crt and server.key for the host. Only ca.crt is for transfer. Never send keys, certificate folders or launcher links. Compare the CA fingerprint against the issuing computer through a separate trusted channel. Trusting a CA has device-wide consequences. Get approval on each device before manual installation. Android requires manual installation in Settings. To undo, remove that exact user-installed authority in certificate settings and stop the private host. Use offline ZIP transfer if device policy prevents trusting the certificate.
 
-Run `pair STORE CONFIG NEW_FILE.html` on the host and open the file locally. Scan the QR code on the same network. It contains the HTTPS check URL only. Verify the hostname before opening it. The page reports secure context and actual WebGPU adapter availability. No connection means check Wi-Fi isolation, address, port, host status and client subnet. For trust warnings check the clock, expected name and issuer. Do not bypass warnings. The QR code grants no authentication. Every allowed network client can browse the library.
+Run `pair STORE CONFIG NEW_FILE.html` on the host and open the file locally. Scan the QR code on the same network. It contains the HTTPS check URL only. Verify the hostname before opening it. The page reports secure context and WebGPU or WebGL 2 availability. No connection means check Wi-Fi isolation, address, port, host status and client subnet. For trust warnings check the clock, expected name and issuer. Do not bypass warnings. The QR code grants no authentication. Every allowed network client can browse the library.
 
 ## Portable game packages
 
-Use `test DIR`, then copy the returned game directory as BUILD. Run `package create BUILD game.gppgame playable`. Package creation uses the tested files and cover without rebuilding. Give a receiver the complete file. Use `package verify game.gppgame` before `package install game.gppgame STORE`. Open game/index.html inside the reported revision in a WebGPU browser. Install a new revision with the same ID to update, then `package rollback STORE ID` to switch back. Use a separate writable store, one writer at a time.
+Use `test DIR`, then copy the returned game directory as BUILD. Run `package create BUILD game.gppgame playable`. Package creation uses the tested files and cover without rebuilding. Give a receiver the complete file. Use `package verify game.gppgame` before `package install game.gppgame STORE`. Open game/index.html inside the reported revision in a browser with WebGPU or WebGL 2. Install a new revision with the same ID to update, then `package rollback STORE ID` to switch back. Use a separate writable store, one writer at a time.
 
 | Mode | Contents | Receiver |
 | --- | --- | --- |
@@ -102,7 +104,7 @@ Use the playable format for sharing. Editable and recipe packages contain flatte
 
 Run `test DIR` and copy the game directory from its successful build output. Use `export-tested BUILD_GAME_DIR FILE.zip` to archive those exact files. The shorter `export DIR FILE.zip` and `library add SHELF DIR ID` use the most recently tested build by receipt modification time. They fail without a test and exclude later edits. Use the explicit build path if you copied or restored receipts. Adding `--cover` to library add runs a fresh browser test on trusted code. A local tested.json receipt records a 60-step browser smoke test. It cannot establish trust or verify the whole game. Keep the ZIP and test the intended route. Use `editable DIR NEW_DIR` to create a separate JavaScript project from game.json without changing the original.
 
-For local play use the tutorial or `preview DIR`. For transfer, extract the complete trusted ZIP and open index.html in a WebGPU browser. For static hosting use a dedicated HTTPS origin and preserve all relative paths. Keep the previous ZIP for rollback. LAN setup requires separate permission and a trusted network. No particular domain or hosted service is required.
+For local play use the tutorial or `preview DIR`. For transfer, extract the complete trusted ZIP and open index.html in a browser with WebGPU or WebGL 2. For static hosting use a dedicated HTTPS origin and preserve all relative paths. Keep the previous ZIP for rollback. LAN setup requires separate permission and a trusted network. No particular domain or hosted service is required.
 
 ## Start with a description
 
@@ -225,7 +227,7 @@ For an existing HTTPS library running the matching hosting/server.mjs, use
 `node portable/studio.mjs publish-lan PROJECT LIBRARY` from the source checkout.
 LIBRARY is the installed directory containing catalog.json and the server.
 Open the printed HTTPS URL on the same trusted network. The browser must
-trust the library certificate for secure WebGPU play. No login is required.
+trust the library certificate for secure browser play. No login is required.
 Everyone allowed to reach the LAN library can see the published builds.
 
 This explicitly publishes a snapshot. Repeat to update the dashboard.
@@ -258,7 +260,7 @@ Restart your agent, open the Studio folder, review any trust prompt and ask the 
 
 > Read skills/geppetto-studio/SKILL.md. Use the bundled launcher to create a village study called Valley, set the season to autumn, build it and show me the result.
 
-You supply the agent and model. Studio builds offline. Play and browser tests need an existing WebGPU-capable Chrome or Edge. The commands below use **./studio**. In Windows PowerShell substitute **.\studio.cmd**. For instance run  `.\studio.cmd doctor` to verify the native builder and ABrain search.
+You supply the agent and model. Studio builds offline. Play and browser tests need Chrome or Edge with WebGPU or WebGL 2. The commands below use **./studio**. In Windows PowerShell substitute **.\studio.cmd**. For instance run  `.\studio.cmd doctor` to verify the native builder and ABrain search.
 
 ## Play first
 
@@ -266,7 +268,7 @@ Run `./studio library serve library 8090` and open the printed address in Chrome
 
 ## Inspect a game without vision
 
-Run `./studio inspect valley` on a trusted project to get a compact text report from a headless WebGPU browser. See `portable/INSPECTION.md` for named objects, routes, thresholds, timing and MCP permissions. In a source checkout the guide is beside this file.
+Run `./studio inspect valley` on a trusted project to get a compact text report from a headless browser. See `portable/INSPECTION.md` for named objects, routes, thresholds, timing and MCP permissions. In a source checkout the guide is beside this file.
 
 ## Make a game
 
@@ -281,7 +283,7 @@ Use a new folder for each project.
 
 Use a fresh folder and ZIP name. Use playground for arcade physics, throwing loose crates, craters and support collapse. See assets/ENVIRONMENT.md for limits and controls. Replace wrenlow with workshop to open the Character Workshop, or use village, world or drive for a component study. See assets/CHARACTERS.md for touch controls and character export. Edit valley/entry.js for game rules and interactions. Keep reusable assets in the toolkit. In valley/studio.json choose mode world or drive, add catalog IDs to assets, and choose music such as ambient or null. The version pins a project to this kit. Keep older kits with existing projects. To migrate, copy the project, review API changes, update the copy's version and retest.
 
-`build valley` writes a fresh builds/run-*/game folder and build.json. `test valley` also opens a temporary browser profile, checks WebGPU startup, steps 60 ticks and saves test.png beside the game. Use trusted code only. Inspect the picture, play and listen separately. Set GEPPETTO_BROWSER to an absolute Chrome or Edge executable if discovery fails. The doctor checks dependencies. Only a browser run checks the GPU.
+`build valley` writes a fresh builds/run-*/game folder and build.json. `test valley` also opens a temporary browser profile, checks graphics startup, steps 60 ticks and saves test.png beside the game. Use trusted code only. Inspect the picture, play and listen separately. Set GEPPETTO_BROWSER to an absolute Chrome or Edge executable if discovery fails. The doctor checks dependencies. Only a browser run checks the GPU.
 
 ## Connect an agent
 

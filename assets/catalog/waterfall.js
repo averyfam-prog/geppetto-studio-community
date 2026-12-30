@@ -5,7 +5,7 @@ export default function waterfall(T, random, p) {
   water.depthWrite=false;
   water.side=T.DoubleSide;
   water.forceSinglePass=true;
-  const fall=T.wgslFn(`
+  const fall=(T.dualShader??(code=>T.wgslFn(code)))(`
     fn fallingWater(uv: vec2f, time: f32, offset: f32, base: vec3f, splash: vec3f, surge: f32) -> vec4f {
       let f=sqrt(max(0.0,1.0-uv.y));
       let x=uv.x+0.009*f*sin(22.0*f+offset+time+uv.x*7.0);
@@ -18,6 +18,19 @@ export default function waterfall(T, random, p) {
       let edge=smoothstep(0.0,0.048,min(x,1.0-x));
       let mass=0.76+0.18*sin(17.0*x+offset)+surge*streak*0.47;
       return vec4f(mix(base,splash,foam),clamp(mass+0.17*lace,0.15,1.0)*edge);
+    }`,`
+    vec4 fallingWater(vec2 uv, float time, float offset, vec3 base, vec3 splash, float surge) {
+      float f=sqrt(max(0.0,1.0-uv.y));
+      float x=uv.x+0.009*f*sin(22.0*f+offset+time+uv.x*7.0);
+      float y=f*8.0-time*6.0;
+      float streak=sin(56.0*x+offset+sin(y*0.7))*0.34+cos(137.0*x+y*0.83)*0.24+
+                 sin(312.0*x+0.74*y+sin(51.0*x))*0.16+0.17*sin(y+cos(26.0*x));
+      float aeration=smoothstep(0.48,1.0,f);
+      float lace=smoothstep(0.0,0.7,streak+0.43*aeration+0.13*cos(y*2.0+x*8.0));
+      float foam=clamp(0.11+0.27*aeration+0.63*lace,0.0,1.0);
+      float edge=smoothstep(0.0,0.048,min(x,1.0-x));
+      float mass=0.76+0.18*sin(17.0*x+offset)+surge*streak*0.47;
+      return vec4(mix(base,splash,foam),clamp(mass+0.17*lace,0.15,1.0)*edge);
     }`)(T.uv(),clock,phase,T.uniform(new T.Color(p.tint)),T.uniform(new T.Color(p.froth)),T.uniform(p.surge));
   water.colorNode=fall.rgb;
   water.opacityNode=fall.a;

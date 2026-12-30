@@ -53,7 +53,7 @@ async function home(){
 function check(){
   const r=data.report;
   $('details').innerHTML='<h2>Studio check</h2><p>Your toolkit runs on this computer.</p>'+
-    [['Game builder',r.ready?'Ready':'Needs attention'],['Node.js',r.node],['ABrain',r.localEmbeddings?'Local embeddings ready':r.bundled?'Check model files':'Source checkout'],['Browser',r.browser?'Detected':'Use Chrome or Edge'],['WebGPU',navigator.gpu?'Browser API present':'Unavailable']].map(([k,v])=>'<div class="line"><b>'+k+'</b><span>'+v+'</span></div>').join('')+
+    [['Game builder',r.ready?'Ready':'Needs attention'],['Node.js',r.node],['ABrain',r.localEmbeddings?'Local embeddings ready':r.bundled?'Check model files':'Source checkout'],['Browser',r.browser?'Detected':'Use Chrome or Edge'],['Graphics',navigator.gpu?'WebGPU API present':'WebGL 2 fallback at launch']].map(([k,v])=>'<div class="line"><b>'+k+'</b><span>'+v+'</span></div>').join('')+
     '<p class="note">'+esc([...r.problems,r.advice].join(' '))+'</p><pre>'+esc(data.root)+'</pre>';
   $('modal').showModal();
 }
@@ -116,16 +116,16 @@ function preview(){
   render(steps(1)+`<section class="play"><h2>${esc(session.name)}</h2>
     <p class="tight">Click inside the game. Walk with W/S or ↑/↓ and turn with A/D or ←/→. Visit a house, then press J to check your journal.</p>
     <iframe id="player" title="Play your first game" allow="autoplay; fullscreen" src="${session.preview}"></iframe>
-    <p role="status" class="tight" id="loading">Starting WebGPU…</p>
+    <p role="status" class="tight" id="loading">Starting graphics…</p>
     <div class="actions"><button class="btn" id="publish" data-action="publish" disabled>Add to library ${arrow}</button>
     <button class="btn secondary" data-action="design">Try another build</button><button class="link" data-action="full">Full screen ↗</button></div>
     <p class="note">Each build creates a new project. You can continue editing this one in <code>projects/${session.id}</code>.</p></section>`);
-  previewTimer=setTimeout(()=>{if($('loading'))$('loading').textContent='Still loading. Check WebGPU in Chrome or Edge and try again.';},30000);
+  previewTimer=setTimeout(()=>{if($('loading'))$('loading').textContent='Still loading. Check hardware acceleration and WebGPU or WebGL 2 support and try again.';},30000);
 }
 window.addEventListener('message',e=>{
   if(!$('player')||e.source!==$('player').contentWindow||e.origin!==new URL(session.preview).origin||e.data?.type!=='studio-preview'||e.data.id!==session.id)return;
   clearTimeout(previewTimer);
-  $('loading').textContent=e.data.ready?'Game ready. When you’re happy with it, save this build to your local library.':'The game could not start. Check WebGPU in Chrome or Edge.';
+  $('loading').textContent=e.data.ready?'Game ready. When you’re happy with it, save this build to your local library.':'The game could not start. Check hardware acceleration and WebGPU or WebGL 2 support.';
   $('publish').disabled=!e.data.ready;
 });
 async function publish(){

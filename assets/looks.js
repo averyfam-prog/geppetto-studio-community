@@ -4,7 +4,7 @@ import {dressStreet,lightTrack} from './street-art.js';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
 import {BackSide,Color,MeshBasicNodeMaterial,NeutralToneMapping,RenderPipeline} from 'three/webgpu';
 import {cameraPosition,getViewPosition,mx_noise_float,pass,positionWorld,uniform,uv,
-  vec3,vec4,wgslFn} from 'three/tsl';
+  vec3,vec4,wgslFn,glslFn} from 'three/tsl';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 
 // Sun, skylight, ground bounce, horizon, zenith, windows, exposure, glow.
@@ -36,14 +36,28 @@ export function sceneStyle(scene,requested){
 
 // All screen effects share one scene pass. The sky is shaded on the dome
 // itself so it is also visible in water and never painted over foreground.
-function paintSky(mesh,name,clock,low){
+function paintSky(mesh,name,clock,low,webgl){
   const profile=looks[name];
   const sky=new MeshBasicNodeMaterial({side:BackSide,fog:false,depthWrite:false});
   const ray=positionWorld.sub(cameraPosition).normalize();
   const p=ray.mul(3.9).add(vec3(clock.mul(.019),0,0));
   const clouds=mx_noise_float(p);
   const fine=low?clouds:mx_noise_float(p.mul(3.9).add(vec3(0,0,clock.mul(.028))));
-  const shade=wgslFn(`
+  const shade=webgl?glslFn(`
+    vec3 heavens(vec3 d,float t,float base,float detail,vec3 edge,vec3 top){
+      float h=clamp(d.y,0.,1.);
+      vec3 sun=normalize(vec3(-.116,${mesh.userData.studioSky==='village'?'.451':'.159'},-1.));
+      float r=distance(d,sun);
+      float vapor=base+.32*detail-.1;
+      vec3 c=mix(edge,top,smoothstep(0.,.72,h));
+      float cloud=smoothstep(-.09,.26,vapor)*smoothstep(.015,.23,h);
+      float halo=exp(-r*6.);
+      vec2 starP=d.xy/(.12+abs(d.z))*186.;
+      float star=fract(sin(dot(floor(starP),vec2(127.1,311.7)))*43758.545);
+      float stars=step(.975,star)*(1.-smoothstep(.01,.19,length(fract(starP)-.5)));
+      ${skyCode[name].replaceAll('vec3f','vec3').replaceAll('vec2f','vec2').replace('let xy','vec2 xy').replaceAll('let ','float ')}
+      return max(c,vec3(0.));
+    }`):wgslFn(`
     fn heavens(d:vec3f,t:f32,base:f32,detail:f32,edge:vec3f,top:vec3f)->vec3f{
       let h=clamp(d.y,0.,1.);
       let sun=normalize(vec3f(-.116,${mesh.userData.studioSky==='village'?'.451':'.159'},-1.));
@@ -93,7 +107,7 @@ const skyCode={
       c+=vec3f(1.,.1,.28)*halo+stars*.48;`
 };
 
-function lightScene(scene,name,clock,low){
+function lightScene(scene,name,clock,low,webgl){
   const [key,fill,bounce,edge,,window]=looks[name];
   const streets=[],tracks=[],surfaces=[];
   let village=false;
@@ -109,7 +123,7 @@ function lightScene(scene,name,clock,low){
       o.color.setHex(fill).multiplyScalar(night?.96:1.16);
       o.groundColor.setHex(bounce).multiplyScalar(night?.76:.96);
     }
-    if(o.userData.studioSky)paintSky(o,name,clock,low);
+    if(o.userData.studioSky)paintSky(o,name,clock,low,webgl);
     if(o.userData.studioClouds)o.visible=false;
     if(o.userData.studioPanes){
       const tint=new Color();
@@ -189,8 +203,9 @@ function streetLight(name,{edge,half,spacing,rows}){
 }
 
 export function artPipeline(renderer,scene,camera,tier,name){
-  const low=tier==='mobile',clock=uniform(0);
-  const {village,street,updates}=lightScene(scene,name,clock,low);
+  const webgl=renderer.backend.isWebGLBackend;
+  const low=tier==='mobile'||webgl,clock=uniform(0);
+  const {village,street,updates}=lightScene(scene,name,clock,low,webgl);
   renderer.toneMapping=NeutralToneMapping;
   renderer.toneMappingExposure=looks[name][6];
   if(!low)wetRoads(scene,tier);
@@ -206,6 +221,12 @@ export function artPipeline(renderer,scene,camera,tier,name){
       detail.push(scale=>{o.count=Math.round(count*scale);});
     }
   });
+  if(webgl)return {render(t,scale=1){
+    clock.value=t;
+    for(const apply of detail)apply(scale);
+    for(const update of updates)update(t);
+    renderer.render(scene,camera);
+  }};
   const pipe=new RenderPipeline(renderer);
   const scenePass=pass(scene,camera,{samples:0});
   const image=scenePass.getTextureNode();

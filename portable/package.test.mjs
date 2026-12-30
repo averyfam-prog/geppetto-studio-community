@@ -31,6 +31,8 @@ test('packages preserve tested content, separate source and reject damaged updat
   const {gameId}=init(dir,'race',{description:true});
   const first=fixture(dir);
   command('create',first,archive);
+  const manifest=JSON.parse(new TextDecoder().decode(unzipSync(readFileSync(archive))['manifest.json']));
+  assert.deepEqual(manifest.requires,['WebGPU or WebGL 2 browser']);
   const original=command('install',archive,store);
   assert.equal(payloadDigest(join(original.folder,'game')),payloadDigest(first));
   assert.throws(()=>command('unpack',archive,join(base,'copy')),/no editable/);
