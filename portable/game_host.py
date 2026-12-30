@@ -35,6 +35,25 @@ a{display:inline-block;padding:10px 24px;background:#ffd68d;color:#132126;border
 </style><small>GEPPETTO STUDIO</small><h1>Game library</h1><main>"""
 
 
+DEVICE = """<!doctype html><html lang=en><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Check this device</title><style>
+body{margin:10vh auto;padding:20px;max-width:540px;font:18px/1.6 system-ui;background:#10222a;color:#f7f0dd}
+h1{font:40px Georgia}li{border-bottom:1px solid #345;padding:12px 0}a{color:#ffdc9a}
+</style><h1>Check this device</h1><ol><li>Library reached</li>
+<li id=origin>Checking connection</li><li id=gpu>Checking graphics</li></ol>
+<p><a href="/">Open library</a></p><script src="/device.js"></script></html>"""
+DEVICE_JS = """(async()=>{
+const origin=document.getElementById('origin'),gpu=document.getElementById('gpu');
+origin.textContent=location.host+' / '+(isSecureContext?(location.protocol==='https:'?'HTTPS':'Local preview'):'Secure connection required');
+try{
+ if(!isSecureContext){gpu.textContent='Use the HTTPS library address.';return;}
+ const adapter=await navigator.gpu?.requestAdapter();
+ gpu.textContent=adapter?'WebGPU adapter available':'No WebGPU adapter. Check browser support and hardware acceleration.';
+}catch{gpu.textContent='WebGPU check failed. Try a current WebGPU browser.';}
+})();"""
+
+
 def snapshot(root, key, revision):
     package.check(package.ID.fullmatch(key) and package.DIGEST.fullmatch(revision),'Bad revision')
     folder=package.directory(package.directory(root/key)/revision)
@@ -89,6 +108,10 @@ class Shelf:
             self.errors=errors
 
     def route(self,path):
+        if path=='/check':
+            return 200,TYPES['.html'],DEVICE.encode()
+        if path=='/device.js':
+            return 200,TYPES['.js'],DEVICE_JS.encode()
         parts=path.split('/')
         if path=='/' or len(parts)==4 and parts[1]=='play':
             self.refresh()
@@ -144,7 +167,9 @@ class Handler(BaseHTTPRequestHandler):
             body=b''
         else:
             self.send_header('Content-Type',kind)
-        if path=='/':
+        if path=='/check':
+            self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+        elif path=='/':
             self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'")
         else:
             self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
@@ -173,6 +198,8 @@ def network_settings(path):
     package.check(name==str(address) or (len(name)<=253 and
                   re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}',name)),
                   'Invalid host name')
+    for field in ('certificate','key'):
+        package.check(Path(config[field]).is_absolute(),'Use absolute certificate and key paths')
     tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version=ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(config['certificate'],config['key'],password='')

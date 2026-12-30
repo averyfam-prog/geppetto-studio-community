@@ -24,6 +24,8 @@ try{
     assert.deepEqual(await page.evaluate(()=>report.errors),[]);
     return page.url().split('?')[0];
   };
+  await page.goto(url+'check');
+  await page.waitForFunction(()=>document.getElementById('gpu').textContent==='WebGPU adapter available');
   await page.goto(url);
   await page.screenshot({path:join(store,'home.png')});
   const button=page.locator('a').first();

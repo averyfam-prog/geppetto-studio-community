@@ -1,4 +1,4 @@
-# Geppetto Studio v0.55.0
+# Geppetto Studio v0.56.0
 
 ## First-run welcome
 
@@ -45,6 +45,14 @@ To run independently, open that host directory. Use `python/python.exe -I -B gam
 ### Optional private HTTPS
 
 The default binds to loopback. With permission, use `host serve-lan STORE PORT CONFIG` in the foreground or `host start-lan STORE PORT CONFIG` in the background. Provide JSON fields `address` (one private IPv4 address), `clients` (a private /24 or narrower CIDR containing that address), `certificate` and `key` (absolute paths outside the store), and optionally `hostname` for a matching local DNS name. Use a certificate valid for that name or IP and trusted by players. All reachable clients in the allowed subnet can play without login. No firewall rules, DNS or trusted roots are changed. Do not forward ports. Keep a separate store for any preview.
+
+## Connect another device
+
+Start with the private HTTPS instructions above. You can bring a certificate for your own hostname and use private DNS. No particular domain is required. Keep renewal and DNS changes under your control. Run `certificate CONFIG` to check the name, matching private key, fingerprint and remaining lifetime. This local check does not establish client trust. Replace the certificate before expiry and restart the host. A change of IP may need a new certificate or a local DNS update.
+
+For an offline setup with OpenSSL installed, `private-ca NEW_PRIVATE_DIR HOST` creates a new local authority and server certificate. Choose a restricted folder outside all stores. Keep both keys private and move ca.key to protected offline storage. Use server.crt and server.key for the host. Only ca.crt is for transfer. Never send keys, certificate folders or launcher links. Compare the CA fingerprint against the issuing computer through a separate trusted channel. Trusting a CA has device-wide consequences. Get approval on each device before manual installation. Android requires manual installation in Settings. To undo, remove that exact user-installed authority in certificate settings and stop the private host. Use offline ZIP transfer if device policy prevents trusting the certificate.
+
+Run `pair STORE CONFIG NEW_FILE.html` on the host and open the file locally. Scan the QR code on the same network. It contains the HTTPS check URL only. Verify the hostname before opening it. The page reports secure context and actual WebGPU adapter availability. No connection means check Wi-Fi isolation, address, port, host status and client subnet. For trust warnings check the clock, expected name and issuer. Do not bypass warnings. The QR code grants no authentication. Every allowed network client can browse the library.
 
 ## Portable game packages
 

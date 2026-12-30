@@ -53,6 +53,8 @@ Keep the launcher running. Only relay its JSON message in this conversation afte
 
 Ask before installing on a live shelf or changing network access. Use host setup NEW_DIR outside the kit, package install FILE NEW_DIR/store and host start NEW_DIR/store PORT for an approved local shelf. Keep loopback unless the user explicitly requests LAN access. See the independent library guide.
 
+For an existing HTTPS host use certificate CONFIG then pair STORE CONFIG NEW_FILE.html. Keep the pairing file local. Never install trust roots, change DNS, create a CA, expose a host or modify a firewall without explicit consent. No domain is required.
+
 ## Transfer
 
 Use test DIR, then package create BUILD_GAME_DIR FILE.gppgame playable and package verify FILE.gppgame. Preserve the tested bytes. Use editable or recipe only when the user wants to share the description. Do not publish without permission.

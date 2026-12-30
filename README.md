@@ -49,6 +49,8 @@ Ask your agent to package the tested game as a playable .gppgame file. Choose ed
 
 For a local shelf independent of your agent, [set up a separate library](portable/README.md#independent-library), install a trusted package and bookmark its stable play link. Private HTTPS is optional.
 
+[Connect another device](portable/README.md#connect-another-device) using an optional HTTPS address and an offline QR code. Check browser support on the receiving device before sharing a game.
+
 ## Where to play
 
 ```text
