@@ -1,5 +1,5 @@
 import {createHash,randomBytes} from 'node:crypto';
-import {readFileSync,statSync,copyFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
+import {readdirSync,readFileSync,statSync,copyFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
 import {basename,resolve,join} from 'node:path';
 import {zipSync} from 'fflate';
 import {listen,readGame,zoneFiles} from './server.mjs';
@@ -66,7 +66,7 @@ export async function preview({folders,port=0,watch=true}){
   }
   function stamp(folder){
     let zones;
-    try{zones=zoneFiles(folder);}catch{return 'missing';}
+    try{zones=[...zoneFiles(folder),...readdirSync(folder).filter(n=>/^module-[a-z0-9-]+\.json$/.test(n)).sort()];}catch{return 'missing';}
     return ['entry.js','game.json','studio.json','campaign.json','journey.json','brief.json',...zones].map(name=>{
       try{const s=statSync(join(folder,name));return name+':'+s.mtimeMs+':'+s.size;}
       catch{return 'missing';}

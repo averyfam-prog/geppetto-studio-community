@@ -20,15 +20,16 @@ export function checkVersion(project){
   const pin=file&&existsSync(file)?JSON.parse(readFileSync(file,'utf8')).version:null;
   return {installed,pin,restart:installed!==version,needsMatchingKit:!!pin&&pin!==installed};
 }
-export function connection(project,inspect=false,canPlan=false){
+export function connection(project,inspect=false,canPlan=false,canEdit=false){
   const args=[join(root,'portable','studio.mjs'),'mcp'];
   if(project)args.push(realpathSync(project));
   if(project&&inspect)args.push('--inspect');
+  if(project&&canEdit)args.push('--edit');
   if(project&&canPlan)args.push('--plan');
   const env=!bundled&&process.env.GEPPETTO_PYTHON?{GEPPETTO_PYTHON:process.env.GEPPETTO_PYTHON}:{};
   return {mcpServers:{geppetto:{command:process.execPath,args,env}}};
 }
-export async function serve(project,inspect=false,canPlan=false){
+export async function serve(project,inspect=false,canPlan=false,canEdit=false){
   const server=new McpServer({name:'geppetto-studio',version:version.slice(1)});
   const query={query:z.string().trim().min(1).max(300)};
   function tool(name,description,inputSchema,fn,readOnlyHint=true){
@@ -90,6 +91,11 @@ export async function serve(project,inspect=false,canPlan=false){
         if(name==='builds'?!stat.isDirectory():!stat.isFile())throw Error('Use regular project files and directories.');
       }
     }
+    const {getGame,editGame,editSchema}=await import('./edit.mjs');
+    tool('studio_get','Read a game.json field and the current revision.',{path:z.string().optional()},
+      a=>{checkProject();return getGame(folder,a.path);});
+    if(canEdit)tool('studio_edit','Set fields in one batch, undo or redo. Preview first if needed.',
+      {request:editSchema},a=>{checkProject();return editGame(folder,a.request);},false);
     tool('studio_describe','Read validated game.json with optional defaults.',{
       expanded:z.boolean().optional()
     },a=>{checkProject();return describe(folder,a.expanded);});

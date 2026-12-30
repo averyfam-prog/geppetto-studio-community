@@ -1,10 +1,38 @@
-# Geppetto Studio v0.52.0
+# Geppetto Studio v0.53.0
 
 ## First-run welcome
 
 After verifying the desktop ZIP against the release checksums, run `doctor` and `--version` in the extracted kit. Stop on a mismatch or failed check. Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
 
 Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
+
+## Edit one property
+
+Run `get DIR economy.startingGold` for the value and revision. Use `set DIR economy.startingGold 150 REV --preview` with that revision. Omit `--preview` to commit. Values are JSON. For strings or several changes, put an array such as `[{"path":"ports.1","value":"Rose"},{"path":"ocean.foam","remove":true}]` in changes.json and run `patch DIR changes.json REV`. Use the returned revision for `undo DIR REV` or `redo DIR REV`. Studio keeps ten changes locally. If a lock remains after a crash, check that no editor is running before removing .studio-edit.lock. Keep .studio-edits.json for recovery. Back up before manual edits, which can invalidate history.
+
+A connected agent can read `studio_get`. Only `connect DIR --edit` grants `studio_edit` for validated changes to game.json. The changes array also supports a single set. Select history undo or redo instead of changes to navigate revisions.
+
+For story villages, a shared building and two lots can look like this inside `village`.
+
+```json
+{
+  "prefabs": {"tavern": {"kind":"inn","plaster":"#ffe3b5"}},
+  "plots": {"0":{"prefab":"tavern","plaster":"#74c4cf"},"1":{"prefab":"tavern"}}
+}
+```
+
+Plots start at zero, two per row followed by the last house. Local properties override shared properties, which override the generator defaults. Query `schema story village.plots.0` for supported settings. Store a value separately by replacing it with `{"$module":"inn"}` and putting the JSON value in module-inn.json beside game.json. Use lowercase letters, digits and hyphens starting with a letter. The editor only writes the root description. Edit referenced files separately. References are bounded to 32 inclusions and 256 KiB combined. Preview watches the modules. Cycles, missing files and links are rejected.
+
+### Current field coverage
+
+| Object | Editable properties |
+| --- | --- |
+| Story village | Weather, season, residents, tree count, rows, shared designs and individual plots |
+| Building | Kind, plaster, trim, roof, storeys, pitch, doorway width and furnishings |
+| Voyage | Cargo and trading, captain, flag, ports, lighting mood and offshore water |
+| Race and skirmish | Layout, theme and laps, or range, angle, mood and difficulty |
+
+Use the existing JavaScript APIs for custom cameras, lighting rigs, audio, fire, NPC behavior, terrain, ship geometry, vehicle physics or HUD layouts. The field schema lists only the supported description controls.
 
 ## Keep the tested files
 

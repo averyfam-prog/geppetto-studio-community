@@ -20,6 +20,8 @@ try{
       console.log(JSON.stringify(output,null,2));
       if(output.valid===false)process.exitCode=1;
     }
+  }else if(['get','set','patch','undo','redo'].includes(command)){
+    console.log(JSON.stringify((await import('./edit.mjs')).editCommand(command,args)));
   }else if(command==='editable'||command==='export-tested'){
     if(args.length!==2)throw Error('Use editable DIR NEW_DIR or export-tested BUILD_GAME_DIR FILE.zip');
     const {editable,exportTested}=await import('./project.mjs');
@@ -72,11 +74,11 @@ try{
     const {library}=await import('./library.mjs');
     console.log(JSON.stringify(await library(args)));
   }else if(['connect','mcp'].includes(command)){
-    const inspect=args.includes('--inspect'),canPlan=args.includes('--plan');
-    if(args.length&&(!args[0]||args[0].startsWith('--')||args.length!==1+Number(inspect)+Number(canPlan)))throw Error('Expected [DIR [--inspect] [--plan]]');
+    const inspect=args.includes('--inspect'),canPlan=args.includes('--plan'),canEdit=args.includes('--edit');
+    if(args.length&&(!args[0]||args[0].startsWith('--')||args.length!==1+Number(inspect)+Number(canPlan)+Number(canEdit)))throw Error('Expected [DIR [--inspect] [--plan] [--edit]]');
     const {connection,serve}=await import('./mcp.mjs');
-    if(command==='connect')console.log(JSON.stringify(connection(args[0],inspect,canPlan),null,2));
-    else await serve(args[0],inspect,canPlan);
+    if(command==='connect')console.log(JSON.stringify(connection(args[0],inspect,canPlan,canEdit),null,2));
+    else await serve(args[0],inspect,canPlan,canEdit);
   }else if(command==='verify-lan'){
     if(!args.length||args.length>2)throw Error('Use verify-lan LIBRARY [ID]');
     const {verifyLan}=await import('./preview.mjs');
@@ -115,6 +117,6 @@ try{
     console.log(JSON.stringify(report,null,2));
     if(!report.ready)process.exitCode=1;
   }else if(command==='--version')console.log(version);
-  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] [--agent=ID [--skip|--replay] [--live-version=VERSION --templates=CSV]] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect] [--plan]] | mcp [DIR [--inspect] [--plan]] | publish-lan PROJECT LIBRARY | verify-lan LIBRARY [ID] | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [voyage|story|race|skirmish|quest|village|drive|world|wrenlow|characters|workshop|playground|adventure|campaign|journey] | journey check|test|zone|replace|restore DIR [ARGS] | recipe [topic] | api [method] | plan DIR | validate DIR | review DIR | playtest DIR | init DIR TEMPLATE --description | schema TEMPLATE [FIELD] | describe DIR [--expanded] | brief story|race|skirmish|voyage | compose NEW_DIR FILE.json | balance DIR [SEED ...] | scenario DIR [FILE.json|RUN_ID] | specialists | specialist ID | team-setup [automatic|solo|small|full] [--scope=fix|feature|game] [--budget=lean|balanced|expanded] [--delegation=unknown|available|unavailable] [--signals=repeated-failure,regression,independent-check,visual,playability,complex] | focus DIR [topic] [--lines=N-M] [--seen=ids] [--limit=N] | build DIR | test DIR | editable DIR NEW_DIR | export-tested BUILD_GAME_DIR FILE.zip | export DIR FILE.zip');
+  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] [--agent=ID [--skip|--replay] [--live-version=VERSION --templates=CSV]] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect] [--plan] [--edit]] | mcp [DIR [--inspect] [--plan] [--edit]] | publish-lan PROJECT LIBRARY | verify-lan LIBRARY [ID] | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [voyage|story|race|skirmish|quest|village|drive|world|wrenlow|characters|workshop|playground|adventure|campaign|journey] | journey check|test|zone|replace|restore DIR [ARGS] | recipe [topic] | api [method] | plan DIR | validate DIR | review DIR | playtest DIR | init DIR TEMPLATE --description | schema TEMPLATE [FIELD] | describe DIR [--expanded] | brief story|race|skirmish|voyage | compose NEW_DIR FILE.json | balance DIR [SEED ...] | scenario DIR [FILE.json|RUN_ID] | specialists | specialist ID | team-setup [automatic|solo|small|full] [--scope=fix|feature|game] [--budget=lean|balanced|expanded] [--delegation=unknown|available|unavailable] [--signals=repeated-failure,regression,independent-check,visual,playability,complex] | focus DIR [topic] [--lines=N-M] [--seen=ids] [--limit=N] | build DIR | test DIR | get DIR [PATH] | set DIR PATH JSON REV [--preview] | patch DIR FILE REV [--preview] | undo DIR REV | redo DIR REV | editable DIR NEW_DIR | export-tested BUILD_GAME_DIR FILE.zip | export DIR FILE.zip');
   else throw Error('Unknown command. Try --help.');
 }catch(error){console.error(error.message);process.exitCode=1;}

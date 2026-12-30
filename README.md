@@ -12,6 +12,8 @@ Make procedural WebGPU games with a coding agent and play the exported games off
 Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest, verify it against SHA256SUMS.txt and extract it into a new folder. Read skills/geppetto-studio/SKILL.md. Check the launcher version against the release and run doctor. Follow the first-run welcome instructions in this conversation. Leave sharing off and ask before changing my agent settings.
 ```
 
+For [targeted edits](portable/README.md#edit-one-property), ask your agent to change one property, show the preview and preserve the rest of the project. Use undo to return to the previous revision.
+
 ## Try a game idea
 
 | Village hearth | Canyon race |

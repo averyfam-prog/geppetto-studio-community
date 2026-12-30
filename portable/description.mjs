@@ -1,6 +1,8 @@
+import {expand,readData} from './modules.mjs';
+import {styles} from '../assets/village/building.js';
 import {z} from 'zod';
 import {validateStory} from '../assets/story.js';
-import {readFileSync,lstatSync,existsSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 
 const label=z.string().trim().min(1).max(64);
@@ -43,6 +45,19 @@ function emit(template,options){
 
 const [voyage,story,race,skirmish]=compact;
 const version={schemaVersion:z.literal(1)};
+const color=z.string().regex(/^#[0-9a-f]{6}$/i);
+const building=z.strictObject({
+  kind:z.enum(styles).optional(),plaster:color.optional(),roof:color.optional(),trim:color.optional(),
+  storeys:z.int().min(1).max(2).optional(),pitch:z.number().min(.45).max(1.35).optional(),
+  door:z.number().min(1.6).max(2.5).optional(),furnished:z.boolean().optional()
+});
+const prefabId=z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).refine(id=>id!=='constructor'&&id!=='prototype');
+const village=story.shape.village.unwrap().extend({
+  rows:z.int().min(1).max(5).optional(),residents:z.int().min(0).max(30).optional(),
+  trees:z.int().min(0).max(440).optional(),
+  prefabs:z.record(prefabId,building).optional(),
+  plots:z.record(z.string().regex(/^(?:[0-9]|10)$/),building.extend({prefab:prefabId.optional()})).optional()
+});
 const registry={
   voyage:voyage.extend({...version,
     goods:voyage.shape.goods.default(['Tea','Linen']),
@@ -57,7 +72,7 @@ const registry={
       swell:z.number().min(0).max(.5).default(.105).describe('Swell at sea in world units')
     }).prefault({})
   }),
-  story:story.extend({...version,ending:words.default('Journey complete')}),
+  story:story.extend({...version,village:village.optional(),ending:words.default('Journey complete')}),
   race:race.extend({...version,layout:race.shape.layout.default('sprint'),
     theme:race.shape.theme.default('pine'),laps:race.shape.laps.default(1)}),
   skirmish:skirmish.extend({...version,difficulty:skirmish.shape.difficulty.default('standard'),
@@ -79,8 +94,11 @@ export function gameSchema(template,path=''){
   let field=z.toJSONSchema(registry[template],{io:'input'});
   let value=resolveGame(example);
   for(const key of path?path.split('.'):[]){
-    if(!Object.hasOwn(field.properties??{},key))throw Error('Choose '+Object.keys(field.properties??{}).join(', '));
-    field=field.properties[key];
+    if(Object.hasOwn(field.properties??{},key))field=field.properties[key];
+    else if(field.items&&/^\d+$/.test(key))field=field.items;
+    else if(typeof field.additionalProperties==='object'&&new RegExp(field.propertyNames?.pattern??'').test(key))
+      field=field.additionalProperties;
+    else throw Error('Choose '+Object.keys(field.properties??{}).join(', '));
     value=value?.[key];
   }
   return {...field,...(value===undefined?{}:{examples:[path?value:example]}),reload:'rebuild'};
@@ -104,7 +122,20 @@ export function resolveGame(input){
   if(!parsed.success)throw Error(parsed.error.issues.slice(0,4).map(i=>diagnostic(input.template,i)).join('\n')+
     '\nExample '+JSON.stringify(starter(input.template)));
   const game=parsed.data;
-  if(game.template==='story')validateStory(game);
+  if(game.template==='story'){
+    validateStory(game);
+    const v=game.village;
+    if(v?.plots){
+      const rows=Math.max(v.rows??3,Math.ceil(game.steps.length/2)+1);
+      for(const [id,plot] of Object.entries(v.plots)){
+        if(Number(id)>rows*2)throw Error('village.plots.'+id+': no such plot');
+        const {prefab,...local}=plot;
+        if(prefab&&!Object.hasOwn(v.prefabs??{},prefab))throw Error('village.plots.'+id+'.prefab: unknown '+prefab);
+        v.plots[id]={...(prefab?v.prefabs[prefab]:{}),...local};
+      }
+    }
+    if(v)delete v.prefabs;
+  }
   if(game.template==='voyage'){
     for(const key of ['ports','goods']){
       const index=game[key].findIndex((name,i)=>game[key].indexOf(name)!==i);
@@ -118,13 +149,8 @@ export function resolveGame(input){
 export function describe(folder,expanded=false,config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'))){
   if(config.source!=='game.json')throw Error('Expected source game.json in studio.json');
   if(existsSync(join(folder,'entry.js')))throw Error('Remove ambiguity between entry.js and game.json');
-  const file=join(folder,'game.json');
-  const stat=lstatSync(file);
-  if(!stat.isFile()||stat.size>65536)throw Error('Expected regular game.json up to 64 KiB');
-  let input;
-  try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(readFileSync(file)));}
-  catch(error){throw Error('game.json: '+error.message);}
-  const game=resolveGame(input);
+  const input=readData(folder,'game.json').value;
+  const game=resolveGame(expand(folder,input).value);
   if(config.template!==game.template)throw Error('template: expected '+config.template+' from studio.json');
   return expanded?game:input;
 }
