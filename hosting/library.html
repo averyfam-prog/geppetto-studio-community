@@ -16,5 +16,11 @@ footer{font-size:14px;margin-top:26px;max-width:78ch}code{overflow-wrap:anywhere
 @media(max-width:780px){article{grid-template-columns:1fr}img{height:auto}}
 </style></head><body><main><header><i></i> Geppetto Studio</header>
 <h1>Game library</h1><!--games--><footer><p><!--connection--></p>
-<details><summary>Server certificate</summary><p><a href="/studio.cer" download>Download the public certificate</a>. Verify the SHA-256 fingerprint with the server owner before trusting it.</p><code><!--fingerprint--></code></details>
+<details><summary>First visit? Set up secure play</summary>
+<p>Use this only on a trusted network. Ask the host owner for the certificate SHA-256 fingerprint through a separate trusted channel. Compare it before trusting a download. A trusted root can authorize other sites too. If unsure, choose the offline ZIP.</p>
+<p><!--certificate--> <a href="/studio.cer" download>Download public certificate</a></p>
+<code><!--fingerprint--></code>
+<p>Windows users can press Win + R, enter certmgr.msc and select Trusted Root Certification Authorities, then Certificates. Use Action, All Tasks, Import to select the verified file for the current account. This works even when double-clicking opens an app chooser.</p>
+<p>On macOS use Keychain Access and the login keychain. On iOS or iPadOS install the verified CA profile in Settings and enable it under General, About, Certificate Trust Settings. On Android search Settings for Install a certificate and select CA certificate. Some devices require a CA and cannot use a server certificate alone. Contact the host if the type or address differs.</p>
+<p>Restart the browser and visit <!--play-url--> on this network. Stop on any trust warning. Check host IP and expiry first, then WebGPU support. To remove trust later delete only this matching certificate or profile from the same device settings.</p></details>
 </footer></main></body></html>

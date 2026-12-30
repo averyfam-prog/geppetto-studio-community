@@ -59,3 +59,15 @@ test('LAN publication exports a snapshot and keeps it after broken edits',()=>{
   assert.throws(()=>publishLan(folder,library));
   assert.equal(read(),state);
 });
+
+test('LAN history identifies changes to zones and respects custom ports',()=>{
+  const library=mkdtempSync(join(tmpdir(),'studio ports ')),folder=join(library,'sample');
+  writeFileSync(join(library,'catalog.json'),JSON.stringify({ip:'192.0.2.1',games:[],httpsPort:9443}));
+  init(folder,'campaign');
+  const a=publishLan(folder,library);
+  assert.equal(a.url,'https://192.0.2.1:9443/preview/');
+  const state=JSON.parse(readFileSync(join(library,'preview','state.txt')))[0].history[0];
+  const zone=Object.keys(state.manifest).find(name=>name.startsWith('zone-'));
+  assert(zone);appendFileSync(join(folder,zone),'\n// updated zone');
+  assert.notEqual(publishLan(folder,library).hash,a.hash);
+});

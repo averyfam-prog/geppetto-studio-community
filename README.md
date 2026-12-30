@@ -10,6 +10,10 @@ Geppetto Studio is for people who want to make games with an AI coding agent, es
 
 Studio is **agent-first**. Your agent drives a toolkit that handles rendering, procedural worlds, controls, audio and packaging. That leaves more of the conversation for game design. If steering a boat feels too abrupt, ask your agent to soften the turns, keep the course the same and give you both versions to compare.
 
+## Sailing and trading
+
+Use `brief voyage` then `compose NEW_DIR FILE.json` for sailing, harbor exploration or merchant games. One short JSON object sets the title, two to five port names, goods, captain, gold target, mood and flag color. The starter handles a walkable village, ship controls, a compass, trade, arrival and restart. Edit entry.js to change the rules. For custom worlds see assets/WATER.md.
+
 ## Compact authoring in local development
 
 Start with a [short brief](portable/README.md#compact-authoring) for a village story, race or vehicle encounter. Try `brief story`, `brief race` or `brief skirmish` and edit one example. Use `compose NEW_DIR FILE.json` to make a project with regular editable JavaScript. Keep existing projects pinned to their original toolkit.

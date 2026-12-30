@@ -134,6 +134,7 @@ window.Studio = {character,player,npc,room,particles,surfaces,relief,start,scatt
   ConeGeometry:T.ConeGeometry, TorusGeometry:T.TorusGeometry, CircleGeometry:T.CircleGeometry,
   PlaneGeometry:T.PlaneGeometry, RingGeometry:T.RingGeometry, IcosahedronGeometry:T.IcosahedronGeometry,
   OctahedronGeometry:T.OctahedronGeometry, TubeGeometry:T.TubeGeometry, CatmullRomCurve3:T.CatmullRomCurve3,
+  Shape:T.Shape, ExtrudeGeometry:T.ExtrudeGeometry, LineSegments:T.LineSegments,
   BufferGeometry:T.BufferGeometry, Float32BufferAttribute:T.Float32BufferAttribute,
   Points:T.Points, PointsMaterial:T.PointsMaterial, Line:T.Line, LineBasicMaterial:T.LineBasicMaterial,
   CanvasTexture:T.CanvasTexture, Sprite:T.Sprite, SpriteMaterial:T.SpriteMaterial, SRGBColorSpace:T.SRGBColorSpace

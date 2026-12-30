@@ -21,7 +21,7 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
   if(!['storybook','classic'].includes(style))throw Error('Unknown village style');
   if(!['clear','rain','snow'].includes(weather))throw Error('Unknown village weather');
   const chimneys=[];
-  const story=style==='storybook'&&landscape;
+  const story=style==='storybook';
   range('seed',seed,0,4294967295,true);range('rows',rows,1,5,true);
   range('lane',lane,10,18);range('spacing',spacing,13,18);range('residents',residents,0,30,true);
   if(!Array.isArray(kinds)||!kinds.length||kinds.some(k=>!styles.includes(k)))throw Error('Invalid building kinds');
@@ -120,7 +120,7 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
   }
   forest(group,laneTrees);
   group.add(decor.finish());
-  if(story)group.add(verge({seed,edge,head,roadEnd,roadWidth,houses,material,season}));
+  if(story&&landscape)group.add(verge({seed,edge,head,roadEnd,roadWidth,houses,material,season}));
   // Each resident follows a closed, unobstructed street circuit in world space.
   const names=['Edith','Giles','Nell','Oswin','Agnes','Hugh','Mabel','Wren','Elin','Rowan','Maud','Alden'];
   for(let i=0;i<residents;i++){
@@ -140,7 +140,7 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
     group.userData.storybook=true;
     group.userData.street={seed,rows,half,spacing,edge,roadWidth,head,roadEnd};
   }
-  const air=story?weatherLayer(group,land,chimneys,seed,weather):null;
+  const air=story&&land?weatherLayer(group,land,chimneys,seed,weather):null;
   const height=land?.height??(()=>0),radius=land?.radius??clearing;
   const feet=story?contacts(group,people):null;
   const fires=story?hearths(group,houses,seed):null;

@@ -43,6 +43,7 @@ export function worldWarnings(source){
   const known=new Set([...publishedTypes(),'Raycaster','MeshBasicNodeMaterial']);
   const names=['Studio.THREE'];
   for(const alias of code.matchAll(/(?:\b(?:const|let|var)\s+|,\s*)(\w+)\s*=\s*Studio\.THREE\b(?!\s*\.)/g)) names.push(alias[1]);
+  for(const m of code.matchAll(/\b(?:const|let|var)\s*\{\s*THREE(?:\s*:\s*(\w+))?\s*\}\s*=\s*Studio\b/g)) names.push(m[1]??'THREE');
   const hints=[];
   const line=m=>'Line '+code.slice(0,m.index).split('\n').length+' ';
   const globalThree=/\bnew\s+THREE\.[A-Z]\w*\s*\(/.exec(code);

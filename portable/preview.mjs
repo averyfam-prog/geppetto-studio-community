@@ -1,4 +1,4 @@
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {readFileSync,statSync,copyFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
 import {basename,resolve,join} from 'node:path';
 import {zipSync} from 'fflate';
@@ -99,6 +99,8 @@ export function publishLan(folder,library){
   const base=join(library,'preview');
   const catalog=JSON.parse(readFileSync(join(library,'catalog.json'),'utf8'));
   if(!Array.isArray(catalog.games)||!catalog.ip)throw Error('Expected installed LAN library');
+  const port=catalog.httpsPort??8443;
+  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid HTTPS port');
   const result=build(folder);
   const files=readGame(result.directory);
   const id=randomBytes(8).toString('hex');
@@ -109,8 +111,12 @@ export function publishLan(folder,library){
   const old=existsSync(state)?JSON.parse(readFileSync(state,'utf8'))[0]:null;
   const name=basename(resolve(folder));
   const history=old?.name===name?old.history.slice(0,5):[];
-  history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:[]});
-  for(const [file,data] of Object.entries(playerFiles(files))){
+  const snapshot=playerFiles(files);
+  const manifest=Object.fromEntries(Object.keys(snapshot).sort().map(file=>
+    [file,createHash('sha256').update(snapshot[file]).digest('hex')]));
+  const hash=createHash('sha256').update(JSON.stringify(manifest)).digest('hex').slice(0,12);
+  history.unshift({id,at:Date.now(),hash,manifest,warnings:result.warnings??[]});
+  for(const [file,data] of Object.entries(snapshot)){
     writeFileSync(join(dir,file),data,{flag:'wx'});
   }
   for(const file of ['remote.js','remote.html']){
@@ -119,9 +125,41 @@ export function publishLan(folder,library){
   const tmp=join(base,id+'.tmp');
   writeFileSync(tmp,JSON.stringify([{name,history,error:''}]),{flag:'wx'});
   renameSync(tmp,state);
-  return {url:'https://'+catalog.ip+':8443/preview/',id};
+  const url='https://'+catalog.ip+':'+port+'/preview/';
+  return {url,id,hash,play:url+id+'/index.html',status:'published locally, verify-lan before sharing'};
 }
 function playerFiles(files){
   return {...files,'engine.js':Buffer.concat([files['engine.js'],Buffer.from(replayHook)]),
     'offline.zip':zipSync(files,{level:1})};
+}
+
+// Read the intended snapshot from disk and check every served byte over TLS.
+export async function verifyLan(library,id){
+  const {get}=await import('node:https');
+  const {isIPv4}=await import('node:net');
+  const read=file=>readFileSync(join(library,file));
+  const {ip,httpsPort=8443}=JSON.parse(read('catalog.json'));
+  if(!isIPv4(ip)||!Number.isInteger(httpsPort)||httpsPort<1||httpsPort>65535)throw Error('Invalid shelf address');
+  const {history}=JSON.parse(read('preview/state.txt'))[0];
+  const build=id?history.find(item=>item.id===id):history[0];
+  if(!build?.manifest||!/^[a-f0-9]{16}$/.test(build.id))throw Error('Publish a new snapshot with a file manifest');
+  const ca=read(existsSync(join(library,'private/ca.pem'))?'private/ca.pem':'private/cert.pem');
+  const base='https://'+ip+':'+httpsPort+'/preview/'+build.id+'/';
+  const mismatches=[];
+  for(const [name,expected] of Object.entries(build.manifest)){
+    if(!/^[\w-]+\.(js|html|txt|zip)$/.test(name))throw Error('Invalid file name');
+    const ok=await new Promise((resolve,reject)=>{
+      const request=get(base+name,{ca},response=>{
+        const digest=createHash('sha256');
+        response.on('data',chunk=>digest.update(chunk));
+        response.on('error',reject);
+        response.on('end',()=>resolve(response.statusCode===200&&digest.digest('hex')===expected));
+      });
+      request.setTimeout(10000,()=>request.destroy(Error('Timeout reading '+name)));
+      request.on('error',reject);
+    });
+    if(!ok)mismatches.push(name);
+  }
+  if(mismatches.length)throw Error('LAN snapshot mismatch: '+mismatches.join(', '));
+  return {status:'verified',url:base+'index.html',hash:build.hash,files:Object.keys(build.manifest).length};
 }

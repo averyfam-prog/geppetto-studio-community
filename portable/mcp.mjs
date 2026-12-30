@@ -60,7 +60,7 @@ export async function serve(project,inspect=false,canPlan=false){
   tool('studio_start','Start here for a concise game design, discovery and verification workflow.',{},()=>start);
   tool('studio_testing','Read the agent test guide. Learn how to observe state, reproduce input and verify repairs.',{},()=>
     readFileSync(join(root,'assets','TESTING.md'),'utf8'));
-  tool('studio_brief','Get a short JSON example for one game type.',{template:z.enum(['story','race','skirmish'])},a=>brief(a.template));
+  tool('studio_brief','Get a short JSON example for one game type.',{template:z.enum(['story','race','skirmish','voyage'])},a=>brief(a.template));
   tool('studio_compile','Validate a short JSON string and return the generated entry.js without writing files.',{json:z.string().max(65536)},a=>compile(JSON.parse(a.json)));
   tool('studio_recipe','Get a tested gameplay function, dependencies and examples. Omit query for the list.',{query:query.query.optional()},a=>lookup('recipes',a.query));
   tool('studio_api','Look up an exact Studio API card or guide passage.',query,a=>lookup('api',a.query));

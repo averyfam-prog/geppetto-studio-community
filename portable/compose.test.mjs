@@ -31,3 +31,10 @@ test('season aliases use village foliage palettes and preserve explicit weather'
   assert.deepEqual(storyVillage({season:'winter'}),{season:'summer',weather:'snow'});
   assert.deepEqual(storyVillage({season:'spring',weather:'rain'}),{season:'summer',weather:'rain'});
 });
+
+test('voyage uses compact JSON, bounded names and distinct markets',()=>{
+  const spec=JSON.parse(brief('voyage').split('\n')[1]);
+  assert.match(compile(spec).source,/Studio.voyage/);
+  assert.throws(()=>compile({...spec,ports:['A','A']}));
+  assert.throws(()=>compile({...spec,flag:'red'}));
+});

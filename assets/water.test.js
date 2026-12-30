@@ -333,3 +333,18 @@ test('footstep ripples respect water boundaries, distance and reset',()=>{
   assert.equal(w.footsteps({x:.62,y:0,z:0},5),true);
   assert.equal(w.footsteps({x:.62,y:2,z:0},6),false);
 });
+
+test('open ocean samples rendered triangles and follows on whole cells',()=>{
+  const w=assets.make('open-ocean',42,{}).userData;
+  w.fit({width:1200,length:1200,units:20});
+  w.configure({wavelength:1.4,heading:250});
+  const {columns,rows,cellWidth:x,cellLength:z}=w.surfaceInfo();
+  assert(columns>128&&rows>96);
+  for(const t of [0,150,480]){
+    const expected=.5*w.heightAt(0,0,t)+.25*(w.heightAt(x,0,t)+w.heightAt(0,z,t));
+    assert(Math.abs(w.surfaceAt(.25*x,.25*z,t)-expected)<1e-8);
+    w.follow(104,206);
+    assert(Math.abs(w.surfaceAt(.25*x,.25*z,t)-expected)<1e-8);
+    w.follow(0,0);
+  }
+});

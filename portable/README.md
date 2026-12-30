@@ -1,4 +1,8 @@
-# Geppetto Studio v0.50.0
+# Geppetto Studio v0.51.0
+
+## Sailing and trading
+
+Use `brief voyage` then `compose NEW_DIR FILE.json` for sailing, harbor exploration or merchant games. One short JSON object sets the title, two to five port names, goods, captain, gold target, mood and flag color. The starter handles a walkable village, ship controls, a compass, trade, arrival and restart. Edit entry.js to change the rules. For custom worlds see assets/WATER.md.
 
 ## Compact authoring
 
@@ -252,3 +256,9 @@ For larger projects, keep the brief and a small handoff in DIR/focus.json. See [
 2. Ask for only the missing detail, for example `focus DIR "fire rescue" --limit=900 --lines=204-216`. Line numbers refer to entry.js, start at one and include both endpoints. Choose a complete block up to 2,400 characters. The guide limit applies separately. Pass the returned `--seen=...` on follow-ups within the same conversation. Combine IDs from earlier results if needed. Drop them when starting a fresh session.
 3. After a test, replace old logs with the result, remaining issue and next check. Put the printed revision in the optional `revision` field only after verifying that version. A different or absent revision flags notes for review. It tracks entry.js and studio.json, not external assets, engine changes or test results. The command never certifies completion.
 4. Before delivery check the complete route, mistakes, recovery and replay. Compare matched camera views and key poses against the previous version on desktop and touch. Keep screenshots and full test logs outside the prompt unless diagnosing a failure.
+
+## Verify a LAN preview
+
+In a separate trusted LAN shelf use the current hosting/server.mjs and hosting/library.html. Set catalog.json httpsPort and httpPort if the defaults 8443 and 8090 are occupied. If using a local issuing CA, place its public certificate only in private/ca.pem. Keep signing keys off the shelf. Visit the HTTP library for setup instructions. Check the fingerprint independently with the host operator before trusting any certificate.
+
+After authorization run publish-lan PROJECT LIBRARY and verify-lan LIBRARY ID using the returned snapshot ID. A local publish is not proof of a remote update. Verification checks each HTTPS preview file, including every campaign zone and the offline ZIP. Share the preview link for the latest revision or a specific retained snapshot for review. Preview does not update the separate games catalog. Keep the last working build until verification succeeds.

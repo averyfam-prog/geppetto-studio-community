@@ -11,8 +11,10 @@ const home = dirname(fileURLToPath(import.meta.url));
 const read = name => readFileSync(join(home, name));
 const config = JSON.parse(read('catalog.json'));
 const {ip, network, prefix, games} = config;
+const {httpsPort=8443,httpPort=8090}=config;
+if(httpsPort===httpPort||![httpsPort,httpPort].every(p=>Number.isInteger(p)&&p>0&&p<=65535))throw Error('Invalid shelf ports');
 const vision=existsSync(join(home,'private/vision.json')) ?
-  (await import('./vision.mjs')).visionRoute(JSON.parse(read('private/vision.json')),'https://'+ip+':8443') : null;
+  (await import('./vision.mjs')).visionRoute(JSON.parse(read('private/vision.json')),'https://'+ip+':'+httpsPort) : null;
 const allowed = new BlockList();
 allowed.addSubnet(network, prefix);
 const tls = {key:read('private/key.pem'),cert:read('private/cert.pem'),minVersion:'TLSv1.2'};
@@ -21,6 +23,9 @@ if (!cert.checkIP(ip)) throw Error('Certificate does not match address');
 const routes = new Map();
 const add = (url,type,data) => routes.set(url,{type,data});
 add('/studio.cer','application/pkix-cert',cert.raw);
+const issuer=existsSync(join(home,'private/ca.pem'))?new X509Certificate(read('private/ca.pem')):cert;
+if(issuer!==cert&&(!issuer.ca||!cert.checkIssued(issuer)||!cert.verify(issuer.publicKey)))throw Error('Check LAN issuing CA');
+if(issuer!==cert)add('/ca.cer','application/pkix-cert',issuer.raw);
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const types = {html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',
   txt:'text/plain; charset=utf-8',png:'image/png',zip:'application/zip'};
@@ -39,7 +44,7 @@ const template = read('library.html').toString();
 function library(playable) {
   const items = games.map(g => {
     const path = '/games/'+g.id+'/';
-    const href = (playable ? '' : 'https://'+ip+':8443') + path;
+    const href = (playable ? '' : 'https://'+ip+':'+httpsPort) + path;
     const portable = routes.has(path+'portable.html') ?
       '<a class="play" download="'+g.id+'.html" href="'+path+'portable.html">Download &amp; play</a>' : '';
     return '<article><img alt="" src="'+path+'cover.png"><section><small>'+escape(g.stage)+'</small>'+
@@ -50,7 +55,10 @@ function library(playable) {
   return Buffer.from(template.replace('<!--games-->',(config.comparison === true ?
     '<p><a href="/compare.html">Compare the two views</a></p>' : '')+items).replace('<!--connection-->',playable ?
     'Open a game in a WebGPU browser. Press Alt + Left to return.' :
-    'Open the downloaded HTML file in Chrome or Edge to play offline. Direct browser play requires a trusted HTTPS connection.').replace('<!--fingerprint-->',cert.fingerprint256));
+    'Open the downloaded HTML file in Chrome or Edge to play offline. Direct browser play requires a trusted HTTPS connection.').replace('<!--fingerprint-->',issuer.fingerprint256)
+    .replace('<!--certificate-->',issuer===cert?'Server certificate':'Issuing CA certificate')
+    .replace('href="/studio.cer"',issuer===cert?'href="/studio.cer"':'href="/ca.cer"')
+    .replace('<!--play-url-->','https://'+ip+':'+httpsPort+'/'));
 }
 const pages = [library(false),library(true)];
 // A separately published preview is never served over plain HTTP.
@@ -60,8 +68,10 @@ function previewFile(path){
   if(path==='/preview/state.txt')return {type:types.txt,data:state};
   if(path==='/preview/')return {type:types.html,data:read('preview/remote.html')};
   if(path==='/preview/remote.js')return {type:types.js,data:read('preview/remote.js')};
-  const match=/^\/preview\/([a-f0-9]{16})\/(index\.html|engine\.js|scene\.js|offline\.zip|THREE-LICENSE\.txt)$/.exec(path);
-  if(!match||!JSON.parse(state)[0].history.some(b=>b.id===match[1]))return;
+  const match=/^\/preview\/([a-f0-9]{16})\/(index\.html|engine\.js|scene\.js|zone-[a-z][a-z0-9-]{0,47}\.js|offline\.zip|THREE-LICENSE\.txt)$/.exec(path);
+  if(!match)return;
+  const record=JSON.parse(state)[0].history.find(b=>b.id===match[1]);
+  if(!record||match[2].startsWith('zone-')&&!Object.hasOwn(record.manifest??{},match[2]))return;
   let data=read('preview/'+match[1]+'/'+match[2]);
   if(match[1]===vision?.preview&&match[2]==='index.html'){
     data=Buffer.from(data.toString().replace("default-src 'none';","default-src 'none'; connect-src 'self';")
@@ -75,7 +85,7 @@ function serve(req,res) {
   const secure = !!req.socket.encrypted;
   const local = (client === ip && /^(localhost|127\.0\.0\.1):\d+$/.test(req.headers.host));
   const fail = code => {res.writeHead(code); res.end();};
-  if (!allowed.check(client) || (!local && req.headers.host !== ip+':'+(secure?8443:8090))) return fail(403);
+  if (!allowed.check(client) || (!local && req.headers.host !== ip+':'+(secure?httpsPort:httpPort))) return fail(403);
   if(secure&&vision&&req.method==='POST'&&req.url===vision.path){
     try{
       if(!JSON.parse(read('preview/state.txt'))[0].history.some(b=>b.id===vision.preview))return fail(404);
@@ -102,7 +112,7 @@ function serve(req,res) {
   const item = path === '/' ? {type:types.html,data:pages[Number(secure || local)]} : routes.get(path);
   if (!item) return fail(404);
   if (!secure && !local && path.startsWith('/games/') && !/\/(cover\.png|offline\.zip|portable\.html)$/.test(path)) {
-    res.writeHead(302,{Location:'https://'+ip+':8443'+path});
+    res.writeHead(302,{Location:'https://'+ip+':'+httpsPort+path});
     return res.end();
   }
   if (path.endsWith('/portable.html')) res.setHeader('Content-Disposition','attachment; filename="'+path.split('/')[2]+'.html"');
@@ -112,7 +122,7 @@ function serve(req,res) {
     'Content-Security-Policy':path==='/' ? "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'" : "frame-ancestors 'none'"});
   res.end(req.method==='HEAD'?undefined:item.data);
 }
-for (const [port,server] of [[8443,https.createServer(tls,serve)],[8090,http.createServer(serve)]]) {
+for (const [port,server] of [[httpsPort,https.createServer(tls,serve)],[httpPort,http.createServer(serve)]]) {
   server.maxConnections = 48;
   server.headersTimeout = 10000;
   server.requestTimeout = 15000;

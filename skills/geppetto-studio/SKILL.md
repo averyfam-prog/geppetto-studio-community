@@ -45,4 +45,8 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 
 ## Short projects
 
+## Sailing and trading
+
+Use `brief voyage` then `compose NEW_DIR FILE.json` for sailing, harbor exploration or merchant games. One short JSON object sets the title, two to five port names, goods, captain, gold target, mood and flag color. The starter handles a walkable village, ship controls, a compass, trade, arrival and restart. Edit entry.js to change the rules. For custom worlds see assets/WATER.md.
+
 Ask for just one example with brief TEMPLATE or studio_brief. Return one JSON object. Use studio_compile to check it without writing. Prefer compose NEW_DIR FILE.json or init DIR story, race or skirmish for a matching brief. Consult assets/VILLAGE.md or assets/DRIVE.md. Supply only title and options, preserving gameplay defaults. Change one step at a time. Run balance DIR 42 for trusted skirmish projects. Keep scenario checks for narrative goals and replay failure cases.
