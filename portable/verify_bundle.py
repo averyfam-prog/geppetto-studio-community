@@ -50,7 +50,18 @@ for query,expected in [('Studio.equipment','api-2'),('pressure plate','recipes-0
 for doc in ['assets/TESTING.md','assets/JOURNEY.md','portable/CAMPAIGNS.md']:
     assert (root/doc).is_file(),doc
 run('init','Chapters','campaign')
-run('export','Chapters','Chapters.zip')
+def check_export(name):
+    if '--browser' in sys.argv:
+        assert '"ready":true' in run('test',name)
+        run('export',name,name+'.zip')
+    else:
+        # Check ZIP construction without claiming a browser receipt.
+        runtime=root/'runtime'/('node.exe' if windows else 'node')
+        subprocess.run([runtime,'--input-type=module','-e',
+            "import {build,archive} from './portable/project.mjs'; const dir=process.argv[1]; archive(build(dir).directory,dir+'.zip')",
+            name],cwd=root,env=env,check=True)
+
+check_export('Chapters')
 with zipfile.ZipFile(root/'Chapters.zip') as z:
     assert {f'zone-{zone}.js' for zone in ('forest','flight','river')}<=set(z.namelist())
     assert not any(n.endswith(('.json','.png')) for n in z.namelist())
@@ -155,21 +166,23 @@ if '--browser' in sys.argv:
         assert report['seed']==99 and report['ticks']==30 and report['coverage']['doors']==7
         server.stdin.close()
         server.wait(timeout=12)
-run('export','First Game','First Game.zip')
+check_export('First Game')
 with zipfile.ZipFile(root/'First Game.zip') as z:
     assert z.testzip() is None and len(z.namelist())==4
     html = z.read('index.html').replace(b'\r\n',b'\n')
     for notice in [root/'LICENSE',root/'player/THREE-LICENSE.txt']:
         assert notice.read_bytes().replace(b'\r\n',b'\n').strip() in html
 if '--browser' in sys.argv:
-    assert '"ready":true' in run('test','First Game')
-run('library','add','library','First Game','demo')
+    run('library','add','library','First Game','demo')
 with subprocess.Popen([node,'portable/studio.mjs','library','serve','library','0'],cwd=root,env=env,
                       stdout=subprocess.PIPE,text=True) as server:
     try:
         url=json.loads(server.stdout.readline())['url']
         http=urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        for path in ['','games/demo/','games/wrenlow/','games/demo/offline.zip']:
+        paths=['','games/wrenlow/','games/wrenlow/offline.zip']
+        if '--browser' in sys.argv:
+            paths.extend(['games/demo/','games/demo/offline.zip'])
+        for path in paths:
             assert http.open(url+path,timeout=5).status==200
     finally:
         server.terminate()

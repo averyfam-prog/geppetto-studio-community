@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {guide} from '../assets/context-guide.js';
 import {worldWarnings} from '../assets/entry-check.js';
 import {physics,combustion} from '../assets/physics.js';
+import {getGame} from './edit.mjs';
 import {version} from './config.mjs';
 
 // Inspect the kit's public members, never import or evaluate the project's entry.
@@ -33,7 +34,7 @@ export function focus(folder,...args){
   if(config.version!==version)throw Error('Use the pinned toolkit '+config.version);
   const source=config.source==='game.json'?'game.json':'entry.js';
   const entry=read(source),lines=entry.split('\n');
-  const revision=createHash('sha256').update(JSON.stringify(config)).update('\0').update(entry).digest('hex').slice(0,16);
+  const revision=source==='game.json'?getGame(folder).revision.slice(0,16):createHash('sha256').update(JSON.stringify(config)).update('\0').update(entry).digest('hex').slice(0,16);
   const parts=['Project '+version+' | '+lines.length+' lines | revision '+revision];
   if(existsSync(join(folder,'focus.json'))){
     const notes=JSON.parse(read('focus.json'));

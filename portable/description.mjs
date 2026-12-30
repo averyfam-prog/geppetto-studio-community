@@ -156,6 +156,14 @@ export function describe(folder,expanded=false,config=JSON.parse(readFileSync(jo
 }
 
 export function projectEntry(folder,config){
+  const {gameId,gameVersion,saveSchemaVersion}=config;
+  if(gameId!==undefined&&(typeof gameId!=='string'||!/^[a-z0-9][a-z0-9-]{0,62}$/.test(gameId)||
+    /^(?:(?:con|aux|nul|prn)(?:-|$)|(?:com|lpt)\d$)/.test(gameId)))
+    throw Error('studio.json gameId must be a non-reserved lowercase ID of 1-63 letters, digits or hyphens');
+  if(gameVersion!==undefined&&(typeof gameVersion!=='string'||!/^\d+\.\d+\.\d+$/.test(gameVersion)))
+    throw Error('studio.json gameVersion must use major.minor.patch');
+  if(saveSchemaVersion!==undefined&&(!Number.isSafeInteger(saveSchemaVersion)||saveSchemaVersion<1))
+    throw Error('studio.json saveSchemaVersion must be a positive safe integer');
   if(config.source==='game.json'){
     const {schemaVersion,template,...options}=describe(folder,true,config);
     if(template==='voyage'&&config.gameId)

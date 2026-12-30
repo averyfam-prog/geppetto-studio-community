@@ -9,6 +9,8 @@ const base=mkdtempSync('evidence/editor-');
 console.log(base);
 const dir=join(base,'salt'),file=join(dir,'game.json');
 init(dir,'voyage',{description:true});
+const config=join(dir,'studio.json');
+writeFileSync(config,JSON.stringify({...JSON.parse(readFileSync(config)),defaults:{seed:12345}}));
 const server=await editor(dir);
 const app=await chromium.launch({executablePath:browser(),chromiumSandbox:true});
 try{
@@ -19,6 +21,7 @@ try{
   const state=async id=>{
     const frame=await (await p.locator(id).elementHandle()).contentFrame();
     await frame.waitForFunction(()=>window.gameState?.mode==='sea'&&gameState.z<180);
+    assert.equal(await frame.evaluate(()=>report.seed),12345);
     return frame.evaluate(()=>gameState);
   };
   await p.goto(server.url);
@@ -27,6 +30,10 @@ try{
   await p.screenshot({path:join(base,'original.png')});
   await p.locator('#compare').check();
   await p.getByRole('searchbox').fill('ocean');
+  await p.getByLabel('Foam',{exact:true}).fill('4');
+  await p.waitForFunction(()=>document.querySelector('#status').classList.contains('error'));
+  assert(await p.locator('#save').isDisabled());
+  assert.equal(await p.locator('#caption').textContent(),'Last valid preview');
   await p.getByLabel('Foam',{exact:true}).fill('0.25');
   await p.getByLabel('Swell',{exact:true}).fill('0.025');
   await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Preview ready'));

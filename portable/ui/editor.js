@@ -4,7 +4,7 @@ const key=location.hash.slice(1)||sessionStorage.getItem('editor');
 sessionStorage.setItem('editor',key);
 history.replaceState(null,'','/');
 const draft=new Map();
-let data,current,atSea=false,busy=false,conflict=false,serial=0,timer;
+let previewReady=false,data,current,atSea=false,busy=false,conflict=false,serial=0,timer;
 const changes=()=>[...draft.values()];
 const title=key=>key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -20,16 +20,16 @@ async function request(action){
   return value;
 }
 function controls(){
-  $('save').disabled=busy||conflict||!draft.size;
+  $('save').disabled=busy||conflict||!draft.size||!previewReady;
   for(const name of ['undo','redo','test'])$(name).disabled=busy||conflict||!!draft.size||!data;
   $('reload').disabled=busy;
   $('controls').inert=busy;
   $('diff').textContent=draft.size?JSON.stringify(changes(),null,2):'No pending edits';
-  $('caption').textContent=draft.size?'Draft':'Preview';
+  $('caption').textContent=draft.size?(previewReady?'Draft':'Last valid preview'):'Preview';
   $('compare').disabled=$('play').disabled=$('sea').disabled=!data;
 }
 function frames(){
-  const suffix=atSea?'?inspect&seed=42&atSea':'?seed=42';
+  const suffix=atSea?'?inspect&atSea':'';
   const saved=$('before').querySelector('iframe');
   $('before').hidden=!$('compare').checked;
   const url=$('compare').checked?data.url+suffix:'about:blank';
@@ -39,6 +39,7 @@ function frames(){
 function stage(path,value,original,remove=false){
   if((remove&&original===undefined)||(!remove&&JSON.stringify(value)===JSON.stringify(original)))draft.delete(path);
   else draft.set(path,remove?{path,remove:true}:{path,value});
+  previewReady=false;
   const id=++serial;
   clearTimeout(timer);
   controls();
@@ -49,7 +50,7 @@ function stage(path,value,original,remove=false){
     try{
       const result=await request('preview');
       if(id!==serial||conflict)return;
-      current=result.url;frames();
+      current=result.url;previewReady=true;controls();frames();
       status('Preview ready \u00b7 Save to keep '+draft.size+' edit'+(draft.size===1?'':'s'));
     }catch(e){if(id===serial)status(e.message,true);}
   },350);
@@ -154,7 +155,7 @@ async function run(action){
       return;
     }
     data=result;current=data.url;draft.clear();conflict=false;
-    $('category').textContent=data.game.template+'   /   Seed 42';
+    $('category').textContent=data.game.template+'   /   Seed '+data.seed;
     $('title').textContent=data.game.title;
     $('sea').hidden=data.game.template!=='voyage';
     panels();frames();

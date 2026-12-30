@@ -79,3 +79,14 @@ test('invalid edits preserve the last build and source ownership is exclusive',t
   writeFileSync(join(legacy,'game.json'),'{}');
   assert(!validate(legacy).valid);
 });
+
+test('bad project identity fails both static validation and build before browser startup',t=>{
+  const root=mkdtempSync(join(tmpdir(),'metadata-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const dir=join(root,'project'),config=init(dir,'voyage',{description:true});
+  for(const [field,value] of [['gameId','Copper Wind'],['gameId','nul'],['gameVersion','x'],['saveSchemaVersion',0]]){
+    writeFileSync(join(dir,'studio.json'),JSON.stringify({...config,[field]:value}));
+    assert(validate(dir).errors.some(error=>error.includes(field)));
+    assert.throws(()=>build(dir),new RegExp(field));
+  }
+});

@@ -64,7 +64,7 @@ export async function editor(path){
     const url=render(game);
     if(getGame(folder).revision!==revision)throw Error('Project changed. Reload the editor.');
     while(cache.length>1)for(const key of cache.shift())routes.delete(key);
-    return {revision,value,game,url,schema:gameSchema(game.template)};
+    return {revision,value,game,url,seed:Number(readData(folder,'studio.json').value.defaults?.seed??42)>>>0,schema:gameSchema(game.template)};
   }
   async function action(input){
     if(input.action==='read')return state();

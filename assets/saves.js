@@ -5,7 +5,8 @@ export function saveSlots({gameId,schema=1,validate,storage}){
   function slot(profile,index){
     if(!/^[a-z0-9-]{1,32}$/.test(profile)||!Number.isInteger(index)||index<1||index>3)
       throw Error('Invalid profile or slot');
-    const key='geppetto:'+gameId+':'+profile+':'+index;
+    const legacy='geppetto:'+gameId+':'+profile+':'+index;
+    const key=legacy+':schema:'+schema;
     const local=()=>storage??window.localStorage;
     function decode(raw){
       if(typeof raw!=='string'||raw.length>65536)throw Error('Expected a save up to 64 KiB');
@@ -14,7 +15,14 @@ export function saveSlots({gameId,schema=1,validate,storage}){
       if(data.schema!==schema)throw Error('Save needs schema '+data.schema+'. This game uses '+schema+'.');
       return validate(data.state);
     }
-    const read=()=>JSON.parse(local().getItem(key)??'{}');
+    function read(){
+      const saved=local().getItem(key);
+      if(saved!=null)return JSON.parse(saved);
+      // Look up old slots without modifying either generation on disk.
+      const old=JSON.parse(local().getItem(legacy)??'{}');
+      const matches=[old.current,old.previous].filter(raw=>raw&&JSON.parse(raw).schema===schema);
+      return {current:matches[0],previous:matches[1]};
+    }
     const encode=state=>JSON.stringify({format:'gppsave-1',gameId,schema,state:validate(state)});
     function save(state){
       const current=encode(state);

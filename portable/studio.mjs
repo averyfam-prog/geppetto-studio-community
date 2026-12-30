@@ -124,11 +124,14 @@ try{
     if(!args[0]||args.length>(command==='init'||command==='export'?2:1)||command==='export'&&!args[1])throw Error('Check arguments with --help');
     const kit=await import('./project.mjs');
     if(command==='init')console.log(JSON.stringify(kit.init(...args)));
+    else if(command==='export'){
+      const directory=kit.lastTested(args[0]);
+      console.log(JSON.stringify({directory,source:'Last successful test. Later edits excluded.',...kit.exportTested(directory,args[1])}));
+    }
     else{
       const result=kit.build(args[0]);
       console.log(JSON.stringify(result));
       if(command==='test')console.log(JSON.stringify(await kit.testGame(result.directory)));
-      if(command==='export')console.log(JSON.stringify(kit.archive(result.directory,args[1])));
     }
   }else if(command==='doctor'){
     const report=doctor();

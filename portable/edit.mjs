@@ -26,7 +26,7 @@ function snapshot(folder,raw){
   const game=resolveGame(value);
   if(config.value.template!==game.template)throw Error('Cannot change template');
   const revision=createHash('sha256').update(config.bytes).update('\0').update(bytes).update('\0').update(dependencies).digest('hex');
-  return {revision,input,game,raw:bytes.toString()};
+  return {revision,input,expanded:value,game,raw:bytes.toString()};
 }
 function at(value,path){
   for(const key of pathSchema.parse(path).split('.')){
@@ -36,9 +36,9 @@ function at(value,path){
   return value;
 }
 export function getGame(folder,path){
-  const {revision,input,game}=snapshot(folder);
+  const {revision,input,expanded,game}=snapshot(folder);
   if(!path)return {revision,value:input};
-  const source=at(input,path),effective=at(game,path);
+  const source=at(expanded,path),effective=at(game,path);
   if(source===undefined&&effective===undefined)throw Error('Unknown or unset field '+path);
   return {revision,value:effective??source,explicit:source!==undefined};
 }
@@ -90,19 +90,24 @@ export function editGame(folder,request,includeGame=false){
     if(current.revision!==revision)throw Error('Stale revision. Read the project again.');
     const before=history(folder,revision);
     const undo=before.undo.slice(),redo=before.redo.slice();
-    let raw;
+    const saved={raw:current.raw,revision};
+    let raw,expected;
     if(changes){
       const next=structuredClone(current.input);
       for(const change of changes)apply(next,change);
       raw=JSON.stringify(next,null,2)+'\n';
-      undo.push(current.raw);redo.length=0;
+      undo.push(saved);redo.length=0;
     }else{
       const stack=action==='undo'?undo:redo;
       if(!stack.length)throw Error('Nothing to '+action);
-      raw=stack.pop();
-      (action==='undo'?redo:undo).push(current.raw);
+      const entry=stack.pop();
+      if(typeof entry==='string')throw Error('Older history has no module revision. Restore a verified backup.');
+      raw=entry.raw;
+      expected=entry.revision;
+      (action==='undo'?redo:undo).push(saved);
     }
     const next=snapshot(folder,raw);
+    if(expected&&next.revision!==expected)throw Error('Module changed since this edit. Review its source before restoring.');
     const diff=(changes??[{path:'*'}]).map(({path})=>path==='*'?{before:current.input,after:next.input}:
       {path,before:at(current.input,path),after:at(next.input,path)});
     if(preview)return {revision,preview:true,diff,...(includeGame?{game:next.game}:{})};
@@ -111,6 +116,7 @@ export function editGame(folder,request,includeGame=false){
     if(snapshot(folder).revision!==revision)throw Error('Project changed during edit');
     atomic(join(folder,'.studio-edits.json'),JSON.stringify({before,after}));
     if(snapshot(folder).revision!==revision)throw Error('Project changed during edit');
+    if(snapshot(folder,raw).revision!==next.revision)throw Error('Module changed during edit');
     atomic(join(folder,'game.json'),raw);
     return {revision:next.revision,diff};
   }finally{if(!preview)unlinkSync(lock);}

@@ -77,3 +77,23 @@ test('MCP edits require a separate grant and respect the same revision',async t=
     }finally{await client.close();}
   }
 });
+
+test('focus and undo account for modules even after replacing a reference',async t=>{
+  const {focus}=await import('./focus.mjs');
+  const dir=fixture(t,'voyage'),mod=join(dir,'module-cash.json');
+  const set=n=>writeFileSync(mod,JSON.stringify({startingGold:n}));
+  set(100);
+  const change=value=>editGame(dir,{revision:getGame(dir).revision,changes:[{path:'economy',value}]});
+  change({$module:'cash'});
+  const before=focus(dir);
+  set(150);
+  assert.notDeepEqual(focus(dir),before);
+  assert(getGame(dir,'economy.startingGold').explicit);
+  const {revision}=change({startingGold:175});
+  set(199);
+  assert.throws(()=>editGame(dir,{revision,history:'undo'}),/Module changed/);
+  assert.equal(getGame(dir,'economy.startingGold').value,175);
+  set(150);
+  editGame(dir,{revision,history:'undo'});
+  assert.equal(getGame(dir,'economy.startingGold').value,150);
+});

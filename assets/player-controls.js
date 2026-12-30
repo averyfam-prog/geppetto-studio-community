@@ -5,7 +5,7 @@
 const defaults={
   forward:['KeyW','ArrowUp'],back:['KeyS','ArrowDown'],left:['KeyA'],right:['KeyD'],
   turnLeft:['KeyQ','ArrowLeft'],turnRight:['KeyE','ArrowRight'],
-  sprint:['ShiftLeft','ShiftRight'],crouch:['KeyC','ControlLeft','ControlRight'],
+  sprint:['ShiftLeft','ShiftRight'],crouch:['KeyC'],
   jump:['Space'],activate:['KeyF'],grab:['KeyG'],drop:['KeyX']
 };
 const labels={jump:'Jump',crouch:'Crouch',activate:'Use',grab:'Grab',drop:'Drop',sprint:'Run'};
@@ -22,7 +22,7 @@ export function playerInput(keys){
   }
   return {forward:pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown'),right:axis('KeyD','KeyA'),steer,
     lookX,lookY,sprint:!!pressed('ShiftLeft','ShiftRight'),
-    crouch:keys.has('KeyC')||!!pressed('ControlLeft','ControlRight'),jump:keys.has('Space'),
+    crouch:keys.has('KeyC'),jump:keys.has('Space'),
     activate:keys.has('KeyF'),grab:keys.has('KeyG'),drop:keys.has('KeyX')};
 }
 

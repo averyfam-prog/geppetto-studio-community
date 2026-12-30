@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync,mkdirSync,existsSync,copyFileSync,renameSync}
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {version} from './config.mjs';
-import {build,archive,testGame} from './project.mjs';
+import {build,archive,testGame,lastTested,testedFiles} from './project.mjs';
 
 import {valid,listen,routes,gameFiles} from './server.mjs';
 const read=path=>JSON.parse(readFileSync(path,'utf8'));
@@ -12,11 +12,11 @@ export async function add(shelf,project,id,cover){
   const config=existsSync(path)?read(path):{games:[]};
   if(config.ip||config.games.some(g=>g.id===id))throw Error('Use a local shelf and a fresh ID');
   const info=read(join(project,'studio.json'));
-  const result=build(project);
-  const shot=cover?await testGame(result.directory):null;
-  return publish(shelf,id,info,result.directory,shot?.screenshot);
+  const directory=cover?build(project).directory:lastTested(project);
+  const shot=cover?await testGame(directory):null;
+  return publish(shelf,id,info,directory,shot?.screenshot,testedFiles(directory).files);
 }
-export function publish(shelf,id,info,directory,cover){
+export function publish(shelf,id,info,directory,cover,verified){
   if(!valid(id))throw Error('Invalid game ID');
   const path=join(shelf,'catalog.json');
   const config=existsSync(path)?read(path):{games:[]};
@@ -25,8 +25,10 @@ export function publish(shelf,id,info,directory,cover){
   mkdirSync(games,{recursive:true});
   const dest=join(games,id);
   mkdirSync(dest);
-  const files=gameFiles(directory);
-  for(const name of files)copyFileSync(join(directory,name),join(dest,name));
+  const files=verified?Object.keys(verified):gameFiles(directory);
+  if(verified){
+    for(const [name,data] of Object.entries(verified))writeFileSync(join(dest,name),data,{flag:'wx'});
+  }else for(const name of files)copyFileSync(join(directory,name),join(dest,name));
   archive(dest,join(dest,'offline.zip'));
   if(cover)copyFileSync(cover,join(dest,'cover.png'));
   const game={id,name:info.name||id,description:info.description||'',controls:info.controls||'',

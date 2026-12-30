@@ -45,7 +45,8 @@ test('player defaults, overrides and single-press actions work together',()=>{
   const p=player({onActivate:()=>commands.push('use'),onGrab:()=>commands.push('take'),onDrop:()=>commands.push('release')});
   const defaults=controls({preset:'player'});
   const read=(c,...keys)=>p.input(c.read(new Set(keys)));
-  const input=read(defaults,'ArrowUp','KeyD','ShiftRight','ControlLeft','Space','KeyF');
+  const input=read(defaults,'ArrowUp','KeyD','ShiftRight','KeyC','Space','KeyF');
+  assert.equal(read(defaults,'ControlLeft','KeyW').crouch,false);
   assert(input.sprint&&input.crouch&&input.jump&&input.activate);
   assert.equal(input.forward,1);
   assert.equal(input.right,1);

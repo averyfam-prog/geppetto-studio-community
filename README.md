@@ -18,6 +18,12 @@ Open [the visual editor](portable/README.md#visual-editor) with `editor DIR`. Se
 
 ![Visual editor comparing foamy and calm water on the same sailing route](gallery/editor.png)
 
+## Woodland trail
+
+![Explorer on the forest trail with layered trees and afternoon shadows](gallery/woodland.png)
+
+Try `init trail characters` and `preview trail`. Press V or tap View to switch perspectives. Drag to look around.
+
 ## Try a game idea
 
 | Village hearth | Canyon race |
@@ -81,13 +87,23 @@ Ask your agent for the destination you want.
 
 If the player stays blank, check the browser's WebGPU support, HTTPS trust and that every file was copied. Keep the launcher address private.
 
+## Template compatibility
+
+| Project source | Visual editor | Built-in voyage saves | Packages |
+| --- | --- | --- | --- |
+| Voyage with game.json | Yes | Yes, while ashore | Playable, editable or recipe |
+| Story, race or skirmish with game.json | Yes, supported fields | No | Playable, editable or recipe |
+| JavaScript, campaign and journey projects | No | No | Playable |
+
+Use the playable format for sharing. Editable and recipe packages contain flattened descriptions. Keep the original project for module relationships and undo history. Each save schema keeps its own slots. Returning to an older schema restores its last compatible progress.
+
 ## Sailing and trading
 
-Use `brief voyage` then `compose NEW_DIR FILE.json` for sailing, harbor exploration or merchant games. One short JSON object sets the title, two to five port names, goods, captain, gold target, mood and flag color. The starter handles a walkable village, ship controls, a compass, trade, arrival and restart. Edit entry.js to change the rules. For custom worlds see assets/WATER.md.
+For a new trading game use `init DIR voyage --description`. Edit game.json to choose ports, cargo, goals and weather. Use `brief voyage` and `compose NEW_DIR FILE.json` only for custom JavaScript. That path omits the visual editor and built-in voyage saves.
 
 ## Compact authoring in local development
 
-Start with a [short brief](portable/README.md#compact-authoring) for a village story, race or vehicle encounter. Try `brief story`, `brief race` or `brief skirmish` and edit one example. Use `compose NEW_DIR FILE.json` to make a project with regular editable JavaScript. Keep existing projects pinned to their original toolkit.
+Start a story, race or skirmish with `init DIR TEMPLATE --description`. Edit game.json and leave unchanged settings out. For custom JavaScript, see [compact authoring](portable/README.md#compact-authoring). Keep existing games pinned to their original toolkit.
 
 ## Quest starter
 

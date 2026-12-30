@@ -1,4 +1,4 @@
-import {existsSync,readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
+import {readdirSync,statSync,existsSync,readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import {join,resolve,dirname} from 'node:path';
 import {sketchTools} from '../assets/sketch.js';
@@ -106,12 +106,31 @@ export function editable(folder,destination){
   return {folder:resolve(destination),gameId:config.gameId};
 }
 
-// Archive the same snapshot we check, even if the directory changes later.
-export function exportTested(directory,destination){
+// Select a completed browser test. Never silently rebuild on delivery.
+export function lastTested(project){
+  const builds=join(project,'builds');
+  const runs=existsSync(builds)?readdirSync(builds,{withFileTypes:true})
+    .filter(d=>d.isDirectory()&&d.name.startsWith('run-'))
+    .map(d=>join(builds,d.name))
+    .filter(dir=>existsSync(join(dir,'tested.json')))
+    .map(dir=>({dir,time:statSync(join(dir,'tested.json')).mtimeMs}))
+    .sort((a,b)=>b.time-a.time):[];
+  if(!runs.length)throw Error('No tested build. Run test DIR first.');
+  if(runs[0].time===runs[1]?.time)throw Error('Multiple tests at the same time. Use export-tested with a specific build.');
+  return join(runs[0].dir,'game');
+}
+
+export function testedFiles(directory){
   const receipt=JSON.parse(readFileSync(join(dirname(resolve(directory)),'tested.json'),'utf8'));
   const files=readGame(directory);
   if(receipt.ready!==true||receipt.payloadSHA256!==digestFiles(files))
     throw Error('Build differs from the tested files. Test a fresh build.');
+  return {files,receipt};
+}
+
+// Archive the same snapshot we check, even if the directory changes later.
+export function exportTested(directory,destination){
+  const {files,receipt}=testedFiles(directory);
   writeFileSync(destination,zipSync(files),{flag:'wx'});
   return {destination:resolve(destination),payloadSHA256:receipt.payloadSHA256};
 }

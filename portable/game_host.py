@@ -91,16 +91,26 @@ class Shelf:
                 key=path.name
                 if not package.ID.fullmatch(key) or not path.is_dir():
                     continue
+                previous=None
                 try:
                     pointer=package.directory(path)/'active.json'
                     if not pointer.exists():
                         continue
-                    rev=json.loads(package.regular(pointer))['current']
+                    state=json.loads(package.regular(pointer))
+                    previous=state.get('previous')
+                    rev=state['current']
                     if force or (key,rev) not in self.revisions:
                         self.revisions[key,rev]=snapshot(self.root,key,rev)
                     active[key]=rev
                 except Exception as exc:
                     errors[key]=str(exc)
+                    if isinstance(previous,str):
+                        try:
+                            self.revisions[key,previous]=snapshot(self.root,key,previous)
+                            active[key]=previous
+                            continue
+                        except Exception as prior:
+                            errors[key]+=' / '+str(prior)
                     if key in self.current:
                         active[key]=self.current[key]
             self.revisions={pair:value for pair,value in self.revisions.items() if active.get(pair[0])==pair[1]}
@@ -116,9 +126,12 @@ class Shelf:
         if path=='/' or len(parts)==4 and parts[1]=='play':
             self.refresh()
         with self.lock:
-            current,revisions=self.current,self.revisions
+            current,revisions,errors=self.current,self.revisions,self.errors
         if path=='/':
             cards=[]
+            for key in errors:
+                status='Serving last verified copy' if key in current else 'No verified copy available'
+                cards.append(f'<p role="alert">{escape(key)} failed verification. {status}.</p>')
             for key,rev in current.items():
                 meta,_=revisions[key,rev]
                 cards.append(f'<article><img alt="" src="/v/{key}/{rev}/cover.png">'
@@ -131,7 +144,7 @@ class Shelf:
         if len(parts) in (5,6) and parts[1]=='v':
             key,rev=parts[2:4]
             file='/'.join(parts[4:])
-            if key in current and (file=='cover.png' or file in package.PLAYER or package.ZONE.fullmatch(file)):
+            if package.ID.fullmatch(key) and package.DIGEST.fullmatch(rev) and (file=='cover.png' or file in package.PLAYER or package.ZONE.fullmatch(file)):
                 if (key,rev) not in revisions:
                     # An older immutable bookmark after a host restart.
                     try:

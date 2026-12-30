@@ -306,7 +306,7 @@ Touch uses the left stick and a simultaneous swipe on the scene.
 | forward / back | W / S or Up / Down |
 | left / right strafe | A / D |
 | turnLeft / turnRight | Q / E or Left / Right |
-| sprint / crouch / jump | either Shift / C or Ctrl / Space |
+| sprint / crouch / jump | either Shift / C / Space |
 | activate / grab / drop | F / G / X |
 
 Pass onActivate, onGrab and onDrop callbacks to Studio.player for a single

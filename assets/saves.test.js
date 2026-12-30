@@ -24,3 +24,19 @@ test('slots, profiles and games are independent, imports preview and preserve pr
   assert.equal(a.load(true),88);
   assert.equal(b.load(),42);
 });
+
+test('upgrades keep both generations and can still read pre-versioned slots',()=>{
+  const map=new Map();
+  const storage={getItem:key=>map.get(key),setItem:(key,value)=>map.set(key,value)};
+  const slot=schema=>saveSlots({storage,gameId:'trail',schema,validate:Number})('one',1);
+  const legacy=JSON.stringify({current:JSON.stringify({format:'gppsave-1',gameId:'trail',schema:1,state:41})});
+  map.set('geppetto:trail:one:1',legacy);
+  assert.equal(slot(1).load(),41);
+  slot(2).save(50);slot(2).save(51);
+  assert.equal(slot(1).load(),41);
+  slot(1).save(42);
+  assert.equal(slot(1).load(true),41);
+  assert.equal(slot(2).load(),51);
+  assert.equal(slot(2).load(true),50);
+  assert.equal(map.get('geppetto:trail:one:1'),legacy);
+});

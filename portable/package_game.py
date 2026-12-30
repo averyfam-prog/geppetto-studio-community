@@ -67,10 +67,13 @@ def validate(manifest, files):
     check({k:sha(v) for k,v in files.items()} == manifest['files'], 'File checksum mismatch')
     check(files['cover.png'].startswith(b'\x89PNG\r\n\x1a\n'), 'Expected PNG cover')
     if mode != 'playable':
+        check(all(len(files[path])<=65536 for path in SOURCE),'Expanded project exceeds 64 KiB per file')
         studio=json.loads(files['source/studio.json'])
         game=json.loads(files['source/game.json'])
         check(studio['gameId']==manifest['gameId'] and studio['version']==manifest['toolkit']
               and game['template']==studio['template'] and studio['source']=='game.json'
+              and studio.get('gameVersion','1.0.0')==manifest['gameVersion']
+              and studio.get('saveSchemaVersion',1)==manifest['saveSchemaVersion']
               and game['schemaVersion']==1, 'Inconsistent recipe')
     return manifest
 
@@ -94,7 +97,7 @@ def create(directory, destination, mode='playable'):
         check(sha(raw_recipe)==report['recipeSHA256'],'Changed source snapshot')
         recipe=json.loads(raw_recipe)
         for key in ('game','studio'):
-            files['source/'+key+'.json']=encode(recipe[key])
+            files['source/'+key+'.json']=json.dumps(recipe[key],ensure_ascii=False,separators=(',',':')).encode('utf-8')
     files['cover.png']=regular(run/'test.png')
     check(sha(files['cover.png'])==receipt['coverSHA256'],'Changed cover')
     files['LICENSE']=regular(Path(__file__).resolve().parents[1]/'LICENSE')
