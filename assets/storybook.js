@@ -60,5 +60,9 @@ export function createPipeline(renderer,scene,camera,tier){
   const drift=uniform(0);
   const haze=shafts(cameraPosition,point,drift).mul(vec3(1,.71,.37));
   pipeline.outputNode=vec4(lit.add(glow.rgb).add(haze),color.a);
-  return {render:()=>{drift.value=(sky?.rotation.y??0)*93;pipeline.render();}};
+  return {render:(_time,scale=1)=>{
+    if(scale<=.5)return renderer.render(scene,camera);
+    drift.value=(sky?.rotation.y??0)*93;
+    pipeline.render();
+  }};
 }

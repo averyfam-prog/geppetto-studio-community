@@ -22,6 +22,11 @@ conversation, touch, combat input and restart in a WebGPU browser.
 
 ## Check visual styles
 
+Run `node portable/verify_renderers.mjs evidence/renderers` to build and
+start every game template offline. Check the screenshots and results.json
+in the new run directory. Each starter must select an enhanced renderer.
+This checks initial rendering. Use the gameplay checks for interaction.
+
 Run `node portable/verify_styles.mjs evidence/style-check` in a source
 checkout with WebGPU. Compare the default with each named look at the
 same seed and inputs in the lagoon, race, forest and rainy village. Check

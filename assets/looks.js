@@ -17,9 +17,21 @@ export const looks={
 };
 
 export function artStyle(name){
-  if(name===undefined)return;
+  if(name===undefined||name==='classic')return name;
   if(typeof name!=='string'||!Object.hasOwn(looks,name))throw Error('Unknown Studio art style: '+String(name));
   return name;
+}
+
+// A dedicated village pass already supplies its own lighting and grading.
+// Unmarked scenes, including standalone examples, get cinematic by default.
+export function sceneStyle(scene,requested){
+  if(requested!==undefined)return artStyle(requested);
+  let village=false,classic=false;
+  scene.traverseVisible(node=>{
+    if(node.userData.storybook)village=true;
+    if(node.userData.classicVillage)classic=true;
+  });
+  return village?'storybook':classic?'classic':'cinematic';
 }
 
 // All screen effects share one scene pass. The sky is shaded on the dome
@@ -228,9 +240,15 @@ export function artPipeline(renderer,scene,camera,tier,name){
   let color=grade(source,uv(),world,cameraPosition,clock);
   if(!low&&looks[name][7])color=color.add(bloom(image,looks[name][7],.46,.78).rgb);
   pipe.outputNode=vec4(color,image.a);
+  // Under sustained load keep the art direction while dropping the
+  // extra depth and glow passes. Restore them as the budget recovers.
+  const full=pipe.outputNode;
+  const lean=!low&&looks[name][7]?vec4(grade(image.rgb,uv(),world,cameraPosition,clock),image.a):full;
   let lastScale;
   return {render(t,scale=1){
     if(scale!==lastScale){
+      const output=scale<=.5?lean:full;
+      if(pipe.outputNode!==output){pipe.outputNode=output;pipe.needsUpdate=true;}
       for(const apply of detail)apply(scale);
       lastScale=scale;
     }

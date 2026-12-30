@@ -144,6 +144,7 @@ export function village({seed=42,rows=3,lane=12,spacing=14,residents=10,
     group.userData.storybook=true;
     group.userData.street={seed,rows,half,spacing,edge,roadWidth,head,roadEnd};
   }
+  if(!story)group.userData.classicVillage=true;
   const air=story&&land?weatherLayer(group,land,chimneys,seed,weather):null;
   const height=land?.height??(()=>0),radius=land?.radius??clearing;
   const feet=story?contacts(group,people):null;

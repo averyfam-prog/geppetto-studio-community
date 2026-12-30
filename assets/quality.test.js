@@ -19,6 +19,10 @@ test('inspection and explicit presets remain stable',()=>{
     assert.deepEqual(q.size,size);
   }
   assert.equal(qualityPlan({fallback:true}).tier,'mobile');
+  const phone=qualityPlan({mobile:true});
+  assert.equal(phone.tier,'high');
+  for(let i=0;i<1300;i++)phone.sample(16);
+  assert.deepEqual(phone.size,[1920,1080]);
   assert.deepEqual(qualityPlan({mobile:true}).size,[1280,720]);
   assert.throws(()=>qualityPlan({mode:'unsupported'}));
 });
@@ -34,7 +38,7 @@ test('phone rotation keeps perspective proportions within the pixel budget',()=>
 
 test('decoration range falls only after pixels and recovers first',()=>{
   const q=qualityPlan({mobile:true,adaptiveDetail:true});
-  for(let i=0;i<180;i++)q.sample(33);
+  for(let i=0;i<180;i++)q.sample(165);
   assert.deepEqual(q.size,[960,540]);
   assert.equal(q.detail,1);
   for(let i=0;i<550;i++)q.sample(33);

@@ -60,10 +60,10 @@ try{
       const result=await page.evaluate(()=>({trace:studioTrace(),errors:report.errors,
         style:report.style,quality:report.quality,ms:report.firstPictureMs}));
       assert.deepEqual(result.errors,[]);assert.deepEqual(errors,[]);
-      assert.equal(result.style,style??null);assert.equal(result.quality,quality);
+      assert.equal(result.style,style??(mode==='village'?null:'cinematic'));assert.equal(result.quality,quality);
       if(reference)assert.deepEqual(result.trace,reference);
       reference=result.trace;
-      await page.screenshot({path:join(dir,(style??'storybook')+'-'+mode+'.png')});
+      await page.screenshot({path:join(dir,(style??'automatic')+'-'+mode+'.png')});
       console.log(mode,style??'default',quality,Math.round(result.ms));
       await page.close();
     }

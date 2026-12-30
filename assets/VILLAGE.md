@@ -72,7 +72,9 @@ Choose one optional look with `Studio.start(build,{style:'cinematic'})`. Use
 `cinematic` for sunlight and contact shading, `dark-fantasy` for moonlight
 and drifting mist, `cel` for ink and color bands, `sci-fi` for neon and
 a ringed planet or `retro` for a striped sunset and arcade dithering.
-Omit style to keep the original rendering. Leave quality automatic.
+Leave style and quality automatic for detailed rendering. A village gets
+Storybook by default. Other scenes get cinematic lighting and effects.
+Pass style:'classic' to Studio.start only to request direct rendering.
 
 The look applies to the entire scene. Add village, world, water or driving
 groups during setup so their lights and sky can be styled. Custom scenes
@@ -113,7 +115,10 @@ the visible surface. Reset rewinds the environment with the residents.
 ## Automatic quality
 
 Studio.start defaults to automatic resolution. Sustained expensive frames
-lower pixel count. Recovery requires several good measurement windows.
+lower pixel count, then decorative range and finally costly screen effects.
+Recovery requires several good measurement windows. A touch screen starts
+at a smaller resolution with the full effects available. A fallback adapter
+starts in the mobile tier.
 Explicit quality:'mobile', 'high' or 'ultra' locks the budget for comparison.
 Mobile uses direct rendering with tone mapping, smaller shadows and closer
 grass cutoffs. High uses half-resolution ambient occlusion and bloom. Ultra

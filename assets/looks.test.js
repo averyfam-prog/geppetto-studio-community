@@ -1,14 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {artStyle} from './looks.js';
+import {artStyle,sceneStyle} from './looks.js';
 import {dressStreet} from './street-art.js';
 import {Group} from 'three/webgpu';
 
 const styles=['cinematic','dark-fantasy','cel','sci-fi','retro'];
-test('global looks are opt-in and separate from village construction',()=>{
+test('automatic scenes use cinematic while village and explicit looks take priority',()=>{
   assert.equal(artStyle(),undefined);
   for(const id of styles)assert.equal(artStyle(id),id);
-  for(const id of ['classic','storybook','constructor','__proto__',true,{}])
+  const scene=new Group(),village=new Group();
+  scene.add(village);
+  assert.equal(sceneStyle(scene),'cinematic');
+  assert.equal(sceneStyle(scene,'classic'),'classic');
+  village.userData.classicVillage=true;
+  assert.equal(sceneStyle(scene),'classic');
+  village.userData.storybook=true;
+  assert.equal(sceneStyle(scene),'storybook');
+  assert.equal(sceneStyle(scene,'cel'),'cel');
+  village.visible=false;
+  assert.equal(sceneStyle(scene),'cinematic');
+  for(const id of ['storybook','constructor','__proto__',true,{}])
     assert.throws(()=>artStyle(id),/Unknown Studio art style/);
 });
 

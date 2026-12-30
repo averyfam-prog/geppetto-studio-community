@@ -834,10 +834,7 @@ function animateBeacon(group, t) {
       const pivot=new T.Group();
       tree.add(pivot);pivot.position.y=-h/2;
       mesh(pivot,box,0x814538,0,.5*s,0,.28*s,s,.28*s);
-      for(let j=0;j<3;j++){
-        const r=(.98-j*.18)*s;
-        mesh(pivot,pine,[0x156756,0x218363,0x5ca556][j],0,(1.2+j*.59)*s,0,r,1.55*s,r);
-      }
+      Studio.forest(pivot,[{x:0,y:0,z:0,h,fir:true,color:i%2?0x218363:0x397849}]);
     });
     stones.forEach(([x,z,r,color],i)=>{
       const g=scenery('rock'+i,x,.45*r,z,[1.7*r,1.1*r,1.7*r],14,'rock',color);

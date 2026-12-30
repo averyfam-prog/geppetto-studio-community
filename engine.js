@@ -1,4 +1,5 @@
-import {artStyle,artPipeline} from './assets/looks.js';
+import {forest} from './assets/village/foliage.js';
+import {artStyle,artPipeline,sceneStyle} from './assets/looks.js';
 import {fitPlayerView,qualityPlan} from './assets/quality.js';
 import {character,player} from './assets/character.js';
 import {surfaces,relief} from './assets/environment.js';
@@ -27,11 +28,11 @@ async function start(build, options = {}) {
   const mobile=matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<1100;
   const mode=options.quality??'auto';
   const style=artStyle(options.style??window.Studio.defaults?.style);
-  report.style=style??null;
+  // Resolve automatic rendering after the game supplies its scene.
   const renderer = new T.WebGPURenderer({powerPreference: 'high-performance',
     // Styled games render to a single-sample scene pass. Water reads its depth.
-    antialias:!style&&mode!=='mobile'&&!(mobile&&mode==='auto')});
-  if(options.shadows===true)renderer.shadowMap.enabled=true;
+    antialias:style==='classic'&&mode!=='mobile'});
+  renderer.shadowMap.enabled=options.shadows??(style!=='classic');
   await renderer.init();
   if (!renderer.backend.isWebGPUBackend) throw Error('WebGPU required');
   const device = renderer.backend.device;
@@ -40,7 +41,7 @@ async function start(build, options = {}) {
     timestamps:device.features.has('timestamp-query'), resolution:[1920,1080]});
   device.addEventListener('uncapturederror', e => log('device', e.error.message));
   device.lost.then(e => log('lost', e.message));
-  const quality=qualityPlan({mode,mobile,adaptiveDetail:!!style,fallback:isFallbackAdapter,
+  const quality=qualityPlan({mode,mobile,adaptiveDetail:true,fallback:isFallbackAdapter,
     fixed:query.has('inspect')||query.has('benchmark')||!!options.replay});
   report.quality=quality.tier;
   document.body.append(renderer.domElement);
@@ -84,15 +85,20 @@ async function start(build, options = {}) {
   });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
-  const pipeline=style?artPipeline(renderer,scene,camera,quality.tier,style):
-    window.Studio.createPipeline?.(renderer,scene,camera,quality.tier);
-  report.storybook=!style&&!!pipeline;
+  const chosen=sceneStyle(scene,style);
+  const story=chosen==='storybook'&&window.Studio.createPipeline;
+  report.storybook=!!story;
+  report.style=story||chosen==='classic'?null:chosen==='storybook'?'cinematic':chosen;
+  report.renderer=story?'storybook':report.style??'classic';
+  const pipeline=story?story(renderer,scene,camera,quality.tier):
+    report.style?artPipeline(renderer,scene,camera,quality.tier,report.style):null;
   const timer = new T.GPUTimer(renderer);
   device.pushErrorScope('validation');
   await renderer.compileAsync(scene,camera);
   const error = await device.popErrorScope();
   if (error) throw Error(error.message);
   function draw(cpuStart, interval) {
+    report.detail=quality.detail;
     timer.begin();
     if(pipeline)pipeline.render(sim.trace.length/60,quality.detail);else renderer.render(scene,camera);
     const timing = {cpu:performance.now()-cpuStart,interval};
@@ -124,7 +130,7 @@ async function start(build, options = {}) {
   if (!query.has('inspect')) requestAnimationFrame(frame);
 }
 
-window.Studio = {character,player,npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
+window.Studio = {forest,character,player,npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
   AmbientLight:T.AmbientLight, DirectionalLight:T.DirectionalLight, PointLight:T.PointLight,
   HemisphereLight:T.HemisphereLight, Fog:T.Fog, FogExp2:T.FogExp2, Color:T.Color,
   Vector2:T.Vector2, Vector3:T.Vector3, Group:T.Group, Object3D:T.Object3D,
