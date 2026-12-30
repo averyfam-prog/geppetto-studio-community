@@ -45,6 +45,10 @@ export function validate(folder){
   if(!['world','drive'].includes(config.mode)||!Array.isArray(config.assets))errors.push('Check studio.json mode and assets');
   try{new Script(entry,{filename:'entry.js'});if(['campaign','journey'].includes(config.template))campaignFiles(folder,config.template==='journey');}catch(e){errors.push(e.message);}
   const warnings=[...methodHints(entry),...worldWarnings(entry)];
+  if(!errors.length&&['campaign','journey'].includes(config.template)){
+    for(const [name,script] of Object.entries(campaignFiles(folder,config.template==='journey').scripts))
+      warnings.push(...worldWarnings(script).map(w=>name+' '+w));
+  }
   return {valid:errors.length===0,errors,warnings:warnings.slice(0,8),omitted:Math.max(0,warnings.length-8),coverage:'Static checks only. Build and exercise actual controls.'};
 }
 

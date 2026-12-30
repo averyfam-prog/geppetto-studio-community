@@ -135,3 +135,5 @@ Studio.story({title:'Frost',steps:[{kind:'talk',name:'Ask Lin',text:['Hello','Ta
 Studio.hud({title,labels,hint}) returns update({values,message,warning,end,target,camera,locked}) and dispose(). Values are percentages, target is a world point. Keep labels short.
 
 For story village options, winter selects green foliage with snow by default and spring uses the green summer palette. Autumn has its own palette. Explicit weather overrides seasonal defaults. Rainy and snowy normalize to rain and snow in JSON.
+
+Custom terrain with landscape:false retains the default storybook building materials, contact shadows and animated fireplaces. Set style:'classic' explicitly for simplified architecture. Supply your own ground, sky and lighting. For a port see WATER.md.

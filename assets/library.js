@@ -121,7 +121,12 @@ export function pack(items,entry,destination,{drive=false,world=drive,music=null
   const combined=header+settings+'\n// Studio entry SHA256 '+entrySHA256+'\n'+entry+'\n';
   new Script(combined,{filename:'scene.js'});
   const warnings=checkEntry(items,entry);
-  if(world) warnings.push(...worldWarnings(entry));
+  if(world){
+    warnings.push(...worldWarnings(entry));
+    for(const [i,text] of zoneSources.entries()){
+      for(const warning of worldWarnings(text))warnings.push('Zone '+(i+1)+' '+warning);
+    }
+  }
   const sha256=createHash('sha256').update(combined).digest('hex');
   // The tagged player lacks shader-node exports. Only a shader selection needs
   // a fresh bundle. Import the original engine so there is one Three instance.

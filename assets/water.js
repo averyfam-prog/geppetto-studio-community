@@ -372,6 +372,22 @@ export function waterSurface(T, random, p, style) {
     if(index<0) throw Error('Expected beauty, reflection, depth, foam or normal');
     debug.value=index;
   };
+  // Keep at least six samples per swell where the device budget permits.
+  // Keep segment counts even and move the sheet by complete cells in follow().
+  let nx=128,nz=96;
+  function refine(){
+    if(course||!style.crest)return;
+    const mobile=globalThis.matchMedia?.('(pointer:coarse)').matches;
+    const max=mobile?192:384;
+    const cells=(span,min)=>Math.max(min,Math.min(max,32*Math.ceil(
+      span*6/(32*settings.value.x*settings.value.z))));
+    const x=cells(group.scale.x*8,128),z=cells(group.scale.z*6,96);
+    if(x===nx&&z===nz)return;
+    mesh.geometry.dispose();
+    mesh.geometry=new T.PlaneGeometry(8,6,x,z).rotateX(-Math.PI/2);
+    if(underside)underside.geometry=mesh.geometry;
+    nx=x;nz=z;
+  }
   data.fit=({width,length=width,level=0,units=Math.max(1,width/76,length/57)}={})=>{
     if(course) throw Error('Use setCourse for a river ribbon');
     if(![width,length,level,units].every(Number.isFinite)||Math.min(width,length,units)<=0)
@@ -379,6 +395,7 @@ export function waterSurface(T, random, p, style) {
     group.scale.set(width/8,1,length/6);
     group.position.y=level;
     settings.value.x=units;
+    refine();
     return group;
   };
   data.configure=options=>{
@@ -406,12 +423,13 @@ export function waterSurface(T, random, p, style) {
         else throw Error('Invalid water setting '+key);
       }
     }
+    refine();
     return group;
   };
   data.follow=(x,z)=>{
     if(course) throw Error('A river ribbon stays on its course');
     if(!Number.isFinite(x)||!Number.isFinite(z)) throw Error('follow expects finite x and z');
-    const dx=Math.abs(group.scale.x)/16, dz=Math.abs(group.scale.z)/16;
+    const dx=Math.abs(group.scale.x)*8/nx, dz=Math.abs(group.scale.z)*6/nz;
     group.position.x=Math.round(x/dx)*dx;
     group.position.z=Math.round(z/dz)*dz;
   };
@@ -427,6 +445,19 @@ export function waterSurface(T, random, p, style) {
       +0.30*Math.sin(u*3.67+v*4.7+t*1.14)
       +0.15*Math.sin(v*8.02-u*4.18+t*2.14+phase.value));
   };
+  // Sample the same two triangles as PlaneGeometry at the contact point.
+  data.surfaceAt=(x,z,tick)=>{
+    if(course||!style.crest)return data.heightAt(x,z,tick);
+    const dx=group.scale.x*8/nx,dz=group.scale.z*6/nz;
+    const u=(x-group.position.x)/dx,v=(z-group.position.z)/dz;
+    const a=u-Math.floor(u),b=v-Math.floor(v);
+    const x0=x-a*dx,z0=z-b*dz,h=data.heightAt;
+    const east=h(x0+dx,z0,tick),south=h(x0,z0+dz,tick);
+    return a+b<=1?(1-a-b)*h(x0,z0,tick)+a*east+b*south:
+      (a+b-1)*h(x0+dx,z0+dz,tick)+(1-b)*east+(1-a)*south;
+  };
+  data.surfaceInfo=()=>({columns:nx,rows:nz,crestLimit:group.position.y+settings.value.x*settings.value.y,
+    cellWidth:group.scale.x*8/nx,cellLength:group.scale.z*6/nz});
   // Average the swell slope over a footprint. Avoid tracking the tiny
   // fragment-only ripples with floating scenery and vehicles.
   data.normalAt=(x,z,tick,radius=0.05*settings.value.x,out=new T.Vector3())=>{
@@ -442,7 +473,7 @@ export function waterSurface(T, random, p, style) {
       throw Error('float expects an object, tick, yaw in radians and lift');
     const {x,z}=object.position;
     data.normalAt(x,z,tick,radius,tilt);
-    object.position.y=data.heightAt(x,z,tick)+lift;
+    object.position.y=data.surfaceAt(x,z,tick)+lift;
     object.quaternion.setFromUnitVectors(up,tilt).multiply(rotation.setFromAxisAngle(up,yaw));
     return object;
   };

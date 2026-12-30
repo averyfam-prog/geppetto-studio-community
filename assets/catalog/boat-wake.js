@@ -45,7 +45,7 @@ export default function boatWake(T, random, p) {
     const count=trail.length;
     mesh.visible=count>1 && energy.value>0.002;
     if(count<2) return;
-    const height=water?.userData.heightAt;
+    const height=water?.userData.surfaceAt??water?.userData.heightAt;
     for(let i=0;i<=n;i++){
       // Use a longer baseline further down the widening wake. This damps
       // large lateral jumps from small steering corrections at low speeds.

@@ -60,6 +60,10 @@ try{
     const {connection,serve}=await import('./mcp.mjs');
     if(command==='connect')console.log(JSON.stringify(connection(args[0],inspect,canPlan),null,2));
     else await serve(args[0],inspect,canPlan);
+  }else if(command==='verify-lan'){
+    if(!args.length||args.length>2)throw Error('Use verify-lan LIBRARY [ID]');
+    const {verifyLan}=await import('./preview.mjs');
+    console.log(JSON.stringify(await verifyLan(...args)));
   }else if(command==='publish-lan'){
     if(args.length!==2)throw Error('Use publish-lan PROJECT LIBRARY');
     const {publishLan}=await import('./preview.mjs');
@@ -94,6 +98,6 @@ try{
     console.log(JSON.stringify(report,null,2));
     if(!report.ready)process.exitCode=1;
   }else if(command==='--version')console.log(version);
-  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect] [--plan]] | mcp [DIR [--inspect] [--plan]] | publish-lan PROJECT LIBRARY | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [story|race|skirmish|quest|village|drive|world|wrenlow|characters|workshop|playground|adventure|campaign|journey] | journey check|test|zone|replace|restore DIR [ARGS] | recipe [topic] | api [method] | plan DIR | validate DIR | review DIR | playtest DIR | brief story|race|skirmish | compose NEW_DIR FILE.json | balance DIR [SEED ...] | scenario DIR [FILE.json|RUN_ID] | specialists | specialist ID | team-setup [automatic|solo|small|full] [--scope=fix|feature|game] [--budget=lean|balanced|expanded] [--delegation=unknown|available|unavailable] [--signals=repeated-failure,regression,independent-check,visual,playability,complex] | focus DIR [topic] [--lines=N-M] [--seen=ids] [--limit=N] | build DIR | test DIR | export DIR FILE.zip');
+  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect] [--plan]] | mcp [DIR [--inspect] [--plan]] | publish-lan PROJECT LIBRARY | verify-lan LIBRARY [ID] | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [voyage|story|race|skirmish|quest|village|drive|world|wrenlow|characters|workshop|playground|adventure|campaign|journey] | journey check|test|zone|replace|restore DIR [ARGS] | recipe [topic] | api [method] | plan DIR | validate DIR | review DIR | playtest DIR | brief story|race|skirmish|voyage | compose NEW_DIR FILE.json | balance DIR [SEED ...] | scenario DIR [FILE.json|RUN_ID] | specialists | specialist ID | team-setup [automatic|solo|small|full] [--scope=fix|feature|game] [--budget=lean|balanced|expanded] [--delegation=unknown|available|unavailable] [--signals=repeated-failure,regression,independent-check,visual,playability,complex] | focus DIR [topic] [--lines=N-M] [--seen=ids] [--limit=N] | build DIR | test DIR | export DIR FILE.zip');
   else throw Error('Unknown command. Try --help.');
 }catch(error){console.error(error.message);process.exitCode=1;}

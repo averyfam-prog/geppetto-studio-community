@@ -106,3 +106,13 @@ A waterscape accepts update(tick,player.group.position) to add shallow
 footstep ripples. For a raw surface use surface.userData.footsteps(position,tick)
 after update(tick). This uses the existing impact pool and leaves buoyancy
 unchanged. Use clearImpacts() on restart.
+
+## Trading and port scenes
+
+Start with studio init DIR voyage. Studio.voyage({title:'Copper Coast',ports:['Vale','Cape'],goods:['Spices','Linen']}) runs a route in listed order. Use the voyage template so open-ocean and boat-wake are included. Select Trade to load goods with a higher price at the next stop. Space boards along the pier, arrows steer and Space lands near the destination. R resets the voyage. A delivered profit counts toward the gold target.
+
+For custom world games Studio.sailingShip({flag:'#952830',seed:7}) returns a group facing -Z with its waterline at local y=0. Use group.userData.sails(true) at sea. Studio.harbor({seed:7}) returns a quay, breakwater and distant buildings. Place a landscape:false village at the origin and water at -1.35. The pier runs along x=0 from z=26 to 46. Studio.inReach(point,a,b,radius) checks a whole segment in XZ, useful for platforms, ladders or boarding.
+
+Studio.exchange(ports,goods,capacity=8) supplies price(portIndex,itemIndex), gold, cargo, used(), reset() and trade(portIndex,itemIndex,signedAmount). Positive buys and negative sells. Failed trades return false without changing state.
+
+Open ocean refines the grid when fitting short waves. Call water.userData.surfaceAt(x,z,tick) for actual triangle height, heightAt for continuous height and surfaceInfo() for grid spacing and crestLimit. Keep dry areas above crestLimit. Use inspect('depth'), inspect('normal'), inspect('foam') or inspect('reflection') to isolate artifacts and inspect('beauty') to return.
