@@ -1,4 +1,4 @@
-import {readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
+import {existsSync,readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import {join,resolve,dirname} from 'node:path';
 import {sketchTools} from '../assets/sketch.js';
@@ -7,7 +7,7 @@ import {zipSync} from 'fflate';
 import {root,version,browser} from './config.mjs';
 import {pack,catalog,select} from '../assets/library.js';
 
-import {starter,projectEntry} from './description.mjs';
+import {starter,projectEntry,describe} from './description.mjs';
 import {campaignFiles,initCampaign} from './campaign.mjs';
 
 export const templates={voyage:'assets/examples/voyage.js',story:'assets/examples/story.js',race:'assets/examples/race.js',skirmish:'assets/examples/skirmish.js',quest:'assets/examples/quest.js',journey:'journey.json',campaign:'campaign.json',adventure:'games/bridge-keeper/entry.js',playground:'assets/examples/playground.js',characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
@@ -30,7 +30,8 @@ export function init(folder,template='village',{description=false}={}){
   }else copyFileSync(join(root,templates[template]),join(folder,'entry.js'));
   if(template==='adventure')for(const file of ['focus.json','playtest.json'])copyFileSync(join(root,'games/bridge-keeper',file),join(folder,file));
   const project=template==='adventure'?JSON.parse(readFileSync(join(root,'games/bridge-keeper/studio.json'),'utf8')):{version,template,...(template==='playground'?{name:'Physics Playground',description:'Test structural collapse, fire, water and throwable debris.',controls:'WASD or stick to walk. Select equipment and tap a target.'}:{}),...(template==='wrenlow'?{name:'Wrenlow-in-the-Vale',description:'Explore a mountain village.',controls:'W/S to walk, A/D to turn, Q/E to sidestep. Drag to look.'}:{}),mode:template==='drive'?'drive':'world',assets:[],music:template==='wrenlow'?'ambient':null};
-  if(game)Object.assign(project,{source:'game.json',gameId:randomUUID()});
+  Object.assign(project,{gameId:randomUUID(),gameVersion:'1.0.0',saveSchemaVersion:1});
+  if(game)project.source='game.json';
   // The example manifest is a pinned source. Only the newly created copy
   // uses the running toolkit, just like the other templates.
   if(template==='adventure')project.version=version;
@@ -64,7 +65,20 @@ export function build(folder){
   const directory=join(out,'game');
   const report=pack([...ids].map(id=>select(items,id)),entry,directory,{world:true,drive:config.mode==='drive',music:config.music,defaults:config.defaults,zoneSources:Object.values(campaign?.scripts??{})});
   if(campaign)for(const [name,data] of Object.entries(campaign.scripts))writeFileSync(join(directory,name),data);
-  if(config.source==='game.json')report.payloadSHA256=payloadDigest(directory);
+  report.payloadSHA256=payloadDigest(directory);
+  const recipe=config.source==='game.json'?describe(folder,true,config):null;
+  if(recipe&&projectEntry(folder,config)!==entry)throw Error('Project changed while building');
+  const metadata={gameId:config.gameId,gameVersion:config.gameVersion??'1.0.0',
+    saveSchemaVersion:config.saveSchemaVersion??1,title:recipe?.title??config.name??config.template,
+    toolkit:version,controls:config.controls??'',template:config.template};
+  if(recipe){
+    const {version,gameId,gameVersion,saveSchemaVersion,source,template,mode,assets,music,defaults}=config;
+    const snapshot=JSON.stringify({game:recipe,
+      studio:{version,gameId,gameVersion,saveSchemaVersion,source,template,mode,assets,music,defaults}});
+    report.recipeSHA256=createHash('sha256').update(snapshot).digest('hex');
+    writeFileSync(join(out,'recipe.json'),snapshot);
+  }
+  report.metadata=metadata;
   writeFileSync(join(out,'build.json'),JSON.stringify(report,null,2));
   return {...report,directory};
 }
@@ -132,6 +146,9 @@ export async function testGame(directory){
     errors.push(...report.errors, ...await page.evaluate(()=>window.report.errors));
     if(!report.ready||errors.length)throw Error(JSON.stringify([...new Set(errors)]));
     const receipt={ready:true,steps:60,payloadSHA256:digestFiles(files)};
+    const reportFile=resolve(directory,'..','build.json');
+    if(existsSync(reportFile))receipt.reportSHA256=createHash('sha256').update(readFileSync(reportFile)).digest('hex');
+    receipt.coverSHA256=createHash('sha256').update(readFileSync(screenshot)).digest('hex');
     writeFileSync(resolve(directory,'..','tested.json'),JSON.stringify(receipt,null,2),{flag:'wx'});
     return {...receipt,screenshot};
   }finally{server.close();await app?.close();}

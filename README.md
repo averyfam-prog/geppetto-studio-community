@@ -43,6 +43,10 @@ Make a village quest. Have Orla give me an ember, solve a three-lantern puzzle, 
 
 [See how these screenshots were captured](gallery/README.md). For a small editable project use [game.json](portable/README.md#start-with-a-description). The toolkit fills in omitted settings.
 
+## Transfer a game
+
+Ask your agent to package the tested game as a playable .gppgame file. Choose editable to include a resolved description, or recipe for a smaller rebuildable project. [See the three modes and rollback commands](portable/README.md#portable-game-packages).
+
 ## Where to play
 
 ```text

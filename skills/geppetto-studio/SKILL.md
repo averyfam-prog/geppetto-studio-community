@@ -49,6 +49,10 @@ After verifying the desktop ZIP against the release checksums, run `doctor` and 
 
 Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
 
+## Transfer
+
+Use test DIR, then package create BUILD_GAME_DIR FILE.gppgame playable and package verify FILE.gppgame. Preserve the tested bytes. Use editable or recipe only when the user wants to share the description. Do not publish without permission.
+
 ## Small edits
 
 Use studio_get or `get DIR FIELD` for the current revision. Use `set DIR FIELD JSON REV` for one change or `patch DIR FILE REV` for a batch. Add `--preview` for a dry run. With explicit `--edit` access use studio_edit. Refresh on conflicts. Use undo or redo with the latest revision. Keep module references and local overrides intact.

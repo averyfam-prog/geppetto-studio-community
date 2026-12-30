@@ -1,4 +1,4 @@
-# Geppetto Studio v0.53.0
+# Geppetto Studio v0.54.0
 
 ## First-run welcome
 
@@ -33,6 +33,20 @@ Plots start at zero, two per row followed by the last house. Local properties ov
 | Race and skirmish | Layout, theme and laps, or range, angle, mood and difficulty |
 
 Use the existing JavaScript APIs for custom cameras, lighting rigs, audio, fire, NPC behavior, terrain, ship geometry, vehicle physics or HUD layouts. The field schema lists only the supported description controls.
+
+## Portable game packages
+
+Use `test DIR`, then copy the returned game directory as BUILD. Run `package create BUILD game.gppgame playable`. Package creation uses the tested files and cover without rebuilding. Give a receiver the complete file. Use `package verify game.gppgame` before `package install game.gppgame STORE`. Open game/index.html inside the reported revision in a WebGPU browser. Install a new revision with the same ID to update, then `package rollback STORE ID` to switch back. Use a separate writable store, one writer at a time.
+
+| Mode | Contents | Receiver |
+| --- | --- | --- |
+| playable | Player, zones, licenses and cover | No model or Studio needed to play extracted files |
+| editable | Player plus expanded description and build settings | Use `package unpack FILE NEW_DIR` for a separate project |
+| recipe | Expanded description and settings, no player | Unpack and build with the recorded toolkit pin |
+
+Studio is needed to manage packages. Anyone with a ZIP reader can open a trusted playable package by extracting all files and opening game/index.html. Keep the original project for sparse settings, modules and history. Editable and recipe modes require description projects. Set a stable lowercase gameId in studio.json on older projects without an ID before building. Keep the same ID across updates. The gameVersion and saveSchemaVersion are independent of the toolkit version.
+
+`package inspect FILE` reports file digests, toolkit pin and controls. Digests detect damage and do not authenticate the author. Only run games from trusted sources. Review source and visible content for private information before sharing. Existing ZIP export remains available.
 
 ## Keep the tested files
 
