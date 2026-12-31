@@ -43,9 +43,27 @@ export function worldWarnings(source){
   const known=new Set([...publishedTypes(),'Raycaster','MeshBasicNodeMaterial']);
   const names=['Studio.THREE'];
   for(const alias of code.matchAll(/(?:\b(?:const|let|var)\s+|,\s*)(\w+)\s*=\s*Studio\.THREE\b(?!\s*\.)/g)) names.push(alias[1]);
-  for(const m of code.matchAll(/\b(?:const|let|var)\s*\{\s*THREE(?:\s*:\s*(\w+))?\s*\}\s*=\s*Studio\b/g)) names.push(m[1]??'THREE');
+  const imports=new Map();
+  for(const match of code.matchAll(/\b(?:const|let|var)\s*\{([^{}]+)\}\s*=\s*Studio\b(?!\s*\.)/g)){
+    for(const field of match[1].split(',')){
+      const pair=/^\s*(\w+)(?:\s*:\s*(\w+))?\s*$/.exec(field);
+      if(!pair)continue;
+      imports.set(pair[2]??pair[1],pair[1]);
+      if(pair[1]==='THREE')names.push(pair[2]??pair[1]);
+    }
+  }
   const hints=[];
   const line=m=>'Line '+code.slice(0,m.index).split('\n').length+' ';
+  for(const m of code.matchAll(/\b(Studio\.\w+|\w+)\s*\.\s*define\s*\(/g)){
+    if(m[1]==='Studio.controls'||imports.get(m[1])==='controls')
+      hints.push(line(m)+'Use ctx.actions.define(id,{label,keyboard,execute}) inside Studio.start. Studio.controls creates an input preset.');
+  }
+  for(const m of code.matchAll(/\b(Studio\.\w+|\w+)\s*\(\s*\{\s*kind\s*:/g)){
+    if(m[1]!=='Studio.wildlife'&&imports.get(m[1])!=='wildlife')continue;
+    const value=/^\s*(['"])([\w-]+)\1/.exec(source.slice(m.index+m[0].length));
+    if(value&&!['seabirds','fish','insects','rabbits'].includes(value[2]))
+      hints.push(line(m)+'Unknown wildlife '+value[2]+'. Choose seabirds, fish, insects or rabbits.');
+  }
   const checks=[
     [/\bnew\s+Studio\.([A-Z]\w+)\s*\(/,'Three constructors live under Studio.THREE.'],
     [/\bMath\.random\s*\(/,'Use the seeded random function from Studio.start or api.random() inside a system.'],

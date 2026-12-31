@@ -32,3 +32,40 @@ test('instanced families have stable sockets, bounded batches and finite transfo
   });
   a.dispose();b.dispose();
 });
+
+import {materialLibrary} from './materials.js';
+test('rotated solids, optional surface maps and a cheaper palm silhouette',()=>{
+  const materials=materialLibrary({size:64});
+  const list=[{kind:'dock',yaw:Math.PI/2,x:10,solid:true},{kind:'palm'}];
+  const rich=scenery(list,{materials}),simple=scenery(list,{light:true});
+  assert(rich.solids[0].x>12&&rich.solids[0].w>6);
+  assert(rich.group.children.some(m=>m.material.map===materials.get('oak').map));
+  const count=s=>s.group.children.reduce((n,m)=>n+m.count,0);
+  assert(count(simple)<count(rich));
+  const mesh=rich.group.children.find(m=>m.material.map===materials.get('leaves').map);
+  rich.update(8,0);const rest=mesh.instanceMatrix.array.slice();
+  rich.update(9,.8);assert.notDeepEqual(rest,mesh.instanceMatrix.array);
+  rich.update(10,0);assert.deepEqual(rest,mesh.instanceMatrix.array);
+  rich.dispose();simple.dispose();materials.dispose();
+});
+
+test('region fades reverse smoothly and never edit a shared source material',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(90,1,.1,1000);
+  const mat=new T.MeshBasicMaterial(),box=new T.BoxGeometry();
+  const regionsView=regions(scene,archipelago(['A','B']).sites,()=>new T.Mesh(box,mat),{blendTicks:4});
+  const first=regionsView.groups[0];
+  camera.position.z=200;regionsView.update(camera);
+  assert.equal(first.near.visible,false);
+  camera.position.z=100;regionsView.update(camera);
+  assert(first.near.visible&&first.far.visible);
+  assert.notEqual(first.near.material,mat);
+  assert.equal(first.near.material.opacity+first.far.material.opacity,1);
+  assert.equal(mat.opacity,1);
+  camera.position.z=200;regionsView.update(camera);
+  assert.equal(first.near.visible,false);
+  assert.equal(first.far.material,mat);
+  for(let i=0;i<4;i++)regionsView.update(camera,'A');
+  assert.equal(first.near.material,mat);
+  assert.equal(first.far.visible,false);
+  regionsView.dispose();mat.dispose();box.dispose();
+});

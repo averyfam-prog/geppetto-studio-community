@@ -20,3 +20,11 @@ Separate movement and fire zones. Leave room for fingers and screen cutouts. Pro
 
 ## Review and variety
 Replay from a clean start with no hints. Try a wrong solution, exhaust a resource, retry, win and replay. Compare matched screenshots and input traces. Record what the player learned and cut repeated tasks that add no new decision. Pair a traversal challenge with a quiet exploration beat.
+
+## Compare a visual brief
+
+Start from a written brief or an image the author can use. Record the intended subject, camera height and direction, screen position, silhouette, warm and cool areas, light source, haze, surface scale, motion and prop density. Identify one gameplay target that must remain visible. Use context and capabilities to locate matching materials, scenery, weather and actions. Keep reference files outside the export.
+
+Capture the starting point and candidate at the same seed, tick, camera, viewport and backend. Change a single setting first. Check a near surface, a mid-distance interaction and a wide skyline. Look for scale changes at UV seams, fog hiding landmarks, a bright sky flattening the subject, or motion competing with input. Photograph the same approach during movement. Record the player's verdict alongside any measurements. Do not equate pixel similarity with playability.
+
+The harbor lab exposes the relevant controls. Apply restarts the scene and puts the parameters into the URL. Save the URL with the screenshots. The light finish reduces texture resolution, render resolution and postprocessing together. Use a single slider at a fixed finish to attribute a change. Raising exposure affects the whole scene. Bloom adds a bright-pass halo on supported settings. Lower fog density increases visibility. Excessive scattering weakens the distinction between the horizon and the sky. Age, salt and damage affect material generation only when maps are enabled.

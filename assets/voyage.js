@@ -134,7 +134,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     }
     decorate?.(root,site,i,near);
     return root;
-  });
+  },{blendTicks:24});
   if(chart){
     const span=Math.max(640,...chart.sites.map(s=>2*Math.max(Math.abs(s.x),Math.abs(s.z))+420));
     water.fit({width:span,length:span,units:6,level:-1.35});

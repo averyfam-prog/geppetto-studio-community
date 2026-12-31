@@ -41,21 +41,57 @@ export function archipelago(ports,layout){
 }
 
 // Transition thresholds are screen-space radii. The lower exit threshold prevents chatter.
-export function regions(scene,sites,create,{enter=.23,exit=.18,radius=32}={}){
+// During a blend only the two temporary layers use transparent materials.
+// Keep the originals intact, including shared maps and per-instance colors.
+function fadeLayer(root){
+  const copies=new Map(),originals=new Map();
+  function copy(m){
+    if(!copies.has(m)){
+      const clone=m.clone();
+      clone.transparent=true;clone.depthWrite=false;
+      copies.set(m,clone);
+    }
+    return copies.get(m);
+  }
+  function restore(){
+    for(const [node,material] of originals)node.material=material;
+    originals.clear();
+  }
+  return {
+    show(value){
+      root.visible=value>0;
+      if(value<=0||value>=1){restore();return}
+      if(!originals.size)root.traverse(node=>{
+        if(!node.material)return;
+        originals.set(node,node.material);
+        node.material=Array.isArray(node.material)?node.material.map(copy):copy(node.material);
+      });
+      for(const [src,dst] of copies)dst.opacity=src.opacity*value;
+    },
+    dispose(){restore();for(const clone of copies.values())clone.dispose();copies.clear()}
+  };
+}
+export function regions(scene,sites,create,{enter=.23,exit=.18,radius=32,blendTicks=0}={}){
+  if(!Number.isSafeInteger(blendTicks)||blendTicks<0||blendTicks>600)throw Error('Expected zero to 600 blend ticks');
   if(!(enter>exit&&exit>0&&radius>0))throw Error('Invalid region thresholds');
   const groups=sites.map((site,i)=>{
     const root=new T.Group(),far=create(site,i,false),near=create(site,i,true);
     root.name=site.id;root.position.set(site.x,0,site.z);root.rotation.y=site.angle;
     root.add(far,near);scene.add(root);near.visible=false;
-    return {root,far,near,site};
+    return {root,far,near,site,detail:false,amount:null,high:fadeLayer(near),low:fadeLayer(far)};
   });
   function update(camera,active){
     for(const item of groups){
       const {root,far,near,site}=item;
       const projected=radius/(Math.max(.1,camera.position.distanceTo(root.position))*Math.tan(camera.fov*Math.PI/360));
-      near.visible=active===site.id||projected>(near.visible?exit:enter);
-      far.visible=!near.visible;
+      item.detail=active===site.id||projected>(item.detail?exit:enter);
+      const target=Number(item.detail);
+      if(!blendTicks||item.amount===null)item.amount=target;
+      else item.amount+=Math.sign(target-item.amount)*Math.min(1/blendTicks,Math.abs(target-item.amount));
+      if(Math.abs(target-item.amount)<1e-8)item.amount=target;
+      const eased=item.amount*item.amount*(3-2*item.amount);
+      item.high.show(eased);item.low.show(1-eased);
     }
   }
-  return {groups,update,dispose(){for(const {root} of groups)root.removeFromParent()}};
+  return {groups,update,dispose(){for(const {root,high,low} of groups){high.dispose();low.dispose();root.removeFromParent()}}};
 }

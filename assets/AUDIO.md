@@ -42,3 +42,9 @@ Use the Studio Python interpreter to run `python -B assets/audio_probe.py eviden
 ## Weather
 
 Call `Studio.environment(ctx,{preset:'storm-squall'})` once and pass the mixer as the second argument to its `step(tick,Assets.sound)`. Wind works inland. Add `coastal:true` for surf near a shoreline. Voyage selects coastal ambience when weather is enabled. Dispose the environment on leaving the region to release its loops.
+
+## Gameplay feedback
+
+Studio.feedback({sound:Assets.sound,listener:()=>player,particles,caption,seed}) routes one event to the existing mixer, a Studio.bursts pool and a caption callback receiving type and target id. Supply any subset. Call feedback.emit({type:'land',x,y,z,eventId:'left-foot'},tick). A repeated eventId within one tick is suppressed. For unnumbered events emit once when the event occurs. Call feedback.reset() on retry. A listener returns x, y, z and yaw.
+
+Use bindings:{land:['step','dust'],skid:null} to replace or disable a response. The first element is the sound, followed by zero or more particle names. Include the particle group in the scene, call particles.step(dt) and dispose it when leaving. Defaults include fire, blocked, splash, warning, block, slash, hit, hurt, defeated, loot, checkpoint, land, skid, victory and defeat. Never rely on a cue being audible.

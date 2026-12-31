@@ -40,3 +40,15 @@ test('inland weather omits surf and leaving one region releases only its own voi
   port.dispose();assert.deepEqual([...voices.values()],['wind']);
   hill.dispose();assert.equal(voices.size,0);
 });
+
+test('inland lighting options are isolated, repeatable and bounded',()=>{
+  for(const preset of ['alpine-dawn','forest-clearing','rainy-city']){
+    const day=climate({preset,hour:12}),night=climate({preset,hour:0});
+    assert.notEqual(day.zenith,night.zenith);
+    assert.equal(day.sun,1);assert.equal(night.sun,0);
+    assert.deepEqual(climate({preset,hour:24}),night);
+    assert.deepEqual(climate({preset,hour:12}),day);
+  }
+  for(const bad of [{hour:25},{hour:-1},{light:1},{grade:2},{scatter:NaN},{constructor:1}])
+    assert.throws(()=>climate(bad));
+});

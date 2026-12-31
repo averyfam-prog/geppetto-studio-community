@@ -21,19 +21,24 @@ Studio.start(({scene,camera,seed})=>{
   }
   const count=range('Count',120,1),wind=range('Wind',100,45);
   const stats=document.createElement('p');menu.append(stats);
+  const finish=field('Finish',document.createElement('select'));
+  for(const key of ['original','light','rich'])finish.add(new Option(key,key));
+  const libraries={light:Studio.materialLibrary({seed,light:true,size:128}),rich:Studio.materialLibrary({seed})};
   let batch;
   function refresh(){
     batch?.dispose();
     const start=performance.now(),n=Number(count.value),side=Math.ceil(Math.sqrt(n));
     const size=kind.value==='island'?23:['path','bridge','dock','jetty','cliff'].includes(kind.value)?12:7;
     batch=Studio.scenery(Array.from({length:n},(_,i)=>({kind:kind.value,
-      x:(i%side-(side-1)/2)*size,z:(Math.floor(i/side)-(side-1)/2)*size})),{seed,wind:wind.value/100});
+      x:(i%side-(side-1)/2)*size,z:(Math.floor(i/side)-(side-1)/2)*size})),{seed,wind:wind.value/100,materials:libraries[finish.value],light:finish.value==='light'});
     scene.add(batch.group);
     const cost=performance.now()-start;
     stats.textContent=n+' props / '+batch.group.children.length+' batches / '+cost.toFixed(1)+' ms build';
-    const r=size*side;
+    const r=size*side*Math.max(1,.91/camera.aspect);
     camera.position.set(r*.64,r*.58,r*1.23);camera.lookAt(0,n===1?batch.sockets.get('0').y*.4:1,0);
   }
-  menu.oninput=refresh;refresh();
+  menu.oninput=refresh;
+  addEventListener('resize',refresh);
+  refresh();
   return (_,keys,tick)=>batch.update(tick);
-},{controls:false,style:'classic'});
+},{controls:{touch:false,fit:true},style:'classic'});

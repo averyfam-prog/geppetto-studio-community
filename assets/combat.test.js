@@ -49,3 +49,29 @@ test('effect pools stay bounded under repeated volleys',()=>{
   }
   pool.step(3);assert.equal(pool.group.count,0);pool.dispose();
 });
+
+import {feedback,shotView} from './combat.js';
+test('feedback preserves captions with audio off and deduplicates only explicit event identities',()=>{
+  const played=[],captions=[],particles=bursts({capacity:20});
+  const sound={fx:(...args)=>played.push(args),spatial:(ear,pos,options)=>({...options,pan:Math.sign(pos.x-ear.x)})};
+  const cues=feedback({sound,particles,caption:name=>captions.push(name),listener:()=>origin});
+  const e={type:'splash',eventId:'shot-1',x:2,z:3};
+  assert(cues.emit(e,5));assert(!cues.emit(e,5));particles.step(.01);
+  assert.equal(played[0][1].pan,1);
+  assert.equal(particles.group.count,16);
+  const before=particles.group.instanceMatrix.array.slice();
+  cues.reset();cues.emit(e,5);particles.step(.01);
+  assert.deepEqual(played[0],played[1]);
+  assert.deepEqual(before,particles.group.instanceMatrix.array);
+  feedback({caption:t=>captions.push(t)}).emit({type:'warning'});
+  assert.deepEqual(captions,['splash','splash','warning']);
+  particles.dispose();
+});
+test('expired shots cannot hit beyond their lifetime and visual capacity does not drop game shots',()=>{
+  const pool=projectiles({gravity:0}),view=shotView({capacity:1});
+  const target={x:20,y:1,z:0,hp:3};
+  for(let i=0;i<2;i++)pool.fire({origin,target,life:.05,speed:30});
+  view.update(pool.shots);assert.equal(view.group.count,1);assert.equal(pool.shots.length,2);
+  assert.deepEqual(pool.step(1,[target]),[]);assert.equal(target.hp,3);
+  view.update(pool.shots);assert.equal(view.group.count,0);view.dispose();
+});

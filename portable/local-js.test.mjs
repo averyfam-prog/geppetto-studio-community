@@ -40,7 +40,13 @@ test('static modules share revisions and compile offline with file diagnostics',
 });
 test('discovery distinguishes supported, partial and custom mechanics',()=>{
   const rows=capabilities('duel trading multiplayer HUD').matches;
-  assert.deepEqual(rows.map(x=>x.status),['available','partial','available','custom']);
+  assert.equal(rows.find(r=>r.name==='encounter').status,'partial');
+  assert.equal(rows.find(r=>r.name==='duelist').events.at(-1),'loot');
+  assert.equal(rows.find(r=>r.name==='exchange').status,'available');
+  assert.equal(rows.find(r=>r.name==='hud').status,'available');
+  assert.equal(rows.find(r=>r.name===null).status,'custom');
+  assert.deepEqual(capabilities('boarding').matches[0].assets,['open-ocean','boat-wake']);
+  assert.equal(capabilities('remap').matches[0].name,'ui');
   assert.equal(capabilities('fire').matches[0].name,'combustion');
   assert.deepEqual(capabilities('unlisted').matches,[]);
 });

@@ -83,3 +83,11 @@ For a repeatable evaluation, use portable/short-briefs.json with one fresh conte
 ### Test editable descriptions
 
 Run `node portable/verify_short.mjs --description` to exercise a story, a two-lap race and touch combat. For a fresh voyage use `node portable/studio.mjs init evidence/salt voyage --description`, then `node portable/verify_voyage.mjs evidence/salt evidence/original 100`. Set economy.startingGold to 150 and change ocean.foam and ocean.swell in game.json. Repeat with a new output directory and 150 as the final argument. Remove those overrides and repeat with another fresh directory and 100. Compare the route, initial and restart gold, sea images and payload digests. The verifier runs with networking disabled. The touch pass uses emulated taps and the stick for the outbound leg, then keyboard movement for the return.
+
+## Harbor review
+
+Run `node portable/verify_harbor.mjs` and open review.html in the printed evidence directory. The offline report pairs matching frames across four camera poses, three finishes and two renderers. Use `node portable/verify_islands.mjs` for an actual sailing and walking route. Use `node portable/verify_actions.mjs` to exercise input remapping and modal controls.
+
+Add the query flag `profile` to collect per-frame draws, triangles and renderer-tracked memory across passes. The estimate excludes browser overhead and allocations outside the renderer. sceneBuildMs measures synchronous setup, compileMs covers the explicit compile call, and firstPictureMs includes initial rendering. GPU time is absent where timestamps are unavailable. Compare sustained frame distributions with identical settings and document background load.
+
+Run `node portable/verify_cross_style.mjs` for touch-size racing, skirmish, story, journey and textured scenery on both backends. UI inspection notes flag small portrait play areas and scenes without obvious touch controls for manual review. Canvas gestures and fixed-aspect compositions may be intentional.

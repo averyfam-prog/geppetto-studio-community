@@ -1,6 +1,7 @@
 import './world-engine.js';
-import {race} from './drive/race.js';
+import {race,mountRace} from './drive/race.js';
 window.Studio.race=race;
+window.Studio.mountRace=mountRace;
 import {vehicleCombat} from './drive/battle.js';
 window.Studio.vehicleCombat=vehicleCombat;
 import {circuit} from './drive/circuit.js';

@@ -83,7 +83,9 @@ async function start(build, options = {}) {
   resize();
   const layout=keymap(window.Studio.defaults?.keys);
   const actions=actionSet(layout);
+  const buildStart=performance.now();
   const update = build({scene,camera,seed,actions,keyHint:layout.hint,random:random(seed),scatter});
+  report.sceneBuildMs=performance.now()-buildStart;
   // Benchmark inputs follow simulation ticks even when display delivery varies.
   const route = ['ArrowRight','ArrowUp','ArrowLeft','ArrowDown'];
   const script = query.has('benchmark') ? Array.from({length: 4200}, (_,i) =>
@@ -119,14 +121,24 @@ async function start(build, options = {}) {
     report.style?artPipeline(renderer,scene,camera,quality.tier,report.style):null;
   const timer = device ? new T.GPUTimer(renderer) : null;
   device?.pushErrorScope('validation');
+  const compileStart=performance.now();
   await renderer.compileAsync(scene,camera);
+  report.compileMs=performance.now()-compileStart;
+  const profile=query.has('profile');
+  if(profile)renderer.info.autoReset=false;
   const error = await device?.popErrorScope();
   if (error) throw Error(error.message);
   function draw(cpuStart, interval) {
     report.detail=quality.detail;
+    if(profile)renderer.info.reset();
     timer?.begin();
     if(pipeline)pipeline.render(sim.trace.length/60,quality.detail);else renderer.render(scene,camera);
     const timing = {cpu:performance.now()-cpuStart,interval};
+    if(profile){
+      const {render,memory}=renderer.info;
+      Object.assign(timing,{draws:render.drawCalls,triangles:render.triangles,
+        estimatedBytes:memory.total,textureBytes:memory.texturesSize});
+    }
     report.frames.push(timing);
     if (report.frames.length > 10000) report.frames.splice(0,1000);
     timer?.end().then(t => timing.gpu = t?.delta);

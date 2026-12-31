@@ -1,5 +1,17 @@
 // Every row points to an exported world API or an explicit gap.
 const rows=[
+ ['driving racing race car circuit','available','mountRace','Studio.mountRace(ctx,{laps:1})','Requires drive mode. Return this from Studio.start with the drive preset, or use Studio.race with setup.'],
+ ['voyage boarding docking pirate extend','available','mountVoyage','Studio.mountVoyage(ctx,{layout:true})','Return this from Studio.start with player controls. Select open-ocean and boat-wake. Standalone Studio.voyage owns its loop.'],
+ ['keyboard remap controller touch hud ui controls','available','ui','Studio.ui(actions)','Define actions first. Set defaults.keys in studio.json. Use refresh, meter, card, help, tutorial, result and dispose.'],
+ ['weather rain climate atmosphere twilight mountain forest','available','environment',"Studio.environment(ctx,{preset:'alpine-dawn'})",'Use cinematic and a sky dome. Call step(tick,Assets.sound). Enable coastal:true for surf.'],
+ ['texture material surfaces procedural pbr','available','materialLibrary',"Studio.materialLibrary({seed:42}).get('oak')",'For UV geometry. Share a library and dispose after use. Run init DIR harborlab.'],
+ ['trees flowers scenery props terrain palms buildings','available','scenery',"Studio.scenery([{kind:'conifer'}],{seed:42})",'Add group to scene. Call update(tick). Coarse collision bounds are optional. Run init DIR props.'],
+ ['animals birds wildlife flock','available','wildlife',"Studio.wildlife({kind:'seabirds'})",'Add group to scene and call update(tick). Ambient animation only.'],
+ ['duel swords combat duelist','available','duelist','Studio.duelist({hits:3})','Call step(dt,{player,guard,facing,contact}). Supply player position and rig.melee.contact. Add your own character.'],
+ ['particle vfx impact sound effects splash','available','feedback','Studio.feedback({particles:Studio.bursts(),sound:Assets.sound})','Add the particle group to the scene and step it. Pass events to emit(event,tick).'],
+ ['projectile ballistic cannon','available','shotView','Studio.shotView()','Add group to scene and call update(pool.shots). Rendering only.'],
+ ['systems components composition','available','systems','Studio.systems(seed)','Register with parts.use. Supply step(api,dt,input,tick) and plain initial data.'],
+ ['flight glide plane','available','flight','Studio.flight()','Use the flight control preset and terrain clearance. See assets/CONTROLS.md.'],
  ['trading market cargo merchant economy','available','exchange',"Studio.exchange(['Bay','Cape'],['Tea','Silk'])",'trade(portIndex, goodIndex, signedCount), cargo, gold. Supply the market UI.'],
  ['pirate sailing ship boat','available','sailingShip','scene.add(Studio.sailingShip())','Geometry with userData.sails(boolean). Supply motion and combat.'],
  ['pirate port dock harbor','available','harbor','scene.add(Studio.harbor({seed}))','Geometry only. Supply docking and collision.'],
@@ -19,7 +31,17 @@ const rows=[
 export function capabilities(query=''){
   const terms=new Set(query.toLowerCase().match(/[a-z0-9-]+/g));
   const hits=rows.filter(([tags,,name])=>!terms.size||[...tags.split(' '),name?.toLowerCase()].some(t=>terms.has(t)));
+  const setup={
+    mountRace:['race',[],['checkpoint','skid','impact','victory','defeat']],
+    mountVoyage:['voyage',['open-ocean','boat-wake'],['mode']],
+    duelist:['world',[],['warning','hurt','block','hit','loot']],
+    navalCombat:['world',[],['splash','blocked','hit','defeated','loot']],
+    environment:['world',[],[]],openOcean:['voyage',['open-ocean'],[]]
+  };
   return {project:'JavaScript world',preview:'preview DIR',cost:'Unmeasured. Benchmark the target scene.',
-    matches:hits.map(([,status,name,example,limits])=>({status,name,example,limits})),
+    matches:hits.map(([,status,name,example,limits])=>{
+      const [template,assets,events]=setup[name==='open-ocean'?'openOcean':name]??['world',[],[]];
+      return {status,name,example,limits,template,assets,events};
+    }),
     guidance:'Create components once in Studio.start unless they own the loop. An empty match means unknown coverage.'};
 }

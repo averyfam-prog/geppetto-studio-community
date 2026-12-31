@@ -140,3 +140,9 @@ Trial 3 starts separately. Require a lifted log to be released onto the plate. F
 For ordered seals (trial 5), call questImpact(spec,hit) from the actual impact handler. Compare spec.name and hitBody(hit)?.id against the next expected target. Count paint hits in order pier11, pier01, pier21. In trial 6, for the final flame hit on pier11, also require Math.hypot(pos.x,pos.z-2) < 1.25 at impact. These IDs and variables belong to the example.
 
 Test the entire quest with real controls. Check wrong targets, lost objectives, retry, victory and replay on desktop and touch layouts. Run `node portable/verify_bridge_keeper.mjs` from a source checkout to see a full route. A successful startup alone cannot verify puzzle rules.
+
+## Shared atmosphere and land surfaces
+
+Inland presets include alpine-dawn, forest-clearing and rainy-city. Use Studio.environment(ctx,{preset:'alpine-dawn',hour:8,scatter:.6,grade:.8}) with a cinematic scene. Advance the returned object with step(tick,Assets.sound). Dispose it on exit. Existing sky domes, directional lights and hemisphere lights use the climate when the renderer starts. Hour is an optional 0 to 24 daylight approximation. It adjusts color and height, with a manual sun value taking priority. Scattering controls the horizon transition. Grade mixes the WebGPU color pass between the ungraded scene and the selected look. WebGL2 uses its own simpler path.
+
+Pass a shared material library in Studio.scenery(items,{materials,seed}) to texture wood, stone, metal and foliage. The optional surface on each item overrides the inferred family. Call update(tick,wind) for changing wind. Use light:true for fewer fronds and ground plants and choose a light material library independently. Dispose the batches before retiring the library. Rich batches group by shape and finish, so check draw counts as well as instance counts.

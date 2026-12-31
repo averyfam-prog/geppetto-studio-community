@@ -3,25 +3,35 @@ import {random} from '../simulation.js';
 
 // Unit parts share a single draw per shape. Positive Y is up. Collision and sockets use metres.
 export const propKinds=('palm deciduous conifer shrub grass flowers cliff boulder cave reef island path fort tower wall battlement bridge ruin windmill lighthouse dock jetty rowboat buoy anchor stall cart fence well lantern chest door switch gate collectible cannon').split(' ');
-export function scenery(items,{seed=42,wind=.35}={}){
+export function scenery(items,{seed=42,wind=.35,materials,light:reduced=false}={}){
   if(!Array.isArray(items)||items.length>4096)throw Error('Expected up to 4096 props');
+  if(!Number.isFinite(wind)||wind<0||wind>1)throw Error('Expected wind from zero to one');
   const group=new T.Group(),batches=new Map(),solids=[],sockets=new Map(),animated=[];
   const forms={box:()=>new T.BoxGeometry(),rock:()=>new T.DodecahedronGeometry(.6),
     tube:()=>new T.CylinderGeometry(.5,.5,1,9),cone:()=>new T.ConeGeometry(.5,1,8),
     ring:()=>new T.TorusGeometry(.4,.1,6,14)};
   const wood=0x78462b,light=0xdfad62,stone=0x8a8180,leaf=0x437849,iron=0x293139,red=0xae4d33;
+  const finish=color=>color===stone?'masonry':color===iron?'iron':color===red?'painted-wood':
+    color===wood||color===light?'oak':color===leaf||color===0x40633a||color===0x6d963c?'leaves':'';
   for(const [index,item] of items.entries()){
     const {kind,id=String(index),x=0,y=0,z=0,scale=1,yaw=0}=item;
     if(!propKinds.includes(kind)||sockets.has(id)||![x,y,z,scale,yaw].every(Number.isFinite)||scale<=0)throw Error('Invalid prop '+index);
     const rng=random(item.seed??(seed+index*977));
     const frame=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(scale,scale,scale)).setPosition(x,y,z);
+    const bounds=new T.Box3();
     let top=0,radius=.45;
     function part(shape,color,u,v,w,a,b,c,rx=0,ry=0,rz=0,motion){
       const t=new T.Object3D();
       t.position.set(u,v,w);t.scale.set(a,b,c);t.rotation.set(rx,ry,rz);t.updateMatrix();
-      const batch=batches.get(shape)??[];
-      batch.push({matrix:frame.clone().multiply(t.matrix),color:item.color??color,motion});
-      batches.set(shape,batch);top=Math.max(top,v+b*.5);
+      const matrix=frame.clone().multiply(t.matrix);
+      const surface=materials?(item.surface??finish(color)):'';
+      const key=shape+'/'+surface;
+      const batch=batches.get(key)??[];
+      batch.push({matrix,color:item.color??color,motion});
+      batches.set(key,batch);
+      const r=shape==='rock'?.6:.5;
+      if(item.solid)bounds.union(new T.Box3(new T.Vector3(-r,-r,-r),new T.Vector3(r,r,r)).applyMatrix4(matrix));
+      top=Math.max(top,v+b*.5);
     }
     const box=(...args)=>part('box',...args);
     const pole=(u,h,w=0)=>part('tube',wood,u,h/2,w,.16,h,.16);
@@ -29,7 +39,7 @@ export function scenery(items,{seed=42,wind=.35}={}){
     case 'palm': {
       const bend=.3+rng()*.8;
       for(let j=0;j<9;j++)part('tube',j%2?wood:0x926043,bend*(j/9)**2,.32+j*.6,0,.39-j*.015,.72,.39-j*.015,0,0,-bend*j/25);
-      for(let j=0;j<12;j++){
+      for(let j=0;j<(reduced?6:12);j++){
         const a=j*2.4,r=1+rng()*.3;
         part('rock',j%2?leaf:0x6d963c,bend+r*Math.sin(a),5.25+rng()*.5,r*Math.cos(a),.65,.14,2.8,.3+rng()*.45,a,0,'wind');
       }
@@ -40,7 +50,7 @@ export function scenery(items,{seed=42,wind=.35}={}){
       for(let j=0;j<4;j++)part(kind==='conifer'?'cone':'rock',j%2?leaf:0x40633a,0,2+j*.7,0,3-j*.55,2.3,3-j*.55);
       break;
     case 'shrub':case 'grass':case 'flowers':
-      for(let j=0;j<9;j++)part(kind==='shrub'?'rock':'cone',kind==='flowers'&&j%2?0xffb24a:leaf,rng()-.5,.24,rng()-.5,.18,.35+rng()*.45,.18,.22,j,.15,'wind');
+      for(let j=0;j<(reduced?4:9);j++)part(kind==='shrub'?'rock':'cone',kind==='flowers'&&j%2?0xffb24a:leaf,rng()-.5,.24,rng()-.5,.18,.35+rng()*.45,.18,.22,j,.15,'wind');
       break;
     case 'cliff':case 'boulder':case 'reef':case 'island':case 'path':case 'cave':
       radius=kind==='island'?9:kind==='cliff'?3:1;
@@ -96,12 +106,22 @@ export function scenery(items,{seed=42,wind=.35}={}){
     case 'collectible':part('rock',0xffc239,0,.85,0,.45,.64,.45,0,0,0,'spin');break;
     case 'cannon':box(wood,0,.35,0,.7,.48,1.2);part('tube',iron,0,.77,-.2,.48,1.85,.48,1.4);for(const s of [-1,1])part('tube',wood,s*.46,.35,0,.76,.19,.76,0,0,Math.PI/2);break;
     }
-    if(item.solid)solids.push({x,z,w:2*scale*radius,d:2*scale*radius,bottom:y,top:y+scale*top});
+    if(item.solid){
+      const {min,max}=bounds;
+      solids.push({x:(min.x+max.x)/2,z:(min.z+max.z)/2,w:max.x-min.x,d:max.z-min.z,bottom:min.y,top:max.y});
+    }
     sockets.set(id,{x,y:y+scale*top,z});
   }
   const material=new T.MeshStandardMaterial({roughness:.87});
-  for(const [shape,batch] of batches){
-    const mesh=new T.InstancedMesh(forms[shape](),material,batch.length);
+  const finishes=new Map();
+  for(const [key,batch] of batches){
+    const [shape,surface]=key.split('/');
+    if(surface&&!finishes.has(surface)){
+      const mapped=materials.get(surface).clone();
+      mapped.color.set(0xffffff);
+      finishes.set(surface,mapped);
+    }
+    const mesh=new T.InstancedMesh(forms[shape](),finishes.get(surface)??material,batch.length);
     batch.forEach(({matrix,color,motion},i)=>{
       mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));
       if(motion)animated.push({mesh,i,matrix,motion});
@@ -109,12 +129,12 @@ export function scenery(items,{seed=42,wind=.35}={}){
     mesh.computeBoundingSphere();mesh.boundingSphere.radius+=2;group.add(mesh);
   }
   const a=new T.Matrix4(),m=new T.Matrix4();
-  function update(tick){
+  function update(tick,strength=wind){
     for(const {mesh,i,matrix,motion} of animated){
-      a.makeRotationZ(motion==='spin'?tick*.018:Math.sin(tick*.045+matrix.elements[12])*.04*wind);
+      a.makeRotationZ(motion==='spin'?tick*.018:Math.sin(tick*.045+matrix.elements[12])*.04*strength);
       m.copy(matrix).setPosition(0,0,0).premultiply(a).copyPosition(matrix);
       mesh.setMatrixAt(i,m);mesh.instanceMatrix.needsUpdate=true;
     }
   }
-  return {group,solids,sockets,update,dispose(){group.removeFromParent();material.dispose();for(const m of group.children){m.geometry.dispose();m.dispose()}}};
+  return {group,solids,sockets,update,dispose(){group.removeFromParent();material.dispose();for(const m of finishes.values())m.dispose();for(const m of group.children){m.geometry.dispose();m.dispose()}}};
 }

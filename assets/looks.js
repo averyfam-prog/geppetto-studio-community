@@ -38,6 +38,7 @@ export function sceneStyle(scene,requested){
 // itself so it is also visible in water and never painted over foreground.
 function paintSky(mesh,name,clock,low,webgl,c){
   const profile=c?[0,0,0,c.horizon,c.zenith]:looks[name];
+  const falloff=c?(.34+.76*c.scatter).toFixed(4):'.72';
   const altitude=c?c.sun.toFixed(4):mesh.userData.studioSky==='village'?'.451':'.159';
   const sky=new MeshBasicNodeMaterial({side:BackSide,fog:false,depthWrite:false});
   const ray=positionWorld.sub(cameraPosition).normalize();
@@ -50,7 +51,7 @@ function paintSky(mesh,name,clock,low,webgl,c){
       vec3 sun=normalize(vec3(-.116,${altitude},-1.));
       float r=distance(d,sun);
       float vapor=base+.32*detail-(${c?(.6-c.cloud).toFixed(4):'.1'});
-      vec3 c=mix(edge,top,smoothstep(0.,.72,h));
+      vec3 c=mix(edge,top,smoothstep(0.,${falloff},h));
       float cloud=smoothstep(-.09,.26,vapor)*smoothstep(.015,.23,h);
       float halo=exp(-r*6.);
       vec2 starP=d.xy/(.12+abs(d.z))*186.;
@@ -64,7 +65,7 @@ function paintSky(mesh,name,clock,low,webgl,c){
       let sun=normalize(vec3f(-.116,${altitude},-1.));
       let r=distance(d,sun);
       let vapor=base+.32*detail-(${c?(.6-c.cloud).toFixed(4):'.1'});
-      var c=mix(edge,top,smoothstep(0.,.72,h));
+      var c=mix(edge,top,smoothstep(0.,${falloff},h));
       let cloud=smoothstep(-.09,.26,vapor)*smoothstep(.015,.23,h);
       let halo=exp(-r*6.);
       let starP=d.xy/(.12+abs(d.z))*186.;
@@ -269,13 +270,18 @@ export function artPipeline(renderer,scene,camera,tier,name){
     occlusion.radius.value=.64;
     source=source.mul(occlusion.getTextureNode().r.mul(.62).add(.38));
   }
-  let color=grade(source,uv(),world,cameraPosition,clock);
+  function graded(input){
+    const result=grade(input,uv(),world,cameraPosition,clock);
+    if(!climate||climate.grade===1)return result;
+    return input.mul(1-climate.grade).add(result.mul(climate.grade));
+  }
+  let color=graded(source);
   if(!low&&glow)color=color.add(bloom(image,glow,.46,climate?1.2:.78).rgb);
   pipe.outputNode=vec4(color,image.a);
   // Under sustained load keep the art direction while dropping the
   // extra depth and glow passes. Restore them as the budget recovers.
   const full=pipe.outputNode;
-  const lean=!low&&glow?vec4(grade(image.rgb,uv(),world,cameraPosition,clock),image.a):full;
+  const lean=!low&&glow?vec4(graded(image.rgb),image.a):full;
   let lastScale;
   return {render(t,scale=1){
     if(scale!==lastScale){

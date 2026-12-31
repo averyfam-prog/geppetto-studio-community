@@ -81,3 +81,9 @@ Use init DIR skirmish. The entire entry can be Studio.vehicleCombat({difficulty:
 Use init DIR race for one AI rival, gates and a finish. Studio.race({title:'Run',layout:'sprint',theme:'pine',laps:1}) accepts ridge, sprint or switchback, pine or mesa and 1 to 10 laps. Race cars can pass through each other. Use compose NEW_DIR FILE.json with template race or skirmish and title plus optional settings.
 
 Use balance DIR 42 to test held inputs, recovery, damage and HUD on a trusted skirmish project.
+
+## Race extensions
+
+The race starter uses track.progress(12) for each car. Use Studio.race({setup({parts,road,cars,track}){...}}) in a drive project to keep the existing track, rival and HUD. Register with parts.use and handle checkpoint, skid, impact, victory or defeat in event(api,event,tick). The event data includes position, speed and offRoad. On restart the systems reset. Supply cues:false to disable the automatic engine, skid, impact and outcome sounds when supplying your own. The project needs music enabled for the automatic mixer. Older silent builds keep working.
+
+Inside an existing Studio.start callback, return Studio.mountRace(ctx,options) and supply the drive control preset with fit:true. The standalone race helper starts its own loop. Avoid nesting it.

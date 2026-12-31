@@ -84,3 +84,13 @@ In a JavaScript world, register once at setup. Triggered action IDs are recorded
     },{controls:false})
 
 Use ui.show('Market',['One item'],[{label:'Buy',action:'buy'}]) for native modal choices, ui.help() for bindings, ui.notify(text) for a message or an empty string to clear it. Use ui.paused to suspend game-specific timers as desired. Dispose the overlay at teardown. Reuse Assets.sound when the project has an active music mixer.
+
+## One keyboard map per project
+
+Merge `"defaults":{"keys":{"KeyF":["KeyH"],"KeyR":["KeyP","Digit1"]}}` into studio.json. Preserve other defaults. The left side is the existing code. Each array replaces its physical shortcuts. Assign a free key or swap two bindings explicitly. Repeated physical keys in this map fail the build. The engine translates physical codes before preset controls and recording. Read the original logical codes in the game. Touch, standard gamepad actions and recorded inputs are unaffected. Direct DOM listeners and custom text need separate review. Use the callback's keyHint('KeyF') for dynamic labels. Rebuild and verify both press and release.
+
+## Reusable views
+
+Use ui.meter('Health',hp,10) in an update and pass null for hp to remove it. The view clamps the display only. ui.tutorial([{title:'Steer',text:'Drag the stick.'}]) provides page navigation. ui.map('Trail to camp',canvas=>drawMap(canvas)) provides a square map and accessible caption. Supply an array of directions as the third argument for a text alternative.
+
+Use ui.market(lines,choices), ui.settings(choices) or ui.result('Try again',lines,'retry') with registered action IDs. The first two use choices such as [{label:'Buy rope',action:'buy'}]. Make each label distinct within the dialog and reserve Close for dismissal. Keep prices, settings and retry state in the project or the system that owns them. Page navigation does not alter the simulation.

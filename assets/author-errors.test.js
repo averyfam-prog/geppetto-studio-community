@@ -9,3 +9,12 @@ test('catch observed world and voyage mistakes without evaluating project code',
   assert.equal(worldWarnings('// parts.get(id)\n"Math.random()"; new Studio.THREE.Mesh()').length,0);
   assert.equal(worldWarnings('new Studio.Mesh();new Studio.THREE.Scene(); Math.random()').length,3);
 });
+
+test('destructured public APIs distinguish control presets, actions and flocks',()=>{
+  const bad=worldWarnings("const { THREE, controls, wildlife:flock }=Studio; controls.define('use',{}); flock({kind:'bird'});new THREE.Mesh()");
+  assert.equal(bad.length,2);
+  assert(bad.some(x=>x.includes('ctx.actions.define')));
+  assert(bad.some(x=>x.includes('seabirds')));
+  assert.deepEqual(worldWarnings("const {THREE, wildlife}=Studio; wildlife({kind:'fish'}); ctx.actions.define('use',opts); new THREE.Mesh()"),[]);
+  assert.deepEqual(worldWarnings("// Studio.wildlife({kind:'bird'})"),[]);
+});

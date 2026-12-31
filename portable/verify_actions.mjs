@@ -17,6 +17,7 @@ writeFileSync(join(folder,'entry.js'),`Studio.start(({actions})=>{
   actions.define('market',{label:'Market',execute(){ui.show('Trader',['One sail'],[{label:'Buy',action:'strike'}])}});
   const ui=Studio.ui(actions,{accent:'#87f9ea'});
   ui.card('Dock','Test');ui.notify('Ready');
+  window.panel=ui;
   window.statusGame=()=>({hits,moving});
   return (_,keys)=>{moving=keys.has('KeyW')};
 },{controls:{preset:'player',buttons:[]}})`);
@@ -71,6 +72,18 @@ try{
     assert.equal((await step()).hits,3);
     await strike.focus();await p.keyboard.press('Space');
     assert.equal((await step()).hits,4);
+    await p.evaluate(()=>{panel.meter('Health',2,5);panel.tutorial([{title:'Walk',text:'Move'},{title:'Aim',text:'Turn'}])});
+    assert.equal(await p.getByRole('progressbar',{includeHidden:true}).evaluate(el=>el.value),2);
+    await p.getByText('Next',{exact:true}).click();await audit();
+    await p.getByText('Back',{exact:true}).click();await audit();
+    await p.getByText('Close',{exact:true}).click();
+    await p.evaluate(()=>panel.map('Route',canvas=>canvas.getContext('2d').fillRect(0,0,20,20)));
+    assert.equal(await p.getByRole('img',{name:'Route'}).count(),1);
+    await p.keyboard.press('Escape');
+    await p.evaluate(()=>panel.result('Try again',['One attempt'],'strike'));
+    await p.getByText('Retry',{exact:true}).tap();assert.equal((await step()).hits,5);
+    await p.evaluate(()=>panel.meter('Health',null));
+    assert.equal(await p.locator('progress').count(),0);
     console.log('Passed',width,height,folder);await p.close();
   }
 }finally{await app.close()}

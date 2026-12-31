@@ -22,11 +22,11 @@ function crossing(a,d,target,dt){
 }
 
 export function projectiles({gravity=9.81,water=0,capacity=128}={}){
-  if(!Number.isInteger(capacity)||capacity<1||capacity>4096||!(gravity>=0)||!Number.isFinite(water))throw Error('Invalid projectile pool');
+  if(!Number.isInteger(capacity)||capacity<1||capacity>4096||!Number.isFinite(gravity)||!(gravity>=0)||!Number.isFinite(water))throw Error('Invalid projectile pool');
   const shots=[];
   function fire({origin,target,speed=32,amount=1,owner,life=12}){
     if(shots.length>=capacity)return false;
-    if(!(speed>0&&life>0&&amount>=0))throw Error('Invalid projectile');
+    if(!Number.isFinite(speed)||!(speed>0&&life>0&&amount>=0))throw Error('Invalid projectile');
     const end=intercept(origin,target,speed),t=Math.max(1/60,end.time);
     const {x,y=1,z}=origin;
     const vx=(end.x-x)/t,vz=(end.z-z)/t,vy=((target.y??water)-y)/t+gravity*t/2;
@@ -35,17 +35,19 @@ export function projectiles({gravity=9.81,water=0,capacity=128}={}){
     return true;
   }
   function step(dt,targets=[]){
+    if(!Number.isFinite(dt)||dt<0)throw Error('Expected a nonnegative time step');
     const events=[];
     for(let i=0;i<shots.length;){
-      const a=shots[i],d={x:a.vx*dt,y:(a.vy-gravity*dt*.5)*dt,z:a.vz*dt};
+      const a=shots[i],elapsed=Math.min(dt,a.life);
+      const d={x:a.vx*elapsed,y:(a.vy-gravity*elapsed*.5)*elapsed,z:a.vz*elapsed};
       let first=d.y<0&&a.y+d.y<=water?Math.max(0,(water-a.y)/d.y):Infinity,hit;
       for(const b of targets){
         if(b.id===a.owner&&a.owner!==undefined||b.hp<=0)continue;
-        const f=crossing(a,d,b,dt);
+        const f=crossing(a,d,b,elapsed);
         if(f<first){hit=b;first=f}
       }
       const t=Math.min(first,1);
-      a.x+=d.x*t;a.y+=d.y*t;a.z+=d.z*t;a.vy-=gravity*dt;a.life-=dt;
+      a.x+=d.x*t;a.y+=d.y*t;a.z+=d.z*t;a.vy-=gravity*elapsed;a.life-=elapsed;
       if(first<=1){
         const type=!hit?'splash':hit.cover?'blocked':damage(hit,a.amount);
         events.push({type,id:hit?.id,owner:a.owner,x:a.x,y:a.y,z:a.z});
@@ -131,10 +133,12 @@ const effects={
 };
 export function bursts({seed=42,capacity=256,light=false,wind=.3}={}){
   if(!Number.isInteger(capacity)||capacity<1||capacity>4096)throw Error('Invalid effect capacity');
-  const rng=random(seed),pool=[],obj=new T.Object3D();
+  let rng=random(seed);
+  const pool=[],obj=new T.Object3D(),color=new T.Color();
   const group=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({transparent:true,opacity:.8,depthWrite:false}),capacity);
   group.count=0;group.frustumCulled=false;
   function emit(kind,{x,y=0,z},count=16){
+    if(![x,y,z].every(Number.isFinite)||!Number.isInteger(count)||count<0)throw Error('Invalid effect emission');
     const spec=effects[kind];
     if(!Array.isArray(spec))throw Error('Unknown effect');
     const [color,life,speed,g,size]=spec;
@@ -157,12 +161,12 @@ export function bursts({seed=42,capacity=256,light=false,wind=.3}={}){
       obj.position.set(p.x,p.y,p.z);obj.rotation.set(p.age*5,i,p.age*2);
       const k=p.size*(1-p.age/p.life);
       obj.scale.set(k,p.kind==='splinters'?k*4:k,k);obj.updateMatrix();
-      group.setMatrixAt(i,obj.matrix);group.setColorAt(i,new T.Color(p.color));
+      group.setMatrixAt(i,obj.matrix);group.setColorAt(i,color.set(p.color));
     }
     group.instanceMatrix.needsUpdate=true;
     if(group.instanceColor)group.instanceColor.needsUpdate=true;
   }
-  return {group,emit,step,reset(){pool.length=group.count=0},
+  return {group,emit,step,reset(){pool.length=group.count=0;rng=random(seed)},
     dispose(){group.removeFromParent();group.dispose();group.material.dispose();group.geometry.dispose()}};
 }
 
@@ -186,4 +190,56 @@ export function combatMarker({max=3,reach=2.3,height=2.4}={}){
     bar.visible=state.hp>0;
   }
   return {group,update,dispose(){group.removeFromParent();for(const m of [ring,bg,fill]){m.geometry.dispose();m.material.dispose()}}};
+}
+
+// Presentation consumes events. Neither voice limits nor particle quality affects game state.
+const responses={
+  fire:['burst','flash','smoke'],blocked:['impact','sparks'],splash:['splash','splash'],
+  warning:['warning'],parry:['shield','sparks','flash'],block:['shield','sparks'],slash:['pulse','slash'],hit:['hit','sparks'],
+  hurt:['hit','flash'],defeated:['burst','splinters','smoke'],loot:['pickup','magic'],
+  checkpoint:['checkpoint','magic'],land:['land','dust'],skid:['skid','dust'],
+  victory:['victory','magic'],defeat:['defeat']
+};
+export function feedback({sound,listener,particles,caption,bindings={},seed=42,far=70}={}){
+  const table={...responses,...bindings};
+  let rng=random(seed);
+  const seen=new Set();
+  let frame;
+  function emit(event,tick){
+    const {type,id,x,y=0,z}=event;
+    if(!Object.hasOwn(table,type)||!table[type])return false;
+    if(tick!==undefined&&event.eventId!==undefined){
+      if(tick!==frame){seen.clear();frame=tick}
+      if(seen.has(event.eventId))return false;
+      seen.add(event.eventId);
+    }
+    const [cue,...kinds]=table[type];
+    const placed=[x,y,z].every(Number.isFinite);
+    caption?.(type,id);
+    if(particles&&placed)for(const kind of kinds)particles.emit(kind,{x,y,z});
+    const pitch=.96+.08*rng();
+    if(sound&&cue){
+      const ear=placed&&listener?.();
+      sound.fx(cue,ear?sound.spatial(ear,{x,y,z},{pitch,far}):{pitch});
+    }
+    return true;
+  }
+  return {emit,reset(){rng=random(seed);seen.clear();frame=undefined;particles?.reset()}};
+}
+
+// Render a ballistic pool in one batch. Position samples come from the simulation.
+export function shotView({capacity=128,radius=.14,color=0x272329}={}){
+  if(!Number.isInteger(capacity)||capacity<1||capacity>4096||!Number.isFinite(radius)||radius<=0)
+    throw Error('Invalid shot view');
+  const group=new T.InstancedMesh(new T.IcosahedronGeometry(radius,1),
+    new T.MeshStandardMaterial({color,roughness:.58,metalness:.4}),capacity);
+  group.count=0;group.frustumCulled=false;
+  const matrix=new T.Matrix4();
+  return {group,update(shots){
+    group.count=Math.min(capacity,shots.length);
+    for(let i=0;i<group.count;i++){
+      const {x,y,z}=shots[i];group.setMatrixAt(i,matrix.makeTranslation(x,y,z));
+    }
+    group.instanceMatrix.needsUpdate=true;
+  },dispose(){group.removeFromParent();group.dispose();group.geometry.dispose();group.material.dispose()}};
 }

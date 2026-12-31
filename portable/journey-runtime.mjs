@@ -90,7 +90,7 @@ export function encounter(spec,c){
   return {state,step,target};
 }
 
-export function renderJourney({scene,camera,random,campaign:c},s){
+export function renderJourney({scene,camera,random,campaign:c,keyHint},s){
   const T=Studio.THREE,{state:p,step,target}=Studio.encounter(s,c);
   const air=s.mode==='glide',water=s.mode==='sail',walk=s.mode==='walk';
   const [sky,ground,leaf,stone]={
@@ -291,6 +291,22 @@ export function renderJourney({scene,camera,random,campaign:c},s){
   const hud=document.createElement('div');
   hud.style.cssText='position:fixed;left:3%;top:5%;max-width:42vw;background:#0a203be8;color:white;padding:16px 21px;border-left:4px solid #ffc35e;border-radius:6px;white-space:pre-line;font:600 clamp(12px,1.3vw,19px)/1.55 system-ui;pointer-events:none';
   document.body.append(hud);
+  const touch=matchMedia('(pointer: coarse)').matches;
+  const buttons=new Map();
+  if(touch){
+    hud.style.maxWidth='min(80vw,26rem)';hud.style.padding='8px 12px';
+    const bar=document.createElement('nav');
+    bar.setAttribute('aria-label','Journey actions');
+    bar.style.cssText='position:fixed;right:max(3vw,env(safe-area-inset-right));bottom:max(5vh,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap-reverse;justify-content:end;gap:5px;max-width:48vw;z-index:25';
+    document.body.append(bar);
+    for(const [code,label] of [['Space','Use'],['ShiftLeft','Guard'],['Enter','Continue'],['KeyR','Retry'],
+      ...[1,2,3,4].map(i=>['Digit'+i,'Lamp '+i])]){
+      const b=document.createElement('button');
+      b.type='button';b.dataset.playerKey=code;b.textContent=label;
+      b.style.cssText='background:#0a203be8;color:white;min-width:48px;min-height:46px;border:1px solid #ffc35e;border-radius:9px;padding:5px 10px;touch-action:none;user-select:none';
+      buttons.set(code,b);bar.append(b);
+    }
+  }
   window.statusGame=()=>({...p,zone:s.id,target:target()});
   let last='',lastX=0,lastD=0;
   function draw(){
@@ -338,8 +354,22 @@ export function renderJourney({scene,camera,random,campaign:c},s){
     if(g?.kind==='lanterns'&&p.near)controls='Light all four  /  Press 1, 2, 3 or 4\nEach flips itself and its neighbors\n'+[8,4,2,1].map((b,i)=>(i+1)+(p.lights&b?' ON':' off')).join('    ');
     if(p.phase==='windup')controls='Hold Shift to guard!';
     if(p.phase==='stunned')controls='Release Shift and press Space!';
-    const text=[s.game+'  /  '+s.title,p.failed?p.failed+'  /  R to retry':p.cleared?
-      (s.next?'Chapter complete  /  Enter to continue':'Victory  /  Enter to replay'):
+    if(touch){
+      const playing=!p.failed&&!p.cleared;
+      const action=['use','beacon','strike','duel','house'].includes(g?.kind);
+      for(const [key,b] of buttons){
+        b.hidden=key==='Enter'?!p.cleared:key==='KeyR'?p.cleared:!playing||
+          !(key==='Space'?action:key==='ShiftLeft'?g?.kind==='duel':g?.kind==='lanterns'&&p.near);
+      }
+      const use=buttons.get('Space');
+      const label=['strike','duel'].includes(g?.kind)?'Strike':'Use';
+      if(use.textContent!==label)use.textContent=label;
+      controls=controls.replace('Up to start','Push stick up to start').replace('Arrows','Stick')
+        .replace('Hold Shift','Hold Guard').replace('Release Shift','Release Guard')
+        .replace('press Space','tap '+label).replace('+ Space','+ '+label).replace('Press 1','Tap lamp 1');
+    }else controls=controls.replace('Space',keyHint('Space')).replace('Shift',keyHint('ShiftLeft'));
+    const text=[s.game+'  /  '+s.title,p.failed?p.failed+'  /  '+(touch?'Tap Retry':keyHint('KeyR')+' to retry'):p.cleared?
+      (s.next?'Chapter complete':'Victory')+'  /  '+(touch?'Tap Continue':keyHint('Enter')+(s.next?' to continue':' to replay')):
       (p.index+1)+'/'+s.goals.length+'  '+g.label+(['strike','duel'].includes(g.kind)?'  '+((g.hits??1)-p.hits)+' HP':''),
       !p.failed&&!p.cleared?controls:'',
       g?.seconds&&!p.failed?'Time left  /  '+Math.ceil(g.seconds-p.elapsed/60)+' s':'',
@@ -347,5 +377,12 @@ export function renderJourney({scene,camera,random,campaign:c},s){
     if(last!==text)hud.textContent=last=text;
   }
   draw();
-  return (dt,keys)=>{step(keys);if(p.retry){location.reload();return;}draw();};
+  return (dt,keys)=>{
+    if(touch){
+      keys=new Set(keys);
+      for(const [code,arrow] of [['KeyA','ArrowLeft'],['KeyD','ArrowRight'],['KeyW','ArrowUp'],['KeyS','ArrowDown']])
+        if(keys.has(code))keys.add(arrow);
+    }
+    step(keys);if(p.retry){location.reload();return;}draw();
+  };
 }

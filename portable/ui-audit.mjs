@@ -37,5 +37,16 @@ export function auditUI(){
     if(el.getClientRects().length&&!active.some(a=>a.el.dataset.action===el.dataset.promptAction))
       warn('inactive-prompt',{label:el.innerText.slice(0,96)},'Provide the prompted action or hide the hint');
   }
-  return {viewport:[innerWidth,innerHeight],examined:Math.min(200,controls.length),limited:controls.length>200||problems.length===40,problems};
+  const canvases=[...document.querySelectorAll('body>canvas')].map(c=>c.getBoundingClientRect());
+  const area=Math.max(0,...canvases.map(r=>Math.max(0,Math.min(innerWidth,r.right)-Math.max(0,r.left))*
+    Math.max(0,Math.min(innerHeight,r.bottom)-Math.max(0,r.top))));
+  const coverage=area/(innerWidth*innerHeight);
+  const touch=matchMedia('(pointer:coarse)').matches;
+  const notes=[];
+  if(touch&&canvases.length&&coverage<.5)notes.push({
+    code:'small-play-area',fraction:coverage,hint:'Check portrait framing. Consider fit:true for perspective controls or document intentional fixed framing.'
+  });
+  if(touch&&!active.length&&!modal)notes.push({code:'check-touch-input',
+    hint:'No visible interactive controls detected. Verify canvas gestures or a view-only scene.'});
+  return {notes,viewport:[innerWidth,innerHeight],examined:Math.min(200,controls.length),limited:controls.length>200||problems.length===40,problems};
 }

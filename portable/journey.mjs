@@ -126,7 +126,7 @@ export function compileJourney(folder,config){
   config.zones=zones.map(({id,seed})=>({id,seed,chapter:id}));
   const scripts={};
   for(const s of zones)scripts['zone-'+s.id+'.js']='Studio.zone(ctx=>Studio.journey(ctx,'+
-    JSON.stringify({...s,game:title,cloak,hero})+'),{controls:false});\n';
+    JSON.stringify({...s,game:title,cloak,hero})+'),{controls:matchMedia("(pointer: coarse)").matches?{preset:"player",stick:"strafe",look:false,stickSprint:false,buttons:[]}:false});\n';
   const runtime=';Studio.encounter='+encounter.toString()+';Studio.journey='+renderJourney.toString()+';\n';
   return {scripts,runtime};
 }
