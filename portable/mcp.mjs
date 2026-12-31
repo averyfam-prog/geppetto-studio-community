@@ -1,3 +1,4 @@
+import {contract} from './contracts.mjs';
 import {capabilities} from './capabilities.mjs';
 import {gameSchema,describe,gameTemplates} from './description.mjs';
 import {brief,compile} from './compose.mjs';
@@ -71,9 +72,10 @@ export async function serve(project,inspect=false,canPlan=false,canEdit=false){
   tool('studio_compile','Validate a short JSON string and return the generated entry.js without writing files.',{json:z.string().max(65536)},a=>compile(JSON.parse(a.json)));
   tool('studio_capabilities','Find available, partial and custom world features with public names and limits.',{query:query.query.optional()},a=>capabilities(a.query));
   tool('studio_recipe','Get a tested gameplay function, dependencies and examples. Omit query for the list.',{query:query.query.optional()},a=>lookup('recipes',a.query));
-  tool('studio_api','Look up an exact Studio API card or guide passage.',query,a=>lookup('api',a.query));
+  tool('studio_contract','Exact case-sensitive stock API path for this kit, e.g. Studio.wildlife, ctx.actions.define or Assets.make/open-ocean. Omit for inventory. Unknown project APIs stay unverified.',{query:query.query.optional()},a=>contract(a.query));
+  tool('studio_api','Search cards and guides. Confirm support with studio_contract.',query,a=>lookup('api',a.query));
   tool('studio_info','Show toolkit release, starter names and CLI commands.',{},()=>({
-    version,compatibility:checkVersion(project),first:'Call studio_start',templates:Object.keys(templates),descriptionTemplates:gameTemplates,commands:['editable DIR NEW_DIR','export-tested BUILD_GAME_DIR FILE.zip','schema TEMPLATE [FIELD]','describe DIR [--expanded]','init DIR TEMPLATE --description','brief TEMPLATE','compose NEW_DIR FILE.json','balance DIR [SEED ...]','init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','validate DIR','review DIR','playtest DIR','scenario DIR [FILE.json|RUN_ID]','journey test DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
+    version,compatibility:checkVersion(project),first:'Call studio_start',templates:Object.keys(templates),descriptionTemplates:gameTemplates,commands:['editable DIR NEW_DIR','export-tested BUILD_GAME_DIR FILE.zip','schema TEMPLATE [FIELD]','describe DIR [--expanded]','init DIR TEMPLATE --description','brief TEMPLATE','compose NEW_DIR FILE.json','balance DIR [SEED ...]','init DIR TEMPLATE','focus DIR','recipe [topic]','api [method]','contract [exact.path]','validate DIR','review DIR','playtest DIR','scenario DIR [FILE.json|RUN_ID]','journey test DIR','build DIR','test DIR','inspect DIR [--ticks N] [--seed N] [--limit N] [--timing]','export DIR FILE.zip','library add SHELF DIR ID [--cover]','library serve SHELF [PORT]']
   }));
   tool('studio_context','Look up toolkit usage by method or topic. Pass prior seen IDs to omit duplicates.',{...query,...help},a=>guide(options(a)));
   tool('studio_assets','Find up to five matching parametric asset cards.',query,({query})=>search(catalog(),query,5).map(item=>card(item)));

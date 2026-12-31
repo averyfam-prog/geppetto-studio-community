@@ -1,3 +1,4 @@
+import {wildlifeKinds} from './api-enums.js';
 import * as T from 'three/webgpu';
 import {random} from '../simulation.js';
 
@@ -46,7 +47,7 @@ export function resident(parts,id,{active=()=>true,home={x:0,z:0},route=[],routi
 
 // Ambient movement is a function of seed and tick only. No gameplay reads it.
 export function wildlife({seed=42,kind='seabirds',count=12,radius=18,height=9}={}){
-  if(!['seabirds','fish','insects','rabbits'].includes(kind)||!Number.isInteger(count)||count<1||count>1024)
+  if(!wildlifeKinds.includes(kind)||!Number.isInteger(count)||count<1||count>1024)
     throw Error('Invalid wildlife flock');
   const rng=random(seed),items=Array.from({length:count},()=>[rng()*6.28,.45+rng()*.55,.2+rng()*.3]);
   const birds=kind==='seabirds',bugs=kind==='insects',land=kind==='rabbits';

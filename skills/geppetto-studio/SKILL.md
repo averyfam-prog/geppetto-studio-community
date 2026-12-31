@@ -114,3 +114,9 @@ Use the `keyHint('KeyF')` function supplied in the Studio.start callback to show
 ## Check generated JavaScript
 
 Use one coherent source per file. Strip Markdown fences before saving. If a response contains competing drafts, ask for one complete revision before editing. Run studio_validate after a small change. Check the reported line and enclosing scope against studio_api. A local function can share a built-in name. Keep valid project extensions and verify actual behavior before changing them.
+
+## Exact capability checks
+
+Call studio_contract with a case-sensitive path such as Studio.wildlife, Studio.character, ctx.actions.define, parts.use or Assets.make/open-ocean. Match the returned kit version and engine layer. Use studio_api and ABrain to discover terms. Confirm them against the contract. An exported name alone gives no signature. Unverified can be a valid local extension. Inspect its source before changing it.
+
+For creatures, distinguish decorative groups from articulated rigs and separate body, movement, abilities and role. Keep a requested species in a project module if no built-in fits. Never silently substitute a generic animal.

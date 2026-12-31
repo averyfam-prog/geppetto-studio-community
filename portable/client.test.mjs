@@ -22,6 +22,10 @@ test('read-only MCP session with cited retrieval',async t=>{
     assert(!result.isError,result.content[0].text);
     return result.content[0].text;
   }
+  const exact=JSON.parse(await call('studio_contract',{query:'Studio.wildlife'}));
+  assert.equal(exact.version,version);
+  assert.ok(exact.options.kind.enum.includes('fish'));
+  assert.equal(JSON.parse(await call('studio_contract',{query:'Studio.wildlife.fly'})).status,'unverified');
   assert.match(await call('studio_brief',{template:'race'}),/sprint/);
   assert.match(await call('studio_compile',{json:'{"template":"race","title":"Trip"}'}),/Studio.race/);
   assert.match(await call('studio_start'),/studio_team_setup/);

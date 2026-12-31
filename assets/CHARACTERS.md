@@ -405,3 +405,9 @@ player.follow(camera,dt) eases heading changes before collision checks,
 widens the perspective view during a sprint and frames a sword attack.
 Use snap:true after teleports. Pass cinematic:false for immediate heading
 and the original field of view. Explicit orbit controls remain immediate.
+
+## Choosing a creature implementation
+
+Use `contract Studio.wildlife` for decorative groups. The built-in kinds are seabirds, fish, insects and rabbits. Use `contract Studio.character` for a jointed rig. Select a biped or quadruped skeleton and a compatible style. A fox rig is available even though fox is not a flock kind.
+
+Specify the creature's appearance, anatomy, movement, abilities and role separately in the project brief. Wings can support swimming or flight. Livestock describes a role. Speech needs its own behavior. These descriptions are design choices, not extra arguments to either built-in function. For an unsupported species, keep its defining features in a local JavaScript module and verify the result in play.

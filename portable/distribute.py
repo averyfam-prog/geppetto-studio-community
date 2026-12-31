@@ -17,7 +17,7 @@ with ZipFile(wheel) as ab:
     if ab.read("abrain-0.6.1.dist-info/licenses/LICENSE").splitlines() != (root/"LICENSE").read_bytes().splitlines():
         sys.exit("ABrain license mismatch")
 names = set("""specialists/catalog.json specialists/README.md specialists/producer.md specialists/creative-director.md specialists/architect.md specialists/world-designer.md specialists/gameplay-engineer.md specialists/character-engineer.md specialists/qa.md specialists/visual-inspector.md specialists/playability-reviewer.md
-START-HERE.md AGENTS.md assets/JOURNEY.md assets/TESTING.md portable/CAMPAIGNS.md assets/DESIGN.md assets/recipes.json assets/api.json
+START-HERE.md AGENTS.md assets/JOURNEY.md assets/TESTING.md portable/CAMPAIGNS.md assets/DESIGN.md assets/recipes.json assets/api.json assets/contracts.json
 games/bridge-keeper/entry.js games/bridge-keeper/studio.json games/bridge-keeper/focus.json games/bridge-keeper/playtest.json
 portable/verify_bridge_keeper.mjs portable/verify_playground.mjs
 LICENSE THIRD-PARTY.md package.json package-lock.json STUDIO_VERSION engine.js simulation.js

@@ -47,6 +47,13 @@ def sections():
                 chunk += block
             if chunk.strip():
                 yield Record(f"{name.lower()}-{index+part*1000}",source,chunk)
+    # Index the same pinned declarations used by the CLI and MCP.
+    source = 'assets/contracts.json'
+    version = (ROOT/'STUDIO_VERSION').read_text('utf8').strip()
+    data = json.loads((ROOT/source).read_text('utf8'))
+    for i,(path,contract) in enumerate(data['contracts'].items()):
+        text = f'path: {path}\nversion: {version}\n'+json.dumps(contract,ensure_ascii=False)
+        yield Record(f'contract-{i}',source,text)
     for kind in ('recipes','api'):
         source = 'assets/'+kind+'.json'
         for i,item in enumerate(json.loads((ROOT/source).read_text('utf8'))):
@@ -178,7 +185,8 @@ def retrieve(records, digest, term, mode, cfg):
                 # Prefer exact card IDs over fuzzy neighbours.
                 key=term.lower().removeprefix('studio.').removesuffix('()')
                 for r in records:
-                    if ((r.id.startswith(('api-','recipes-')) and r.text.splitlines()[0]=='id: '+key)
+                    if (r.id.startswith('contract-') and r.text.splitlines()[0]=='path: '+term.strip()
+                            or (r.id.startswith(('api-','recipes-')) and r.text.splitlines()[0]=='id: '+key)
                             or r.id.startswith('asset-') and r.text.split(' ')[0]==key
                             or is_code and r.id.startswith('controls-') and any(
                                 line.startswith('|') and line.lower().rstrip().endswith('| '+binding+' |')

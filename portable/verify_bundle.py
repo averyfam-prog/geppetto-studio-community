@@ -115,7 +115,7 @@ with subprocess.Popen([node,*config['args']],env=env,cwd=workspace,stdin=subproc
     rpc('initialize',dict(protocolVersion='2025-06-18',capabilities={},clientInfo=dict(name='test',version='1')),1)
     rpc('notifications/initialized',{})
     names={t['name'] for t in rpc('tools/list',{},2)['tools']}
-    assert {'studio_recipe','studio_api','studio_info','studio_start','studio_validate','studio_focus','studio_plan','studio_review','studio_build'}<=names
+    assert {'studio_recipe','studio_api','studio_contract','studio_info','studio_start','studio_validate','studio_focus','studio_plan','studio_review','studio_build'}<=names
     assert {'studio_specialists','studio_specialist','studio_team_setup'}<=names
     assert {'studio_testing','studio_journey_check'}<=names
     assert not names.intersection({'studio_save_plan','studio_playtest','studio_inspect','studio_scenario','studio_journey_test'})

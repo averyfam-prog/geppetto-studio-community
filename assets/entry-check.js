@@ -1,3 +1,4 @@
+import {wildlifeKinds} from './api-enums.js';
 import {installAssets} from './runtime.js';
 
 // Advisory only. Recognize direct calls with a literal ID and flat literal
@@ -61,8 +62,8 @@ export function worldWarnings(source){
   for(const m of code.matchAll(/\b(Studio\.\w+|\w+)\s*\(\s*\{\s*kind\s*:/g)){
     if(m[1]!=='Studio.wildlife'&&imports.get(m[1])!=='wildlife')continue;
     const value=/^\s*(['"])([\w-]+)\1/.exec(source.slice(m.index+m[0].length));
-    if(value&&!['seabirds','fish','insects','rabbits'].includes(value[2]))
-      hints.push(line(m)+'Unknown wildlife '+value[2]+'. Choose seabirds, fish, insects or rabbits.');
+    if(value&&!wildlifeKinds.includes(value[2]))
+      hints.push(line(m)+'Unknown wildlife '+value[2]+'. Choose '+wildlifeKinds.slice(0,-1).join(', ')+' or '+wildlifeKinds.at(-1)+'.');
   }
   const checks=[
     [/\bnew\s+Studio\.([A-Z]\w+)\s*\(/,'Three constructors live under Studio.THREE.'],

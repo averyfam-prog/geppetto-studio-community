@@ -1,4 +1,4 @@
-# Geppetto Studio v0.71.0
+# Geppetto Studio v0.72.0
 
 Games automatically try WebGPU and then WebGL 2. Both paths run offline with the same controls and simulation. WebGL 2 keeps lighting, animated water and shadows but skips expensive screen effects. Use built-in materials for portability. Custom WGSL-only effects still require WebGPU. Older exports keep the player they shipped with. To update, rebuild and test a copy of the project with this version.
 
@@ -423,3 +423,11 @@ Keep the original project, kit, save data and offline ZIP together. Make a separ
 ## Reviewing generated code
 
 Save one coherent JavaScript draft per file without Markdown fences. For competing drafts, request one revision. Run `validate DIR` or `studio_validate` after editing. Inspect the surrounding scope before acting on warnings. Custom functions and imports may share names with Studio APIs. A clean report does not prove that a call exists or a game works.
+
+## Exact API contracts
+
+Run `contract` for the inventory. Use `contract Studio.wildlife`, `contract Studio.character`, `contract ctx.actions.define`, `contract parts.use` or `contract Assets.make/open-ocean` for one record. From source prefix commands with `node portable/studio.mjs`. MCP exposes the same result via `studio_contract` with an optional case-sensitive query. Compare the returned version with the project pin before editing.
+
+A documented result includes a sample and selected constraints. An exported name or a sampled member confirms presence only. A guide card gives context and may assume existing variables. Unsupported applies to a specific stock operation and includes a replacement. Unverified means inspect the pinned source or project bindings. Never reject a user module just because a name is absent. Base, shader, water, world and drive layers are cumulative. Include the required assets in your project.
+
+Use `api` or `studio_api` for suggestions. For detailed records, search local ABrain for the full path, for example `brain search Studio.wildlife`. Check the exact path and version in the cited contract before relying on a search hit. A related guide alone cannot establish that a method exists.
