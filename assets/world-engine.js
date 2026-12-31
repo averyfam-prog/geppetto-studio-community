@@ -1,4 +1,8 @@
 import './water-engine.js';
+import {environment,climate} from './climate.js';
+Object.assign(window.Studio,{environment,climate});
+import {materialLibrary,surfaces as materialFamilies} from './materials.js';
+Object.assign(window.Studio,{materialLibrary,materialFamilies});
 import {ui} from './ui.js';
 window.Studio.ui=ui;
 import {harbor,sailingShip} from './maritime.js';

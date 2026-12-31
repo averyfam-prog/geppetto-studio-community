@@ -10,7 +10,7 @@ import {pack,catalog,select} from '../assets/library.js';
 import {starter,projectEntry,describe} from './description.mjs';
 import {campaignFiles,initCampaign} from './campaign.mjs';
 
-export const templates={voyage:'assets/examples/voyage.js',story:'assets/examples/story.js',race:'assets/examples/race.js',skirmish:'assets/examples/skirmish.js',quest:'assets/examples/quest.js',journey:'journey.json',campaign:'campaign.json',adventure:'games/bridge-keeper/entry.js',playground:'assets/examples/playground.js',characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
+export const templates={harborlab:'assets/examples/harborlab.js',voyage:'assets/examples/voyage.js',story:'assets/examples/story.js',race:'assets/examples/race.js',skirmish:'assets/examples/skirmish.js',quest:'assets/examples/quest.js',journey:'journey.json',campaign:'campaign.json',adventure:'games/bridge-keeper/entry.js',playground:'assets/examples/playground.js',characters:'assets/examples/characters.js',workshop:'assets/examples/workshop.js',village:'assets/examples/village.js',drive:'assets/examples/drive.js',
   world:'assets/examples/world.js',wrenlow:'games/wrenlow-in-the-vale/entry.js'};
 export function init(folder,template='village',{description=false}={}){
   if(!Object.hasOwn(templates,template))throw Error('Choose '+Object.keys(templates).join(', '));
@@ -35,6 +35,7 @@ export function init(folder,template='village',{description=false}={}){
   // The example manifest is a pinned source. Only the newly created copy
   // uses the running toolkit, just like the other templates.
   if(template==='adventure')project.version=version;
+  if(template==='harborlab')Object.assign(project,{assets:['open-ocean','boat-wake'],music:'ambient'});
   if(template==='voyage')Object.assign(project,{assets:['open-ocean','boat-wake'],music:'ambient',controls:'WASD or arrows. Space to board or land. Trade on the quay. R restarts.'});
   if(template==='race')Object.assign(project,{mode:'drive',music:'action',controls:'Drive with arrows, drift with Shift. R resets.'});
   if(template==='story')Object.assign(project,{music:'ambient',controls:'Arrows move. Space interacts. F strikes, G guards, J opens journal, R resets.'});

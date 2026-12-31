@@ -36,19 +36,20 @@ export function sceneStyle(scene,requested){
 
 // All screen effects share one scene pass. The sky is shaded on the dome
 // itself so it is also visible in water and never painted over foreground.
-function paintSky(mesh,name,clock,low,webgl){
-  const profile=looks[name];
+function paintSky(mesh,name,clock,low,webgl,c){
+  const profile=c?[0,0,0,c.horizon,c.zenith]:looks[name];
+  const altitude=c?c.sun.toFixed(4):mesh.userData.studioSky==='village'?'.451':'.159';
   const sky=new MeshBasicNodeMaterial({side:BackSide,fog:false,depthWrite:false});
   const ray=positionWorld.sub(cameraPosition).normalize();
-  const p=ray.mul(3.9).add(vec3(clock.mul(.019),0,0));
+  const p=ray.mul(3.9).add(vec3(clock.mul(c ? .052*c.wind : .019),0,0));
   const clouds=mx_noise_float(p);
   const fine=low?clouds:mx_noise_float(p.mul(3.9).add(vec3(0,0,clock.mul(.028))));
   const shade=webgl?glslFn(`
     vec3 heavens(vec3 d,float t,float base,float detail,vec3 edge,vec3 top){
       float h=clamp(d.y,0.,1.);
-      vec3 sun=normalize(vec3(-.116,${mesh.userData.studioSky==='village'?'.451':'.159'},-1.));
+      vec3 sun=normalize(vec3(-.116,${altitude},-1.));
       float r=distance(d,sun);
-      float vapor=base+.32*detail-.1;
+      float vapor=base+.32*detail-(${c?(.6-c.cloud).toFixed(4):'.1'});
       vec3 c=mix(edge,top,smoothstep(0.,.72,h));
       float cloud=smoothstep(-.09,.26,vapor)*smoothstep(.015,.23,h);
       float halo=exp(-r*6.);
@@ -60,9 +61,9 @@ function paintSky(mesh,name,clock,low,webgl){
     }`):wgslFn(`
     fn heavens(d:vec3f,t:f32,base:f32,detail:f32,edge:vec3f,top:vec3f)->vec3f{
       let h=clamp(d.y,0.,1.);
-      let sun=normalize(vec3f(-.116,${mesh.userData.studioSky==='village'?'.451':'.159'},-1.));
+      let sun=normalize(vec3f(-.116,${altitude},-1.));
       let r=distance(d,sun);
-      let vapor=base+.32*detail-.1;
+      let vapor=base+.32*detail-(${c?(.6-c.cloud).toFixed(4):'.1'});
       var c=mix(edge,top,smoothstep(0.,.72,h));
       let cloud=smoothstep(-.09,.26,vapor)*smoothstep(.015,.23,h);
       let halo=exp(-r*6.);
@@ -108,7 +109,8 @@ const skyCode={
 };
 
 function lightScene(scene,name,clock,low,webgl){
-  const [key,fill,bounce,edge,,window]=looks[name];
+  const c=scene.userData.climate;
+  const [key,fill,bounce,edge,,window]=c?[c.key,c.fill,c.ground,c.horizon,c.zenith,0xffac4e]:looks[name];
   const streets=[],tracks=[],surfaces=[];
   let village=false;
   const night=name==='dark-fantasy'||name==='sci-fi';
@@ -123,7 +125,13 @@ function lightScene(scene,name,clock,low,webgl){
       o.color.setHex(fill).multiplyScalar(night?.96:1.16);
       o.groundColor.setHex(bounce).multiplyScalar(night?.76:.96);
     }
-    if(o.userData.studioSky)paintSky(o,name,clock,low,webgl);
+    if(c&&o.isDirectionalLight){
+      o.position.set(-11.6,c.sun*100,-100);
+      o.intensity=.8+c.sun*2.1;
+      o.shadow.radius=2+4*c.cloud;
+    }
+    if(c&&o.userData.lantern)o.material.color.set(0xffbc70).multiplyScalar(1+2.6*(1-c.sun));
+    if(o.userData.studioSky)paintSky(o,name,clock,low,webgl,c);
     if(o.userData.studioClouds)o.visible=false;
     if(o.userData.studioPanes){
       const tint=new Color();
@@ -133,7 +141,7 @@ function lightScene(scene,name,clock,low,webgl){
     }
   });
   for(const water of surfaces)water.userData.configure({
-    sun:[-.116,village?.451:.159,-1],sunlight:'#'+new Color(key).getHexString(),
+    sun:[-.116,c?.sun??(village?.451:.159),-1],sunlight:'#'+new Color(key).getHexString(),
     glint:night?.31:.84
   });
   for(const track of tracks)lightTrack(track,name);
@@ -204,10 +212,12 @@ function streetLight(name,{edge,half,spacing,rows}){
 
 export function artPipeline(renderer,scene,camera,tier,name){
   const webgl=renderer.backend.isWebGLBackend;
-  const low=tier==='mobile'||webgl,clock=uniform(0);
+  const climate=scene.userData.climate;
+  const low=tier==='mobile'||webgl||climate?.light,clock=uniform(0);
+  const glow=climate?.bloom??looks[name][7];
   const {village,street,updates}=lightScene(scene,name,clock,low,webgl);
   renderer.toneMapping=NeutralToneMapping;
-  renderer.toneMappingExposure=looks[name][6];
+  renderer.toneMappingExposure=climate?.exposure??looks[name][6];
   if(!low)wetRoads(scene,tier);
   const detail=[];
   scene.traverse(o=>{
@@ -245,8 +255,9 @@ export function artPipeline(renderer,scene,camera,tier,name){
       let pixel=floor(coord/max(fwidth(coord),vec2f(.00001)));
       var c=rgb;
       ${street?streetLight(name,street):''}
-      let sunHeight=${village?'.451':'.159'};
+      let sunHeight=${climate?climate.sun.toFixed(4):village?'.451':'.159'};
       ${grades[name]}
+      ${climate?'c=mix(c,vec3f(.31,.34,.53),mist*exp(-abs(world.y)*.19)*'+Math.min(.45,climate.fog*32).toFixed(4)+');':''}
       let delta=coord-.5;
       return max(c,vec3f(0.))*(1.-dot(delta,delta)*${name==='dark-fantasy'?'1.1':name==='cel'?'.08':'.58'});
     }`);
@@ -259,12 +270,12 @@ export function artPipeline(renderer,scene,camera,tier,name){
     source=source.mul(occlusion.getTextureNode().r.mul(.62).add(.38));
   }
   let color=grade(source,uv(),world,cameraPosition,clock);
-  if(!low&&looks[name][7])color=color.add(bloom(image,looks[name][7],.46,.78).rgb);
+  if(!low&&glow)color=color.add(bloom(image,glow,.46,climate?1.2:.78).rgb);
   pipe.outputNode=vec4(color,image.a);
   // Under sustained load keep the art direction while dropping the
   // extra depth and glow passes. Restore them as the budget recovers.
   const full=pipe.outputNode;
-  const lean=!low&&looks[name][7]?vec4(grade(image.rgb,uv(),world,cameraPosition,clock),image.a):full;
+  const lean=!low&&glow?vec4(grade(image.rgb,uv(),world,cameraPosition,clock),image.a):full;
   let lastScale;
   return {render(t,scale=1){
     if(scale!==lastScale){

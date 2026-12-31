@@ -96,7 +96,7 @@ export function voyage(options={}){
 
 export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape Rose'],goods=['Tea','Linen'],
   captain='Morgan',goal=360,flag='#892739',mood='sunset',economy={},ocean={},saveIdentity,
-  setup,hud=voyageHUD,steer=sail,follow=voyageCamera,marketView,route,canBoard,canLand,
+  setup,environment,materials,hud=voyageHUD,steer=sail,follow=voyageCamera,marketView,route,canBoard,canLand,
   createShip=sailingShip,createPort=harbor}={}){
   const S=window.Studio,ledger=exchange(ports,goods,economy.capacity,economy.startingGold);
   const {scene,camera,seed}=ctx;
@@ -108,7 +108,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   const bottom=new T.Mesh(new T.PlaneGeometry(650,650),new T.MeshBasicMaterial({color:0x10394b}));
   bottom.rotation.x=-Math.PI/2;bottom.position.y=-14;scene.add(bottom);
   const wake=window.Assets.make('boat-wake',seed+1,{spread:3,length:12,width:.76});
-  const ship=createShip({seed,flag}),coast=new T.Group();
+  const ship=createShip({seed,flag,materials}),coast=new T.Group();
   const town=S.village({seed,landscape:false,rows:3,residents:8,kinds:['inn','smithy','cottage','hall']});
   const sky=new T.Mesh(new T.SphereGeometry(650,48,24),new T.MeshBasicMaterial({side:T.BackSide}));
   sky.userData.studioSky='coast';sky.renderOrder=-100;
@@ -124,7 +124,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   }
   coast.add(town.group);
   function dress(index){
-    if(!portsArt.has(index))portsArt.set(index,createPort({seed:seed+index*59,roof:[0x824630,0x334d67,0x357368,0x8a3847,0x795944][index]}));
+    if(!portsArt.has(index))portsArt.set(index,createPort({materials,seed:seed+index*59,roof:[0x824630,0x334d67,0x357368,0x8a3847,0x795944][index]}));
     for(const [id,g] of portsArt)if(id!==index)coast.remove(g);
     coast.add(portsArt.get(index));
     bunting.color.setHex(colors[index]);
@@ -133,6 +133,8 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   sunlight.position.set(-40,34,27);
   scene.add(sea,ship,wake,coast,new T.HemisphereLight(0xffead3,0x7b7990,mood==='daylight'?2.1:1.32),sunlight);
   scene.fog=new T.FogExp2(0xe5b897,.0038);
+  const weather=environment?S.environment(ctx,environment):null;
+  if(weather)water.tune({deep:"#092f3d",shallow:"#2b797a",ripples:weather.settings.roughness*2,reflection:1-weather.settings.roughness*.3});
   const merchant=S.villager({seed:seed+77,trade:'merchant',x:1.8,z:23.5,yaw:Math.PI});
   coast.add(merchant.group);
   const bounds=town.playerOptions();
@@ -224,6 +226,8 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     contact.visible=hero.group.visible;contact.position.set(p.x,.064,p.z);
     town.step(dt,sailing?ship.position:p);merchant.step(dt,()=>0);
     // Flag the actual style and surface bounds for automated inspection.
+    weather?.step(tick,window.Assets.sound);
+    if(weather)ship.userData.wind?.(tick,weather.settings.wind);
     water.update(tick);
     water.floatAt(ship,x,z,tick,{yaw:-yaw,radius:4});
     if(sailing)wake.userData.follow(x-6*Math.sin(yaw),z+6*Math.cos(yaw),tick,sea);
@@ -252,7 +256,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     }
   };
   update.parts=parts;
-  update.dispose=()=>{parts.dispose();ui.dispose?.();log?.dispose();};
+  update.dispose=()=>{weather?.dispose();parts.dispose();ui.dispose?.();log?.dispose();};
   return update;
 }
 
