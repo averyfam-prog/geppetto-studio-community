@@ -190,7 +190,7 @@ function creaturePanel({ui,scene,camera}){
     rig.group.position.x=state.x;
     readout.textContent=state.attack?'Guard responds':state.alert?'Target detected':'At rest or outside awareness';
   }
-  return (frame,angle,tilt,zoom,ratio)=>{
+  function draw(frame,angle,tilt,zoom,ratio){
     group.visible=!panel.hidden;
     if(!group.visible)return;
     rig.update(frame,move.value);previewPose(frame);
@@ -198,5 +198,7 @@ function creaturePanel({ui,scene,camera}){
     const d=current.scale*Math.max(3.2,((current.wings?current.span*1.55:0)+1.6)/ratio,2+current.tail)*1.6/zoom;
     camera.position.set(d*Math.cos(tilt)*Math.sin(angle),current.scale*y+d*Math.sin(tilt),-d*Math.cos(tilt)*Math.cos(angle));
     camera.lookAt(0,current.scale*y,0);
-  };
+  }
+  draw.take=()=>{group.visible=false;return {file:file(),move:move.value}};
+  return draw;
 }

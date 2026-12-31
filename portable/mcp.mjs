@@ -80,6 +80,8 @@ export async function serve(project,inspect=false,canPlan=false,canEdit=false){
   for(const operation of operations)tool('studio_character_'+operation,
     'Character '+operation+' on supplied JSON only. Use input.file for a character package, input.definition for create, input.items for library. Returns data without writing.',
     {input:z.record(z.string(),z.unknown()).optional()},a=>characterTool(operation,a.input));
+  tool('studio_response','Check a single unsaved JavaScript entry as text. No writes or execution. Preserve original line numbers.',{text:z.string().max(500000)},async a=>
+    (await import('../assets/diagnostics.js')).response(a.text));
   tool('studio_contract','Exact case-sensitive stock API path for this kit, e.g. Studio.wildlife, ctx.actions.define or Assets.make/open-ocean. Omit for inventory. Unknown project APIs stay unverified.',{query:query.query.optional()},a=>contract(a.query));
   tool('studio_api','Search cards and guides. Confirm support with studio_contract.',query,a=>lookup('api',a.query));
   tool('studio_info','Show toolkit release, starter names and CLI commands.',{},()=>({

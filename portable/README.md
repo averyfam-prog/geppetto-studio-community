@@ -1,4 +1,4 @@
-# Geppetto Studio v0.77.0
+# Geppetto Studio v0.78.0
 
 Games automatically try WebGPU and then WebGL 2. Both paths run offline with the same controls and simulation. WebGL 2 keeps lighting, animated water and shadows but skips expensive screen effects. Use built-in materials for portability. Custom WGSL-only effects still require WebGPU. Older exports keep the player they shipped with. To update, rebuild and test a copy of the project with this version.
 
@@ -451,3 +451,7 @@ Run diagnostics DIR or studio_diagnostics after edits. Grouped warnings appear i
 ## Pose preview and runtime feedback
 
 In Workshop Creatures select a joint, edit XYZ angles in degrees and key a pose on the timeline. Blend interpolated offsets with the built-in motion. Preview behavior and choose a test backdrop. These are study environments. Use actual gameplay tests for collision, dialogue and combat. Use character preview with a file and optional tick, or studio_character_preview on a trusted local connection with --inspect. Check window.studioAdvice in loopback preview for runtime hints. Static module calls use a preview-only position map when available. Unresolved locations refer to the generated scene. Exports do not include these hooks.
+
+## Check an unsaved draft
+
+Pipe one JavaScript entry into studio response or pass text to studio_response. A single plain or JavaScript fence is accepted. Split or mixed replies need a new single entry. Locations refer to the original reply. The checker never runs or saves code. Inspect guidance, then check saved files together with studio_diagnostics for module and project context. Preserve custom species and capabilities.

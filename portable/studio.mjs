@@ -10,6 +10,9 @@ try{
     const input=args.length>1?args.slice(1).join(' '):(await import('node:fs')).readFileSync(0,'utf8').replace(/^\uFEFF/,'');
     const data=JSON.parse(input.trim()||'{}');
     console.log(JSON.stringify(args[0]==='preview'?await (await import('./character-preview.mjs')).characterPreview(data):characterTool(args[0],data),null,2));
+  }else if(command==='response'){
+    const text=(await import('node:fs')).readFileSync(0,'utf8').replace(/^\uFEFF/,'');
+    console.log(JSON.stringify((await import('../assets/diagnostics.js')).response(text),null,2));
   }else if(command==='diagnostics'){
     console.log(JSON.stringify((await import('./source-report.mjs')).sourceReport(args[0]),null,2));
   }else if(command==='contract'){

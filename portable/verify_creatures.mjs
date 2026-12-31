@@ -50,6 +50,13 @@ try{
     await page.waitForFunction(()=>document.querySelector('#creature-body').value==='bird');
     await page.click('#save');
     assert.equal(await page.locator('#creatures select[aria-label] option').count(),2);
+    await page.click('#trail');
+    await page.keyboard.down('w');
+    await page.waitForTimeout(300);
+    await page.keyboard.up('w');
+    await page.screenshot({path:join(dir,'trail.png')});
+    await page.click('#backToEdit');
+    assert.equal(await page.inputValue('#creature-species'),'bird');
     await page.click('#createTab');
     assert.deepEqual(await page.evaluate(()=>report.errors),[]);
   }

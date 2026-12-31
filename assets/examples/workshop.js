@@ -56,7 +56,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     #workshop [hidden],body.editing :is(#pick,#hint,#moves,#gait,.studio-player-stick),
       body:not(.editing) #workshop,body.editing #backToEdit,body.workshop #pick{display:none!important}
     #backToEdit {position:fixed;left:12px;top:10px;z-index:25}
-    body.editing>canvas {position:fixed;object-fit:cover}
+    body.editing>canvas {position:fixed;object-fit:fill}
     body.workshop.playing>canvas {position:fixed;inset:0;width:100vw;height:100dvh;object-fit:cover}
     @media(orientation:portrait){body.workshop.playing #hint{top:65px}}
     body.editing pre {z-index:50;background:#172028}
@@ -240,7 +240,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       button.onclick=()=>tab(i);
     });
     all('section').forEach((el,i)=>el.hidden=index!==i);
-    for(const id of ['trail','meshMode','bones'])$('#'+id).disabled=index===4;
+    for(const id of ['meshMode','bones'])$('#'+id).disabled=index===4;
     $('aside').scrollTop=0;
   }
   tab(3);
@@ -567,6 +567,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   };
   pane.onlostpointercapture=e=>pointers.delete(e.pointerId);
   pane.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.001));};
+  const restoreAspect=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};
   function layout(){
     const canvas=document.querySelector('body>canvas');
     if(!canvas||!editing)return;
@@ -576,6 +577,9 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   }
   new ResizeObserver(layout).observe(pane);
   function view(){
+    if(camera.isPerspectiveCamera&&ratio>0&&Math.abs(camera.aspect-ratio)>.0001){
+      camera.aspect=ratio;camera.updateProjectionMatrix();
+    }
     const h=body.height;
     const fit=Math.max(pane.clientHeight<240?1.4:1,ratio*9/16,(animal()?1.55:.82)/ratio);
     const span=(animal()?1.38:1.62)+h*.68+(names().indexOf(action)===6 ? .44:0);
@@ -595,6 +599,10 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     }else if(!otherRig)rig.group.position.x=rig.group.position.z=0;
     const y=portrait?rig.joints.head.getWorldPosition(a).y-.02*h:h*(names().indexOf(action)===6 ? .67:body.details?.antlers ? .59:.48);
     if(!portrait&&names().indexOf(action)>=7)d*=Math.max(1.42,1.9/ratio);
+    if(!portrait){
+      const reserve=Math.min(.56,(comparing?164:124)/Math.max(1,pane.clientHeight));
+      d=Math.max(d,h*(animal()?1.27:1.13)/((1-reserve)*2*Math.tan(camera.fov*Math.PI/360))/zoom);
+    }
     camera.position.set(d*Math.cos(tilt)*Math.sin(angle),y+d*Math.sin(tilt),-d*Math.cos(tilt)*Math.cos(angle));
     camera.lookAt(0,y,0);
     if(otherRig){
@@ -611,11 +619,11 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
   const back=document.createElement('button');
   back.id='backToEdit';back.textContent='‹ Workshop';document.body.append(back);
   $('#trail').onclick=()=>{
-    editing=stage.visible=false;
+    editing=stage.visible=false;restoreAspect();
     document.body.classList.remove('editing');
     const canvas=document.querySelector('body>canvas');
     for(const key of ['left','top','width','height'])canvas.style[key]='';
-    tryRig({...body});
+    tryRig($('#creatures').hidden?{...body}:drawCreature.take());
   };
   function enter(){
     closeTrail();

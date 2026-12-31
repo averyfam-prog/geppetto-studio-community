@@ -122,6 +122,9 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
           const replacement=own(unsupported,path);
           if(replacement)warn('GS102','Unsupported built-in '+path,'Use '+replacement+' in its documented context.',replacement);
           else if(path==='Studio.voyage'&&loop)warn('GS110','Studio.voyage owns its loop.','Return Studio.mountVoyage(ctx,options) from Studio.start.','Studio.mountVoyage');
+          else if(path==='Studio.voyage.ship')warn('GS113','Voyage does not expose a ship constructor.','Access ship in the setup callback of Studio.voyage or Studio.mountVoyage.','Studio.voyage');
+          else if(path==='Studio.mountVoyage'&&(!obj||obj.type==='ObjectExpression'||obj.type==='Literal')&&!args.some(a=>a.type==='SpreadElement'))
+            warn('GS114','Expected the complete start context.','Keep ctx in Studio.start(ctx=>Studio.mountVoyage(ctx,options)).','Studio.mountVoyage','advisory');
           else if(path==='ctx.random'&&args.length)warn('GS111','random is already seeded.','Use random() or Studio.random(seed).');
           else if(path==='Math.random'||path==='setInterval'||(path==='setTimeout'&&
             !(obj?.body?.callee?.object?.name==='URL'&&key(obj.body.callee)==='revokeObjectURL')))warn('GS112',path+' can break replay.',path==='Math.random'?'Use the seeded random function.':'Use fixed ticks for gameplay.',path,'advisory');

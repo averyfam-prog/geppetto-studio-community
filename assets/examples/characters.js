@@ -211,7 +211,11 @@ Studio.start(({scene,camera,random,seed})=>{
   floor.visible=false;
   const bench=new T.Group();
   scene.add(bench,floor);
-  let active,shade,selection=0,framing=1;
+  let active,shade,selection=0,framing=1,guest;
+  function release(){
+    guest?.model.dispose();guest=null;
+    active?.dispose();active=null;
+  }
   function follow(dt,snap){
     const scale=1+(framing-1)*(window.innerWidth<window.innerHeight?1:.52);
     active.follow(camera,dt,{view:first?'first':'third',snap,distance:3.6*scale,lift:1.15*scale});
@@ -228,7 +232,7 @@ Studio.start(({scene,camera,random,seed})=>{
     bench.add(base,rig.group);
   }
   function select(next,spec){
-    active?.dispose();
+    release();
     selection=next;
     tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===next)));
     document.body.classList.toggle('playing',!!next);
@@ -237,6 +241,13 @@ Studio.start(({scene,camera,random,seed})=>{
     bench.visible=!next;
     floor.visible=!!next;
     if(next){
+      if(spec?.file){
+        const {file,move}=spec;
+        const model=Studio.creature(file.definition);
+        guest={file,model,move};
+        spec={...fox,height:Math.max(.65,Math.min(2.4,model.spec.scale))};
+        scene.add(model.group);
+      }
       active=Studio.player({ground,solids,character:spec??(next===1?explorer:fox),
         ...(next===2?{walk:.85,run:4.1}:{})});
       shade=shadow(active,next===2);
@@ -252,10 +263,9 @@ Studio.start(({scene,camera,random,seed})=>{
   }
   // Prepare the trail before the first render, including paused inspections.
   const workshop=typeof characterWorkshop==='function'?characterWorkshop(scene,camera,
-    spec=>select(spec.skeleton==='quadruped'?2:1,spec),
+    spec=>select(spec.file||spec.skeleton==='quadruped'?2:1,spec),
     ()=>{
-      active?.dispose();
-      active=null;
+      release();
       floor.visible=bench.visible=false;
       document.body.classList.remove('playing');
     }):null;
@@ -278,6 +288,13 @@ Studio.start(({scene,camera,random,seed})=>{
       shade.position.y=.012+active.state.floor-pos.y;
       shade.visible=Math.abs(ground(pos.x,pos.z+.35)-ground(pos.x,pos.z-.35))<.03;
       follow(dt,switchView||changed||keys.has('KeyR'));
+      if(guest){
+        const {model,file,move}=guest;
+        active.group.visible=false;model.group.visible=!first;
+        model.group.position.copy(pos);model.group.rotation.copy(active.group.rotation);
+        model.update(tick,move);
+        Studio.applyPose(model.joints,Studio.samplePose(file.clips[0]?.frames,tick%180));
+      }
       const compact=matchMedia('(pointer:coarse)').matches;
       const message=pos.z>-2.2?(compact?'Drag to look · Push stick fully to run':'WASD move / V view · Drag to look · Shift run · Space jump · C duck'):
         pos.z>-4.5?'Jump over the log':pos.z>-10?'Follow the trail uphill':
