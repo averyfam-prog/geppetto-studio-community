@@ -47,9 +47,11 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 
 ## First-run welcome
 
-After checking the ZIP checksum, run `doctor` and `--version`. Stop on failure or version mismatch. With install authorization run `install-agent` without arguments. Register `mcpServers.geppetto` for this client only using its native local stdio setup. Preserve command, separate args and env. Keep matching entries, back up before editing files, and stop on conflicts. Never guess a settings path or bypass trust prompts. If authorization or client identity is unclear, ask. If setup requires user action, give the exact settings and use `brain search` and `brain read` meanwhile.
+Check the existing geppetto entry and trusted Studio folder before downloading. Compare stable versions numerically. If current, verify the original kit, skip download and leave a working registration alone. Stop for ambiguity, downgrade or failed checks. For a new release, verify the ZIP checksum and extract into a fresh sibling folder. Run `doctor` and `--version` and check against the release.
 
-The installer verifies the local server. Confirm live access separately with studio_info and abrain_search. If unavailable, tell the user to reopen the agent in the Studio folder and review any trust prompt. Do not claim the client is connected until confirmed.
+For a new registration run `install-agent`. For an authorized upgrade run the new kit's `install-agent --from "OLD_KIT"`. On verify-existing check the existing kit. On switch-pending recheck the client's geppetto entry against plan.previous.server. Stop on custom options, mismatches or missing permission. Save the exact prior entry privately. Update only command and args using the client's native stdio settings. Never move games, change pins or remove old kits. Report the rollback path. Restore the previous entry on failed live checks unless the user changed it meanwhile.
+
+The installer verifies the local server. Confirm studio_info.version matches the release and abrain_search returns a result after reload. If unavailable, tell the user to reopen the agent in the Studio folder and review any trust prompt. Do not claim the client is connected until confirmed.
 
 Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
 

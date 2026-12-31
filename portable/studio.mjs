@@ -75,13 +75,23 @@ try{
   }else if(command==='focus'){
     console.log((await import('./focus.mjs')).focus(...args));
   }else if(command==='install-agent'){
-    if(args.length)throw Error('Run install-agent without arguments. Register the returned stdio server through your MCP client.');
-    const {verifyServer}=await import('./agents.mjs');
-    const {connection}=await import('./mcp.mjs');
-    const tools=await verifyServer();
-    console.log(JSON.stringify({state:'registration-required',transport:'stdio',...connection(),
-      localKnowledgeVerified:true,tools,
-      next:'Register geppetto in your client. Confirm live access with studio_info and abrain_search.'}));
+    if(args.length&&(args.length!==2||args[0]!=='--from'||!args[1]))
+      throw Error('Run install-agent without arguments or with --from OLD_KIT');
+    const plan=args.length?(await import('./upgrade.mjs')).upgradePlan(args[1]):null;
+    if(plan?.action==='reuse'){
+      console.log(JSON.stringify({state:'verify-existing',plan,next:'Run doctor and install-agent in the existing kit. Leave the connection unchanged.'}));
+    }else{
+      if(plan){
+        const report=doctor();
+        if(!report.ready||!report.localEmbeddings||!report.browser)throw Error('New kit failed doctor. Keep the current kit.');
+      }
+      const {verifyServer}=await import('./agents.mjs');
+      const {connection}=await import('./mcp.mjs');
+      const tools=await verifyServer();
+      console.log(JSON.stringify({state:plan?'switch-pending':'registration-required',transport:'stdio',...connection(),
+        ...(plan?{plan}:{}),localKnowledgeVerified:true,tools,
+        next:'Register geppetto in your client. Confirm live access with studio_info and abrain_search.'}));
+    }
   }else if(command==='start'){
     const option=name=>args.find(arg=>arg.startsWith('--'+name+'='))?.slice(name.length+3);
     const agent=option('agent'),open=!args.includes('--no-open');
@@ -146,6 +156,6 @@ try{
     console.log(JSON.stringify(report,null,2));
     if(!report.ready)process.exitCode=1;
   }else if(command==='--version')console.log(version);
-  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] [--agent=ID [--skip|--replay] [--live-version=VERSION --templates=CSV]] | install-agent | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect] [--plan] [--edit]] | mcp [DIR [--inspect] [--plan] [--edit]] | publish-lan PROJECT LIBRARY | verify-lan LIBRARY [ID] | editor DIR | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [voyage|story|race|skirmish|quest|village|drive|world|wrenlow|characters|workshop|playground|adventure|campaign|journey] | journey check|test|zone|replace|restore DIR [ARGS] | recipe [topic] | api [method] | plan DIR | validate DIR | review DIR | playtest DIR | init DIR TEMPLATE --description | schema TEMPLATE [FIELD] | describe DIR [--expanded] | brief story|race|skirmish|voyage | compose NEW_DIR FILE.json | balance DIR [SEED ...] | scenario DIR [FILE.json|RUN_ID] | specialists | specialist ID | team-setup [automatic|solo|small|full] [--scope=fix|feature|game] [--budget=lean|balanced|expanded] [--delegation=unknown|available|unavailable] [--signals=repeated-failure,regression,independent-check,visual,playability,complex] | focus DIR [topic] [--lines=N-M] [--seen=ids] [--limit=N] | build DIR | test DIR | private-ca NEW_PRIVATE_DIR HOST | certificate CONFIG | pair STORE CONFIG NEW_FILE.html | host setup NEW_DIR | host serve|start|status|stop|diagnose|repair STORE [PORT] | host serve-lan|start-lan STORE PORT CONFIG | package create BUILD_GAME_DIR FILE.gppgame [playable|editable|recipe] | package inspect|verify FILE | package unpack FILE NEW_DIR | package install FILE STORE | package rollback STORE ID | package migrate STORE NEW_STORE | get DIR [PATH] | set DIR PATH JSON REV [--preview] | patch DIR FILE REV [--preview] | undo DIR REV | redo DIR REV | editable DIR NEW_DIR | export-tested BUILD_GAME_DIR FILE.zip | export DIR FILE.zip');
+  else if(!command||['help','--help'].includes(command))console.log('geppetto-studio start [--no-open] [--agent=ID [--skip|--replay] [--live-version=VERSION --templates=CSV]] | install-agent [--from OLD_KIT] | menu | doctor | assets ... | abrain ... | library add SHELF PROJECT ID [--cover] | library serve SHELF [PORT] | connect [DIR [--inspect] [--plan] [--edit]] | mcp [DIR [--inspect] [--plan] [--edit]] | publish-lan PROJECT LIBRARY | verify-lan LIBRARY [ID] | editor DIR | preview DIR [DIR ...] [--port 8787] | inspect DIR [--ticks N] [--seed N] [--limit N] [--timing] | brain status | brain explain TERMS | brain search TERMS | brain read ID | --version | init DIR [voyage|story|race|skirmish|quest|village|drive|world|wrenlow|characters|workshop|playground|adventure|campaign|journey] | journey check|test|zone|replace|restore DIR [ARGS] | recipe [topic] | api [method] | plan DIR | validate DIR | review DIR | playtest DIR | init DIR TEMPLATE --description | schema TEMPLATE [FIELD] | describe DIR [--expanded] | brief story|race|skirmish|voyage | compose NEW_DIR FILE.json | balance DIR [SEED ...] | scenario DIR [FILE.json|RUN_ID] | specialists | specialist ID | team-setup [automatic|solo|small|full] [--scope=fix|feature|game] [--budget=lean|balanced|expanded] [--delegation=unknown|available|unavailable] [--signals=repeated-failure,regression,independent-check,visual,playability,complex] | focus DIR [topic] [--lines=N-M] [--seen=ids] [--limit=N] | build DIR | test DIR | private-ca NEW_PRIVATE_DIR HOST | certificate CONFIG | pair STORE CONFIG NEW_FILE.html | host setup NEW_DIR | host serve|start|status|stop|diagnose|repair STORE [PORT] | host serve-lan|start-lan STORE PORT CONFIG | package create BUILD_GAME_DIR FILE.gppgame [playable|editable|recipe] | package inspect|verify FILE | package unpack FILE NEW_DIR | package install FILE STORE | package rollback STORE ID | package migrate STORE NEW_STORE | get DIR [PATH] | set DIR PATH JSON REV [--preview] | patch DIR FILE REV [--preview] | undo DIR REV | redo DIR REV | editable DIR NEW_DIR | export-tested BUILD_GAME_DIR FILE.zip | export DIR FILE.zip');
   else throw Error('Unknown command. Try --help.');
 }catch(error){console.error(error.message);process.exitCode=1;}

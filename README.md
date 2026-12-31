@@ -6,10 +6,12 @@ Make procedural browser games with a coding agent and play the exported games of
 
 [Download the latest desktop kit](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest) | [Manual install and tutorial](#play-your-first-game) | [Deployment](#where-to-play)
 
+Use the same prompt for a new installation or an upgrade. [Upgrade and rollback guide](portable/README.md#upgrade-and-rollback)
+
 **Install with your coding agent**
 
 ```text
-Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest, verify it against SHA256SUMS.txt and extract it into a new folder. Read skills/geppetto-studio/SKILL.md. Check the launcher version against the release and run doctor. After checks pass, automatically configure the local read-only MCP tools for this agent only. I authorize adding that entry. Preserve existing settings, stop on conflicts and keep sharing off. Verify ABrain access, tell me if a restart is needed and follow the first-run welcome instructions in this conversation.
+Install or upgrade Geppetto Studio from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest. Check this client's geppetto MCP entry and existing Studio folder first. Reuse a healthy current kit. Stop on ambiguity, failed checks or downgrade. Otherwise verify the matching desktop ZIP against SHA256SUMS.txt and extract into a separate versioned folder. Read skills/geppetto-studio/SKILL.md, confirm the release version, run doctor and verify local ABrain before switching. I authorize adding this client's read-only geppetto entry or updating only its verified old Studio paths after backup. Preserve custom entries, other settings, old kits, games and libraries. Keep sharing off. Confirm the live version and ABrain access after reload. Report pending approval or restart. Restore the prior entry on failed verification unless it changed meanwhile. Follow the first-run welcome instructions in this conversation.
 ```
 
 For [targeted edits](portable/README.md#edit-one-property), ask your agent to change one property, show the preview and preserve the rest of the project. Use undo to return to the previous revision.
