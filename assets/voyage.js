@@ -56,6 +56,14 @@ export function voyageHUD(title,action){
   chart.style.cssText='position:absolute;right:2%;top:56px;width:min(25vw,21vh,156px)';
   root.append(chart);
   const nav=panel('bottom:3%;right:2%;text-align:center;width:max-content;max-width:65vw');
+  // Match the player stick diameter and its 4vw left inset, even with extra actions.
+  if(window.matchMedia?.('(pointer: coarse)').matches){
+    nav.style.boxSizing='border-box';
+    nav.style.maxWidth='calc(92vw - clamp(78px,25vh,126px) - env(safe-area-inset-right))';
+    nav.style.right='max(2%, env(safe-area-inset-right))';
+    nav.style.bottom='max(3%, env(safe-area-inset-bottom))';
+    nav.style.padding='.4em';
+  }
   const prompt=button(nav,'','use'),market=button(nav,'Trade','market');
   const reset=button(nav,'Restart','reset');
   reset.title='Start a new voyage';
