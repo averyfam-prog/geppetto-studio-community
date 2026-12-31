@@ -141,7 +141,7 @@ export async function serve(project,inspect=false,canPlan=false,canEdit=false){
     if(canPlan)tool('studio_save_plan','Update author notes only. Supply digest from studio_plan and changed fields.',{
       digest:z.string().regex(/^[a-f0-9]{64}$/),update:changes
     },a=>{checkProject();return plan(folder,a.update,a.digest);},false);
-    tool('studio_validate','Check syntax, toolkit pin and common method mistakes without running the game.',{},()=>{checkProject();return validate(folder);});
+    tool('studio_validate','Check saved source syntax, toolkit pin and common method mistakes without running the game. Use one unfenced draft per file. Warnings are advisory. Check local bindings before editing.',{},()=>{checkProject();return validate(folder);});
     tool('studio_review','Review static warnings, revision and design checks. No browser execution.',{},()=>{checkProject();plan(folder);return review(folder);});
     tool('studio_build','Write a fresh build in the configured project.',{},()=>{
       checkProject();

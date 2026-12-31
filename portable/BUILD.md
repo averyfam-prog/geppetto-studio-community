@@ -91,3 +91,9 @@ Run `node portable/verify_harbor.mjs` and open review.html in the printed eviden
 Add the query flag `profile` to collect per-frame draws, triangles and renderer-tracked memory across passes. The estimate excludes browser overhead and allocations outside the renderer. sceneBuildMs measures synchronous setup, compileMs covers the explicit compile call, and firstPictureMs includes initial rendering. GPU time is absent where timestamps are unavailable. Compare sustained frame distributions with identical settings and document background load.
 
 Run `node portable/verify_cross_style.mjs` for touch-size racing, skirmish, story, journey and textured scenery on both backends. UI inspection notes flag small portrait play areas and scenes without obvious touch controls for manual review. Canvas gestures and fixed-aspect compositions may be intentional.
+
+## API diagnostics baseline
+
+Run `node portable/verify_api_baseline.mjs TRUSTED_KIT` from source. Omit the path for the current tree. The tool imports the selected kit's warning detector and treats synthetic project snippets as text. It never runs the snippets. Use only a trusted local kit.
+
+Compare raw and extracted hits, correct lines and extra warnings with the expected spans in results. Coordinates use one-based lines and columns and zero-based UTF-16 offsets with exclusive ends. Each warning can match one same-kind call. The current detector reports lines only. Rejection of mixed or multiple fenced drafts belongs to this benchmark harness. A rejected response needs a single coherent entry. Cold timing includes the detector import and first corpus run. Warm p95 covers 30 whole-corpus runs, including both input forms. These timings exclude process startup, browser and editor latency.

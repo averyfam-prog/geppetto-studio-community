@@ -1,4 +1,4 @@
-# Geppetto Studio v0.70.0
+# Geppetto Studio v0.71.0
 
 Games automatically try WebGPU and then WebGL 2. Both paths run offline with the same controls and simulation. WebGL 2 keeps lighting, animated water and shadows but skips expensive screen effects. Use built-in materials for portability. Custom WGSL-only effects still require WebGPU. Older exports keep the player they shipped with. To update, rebuild and test a copy of the project with this version.
 
@@ -419,3 +419,7 @@ Keep the original project, kit, save data and offline ZIP together. Make a separ
 - Merge keyboard overrides under defaults.keys in studio.json. Review custom prompt strings and the controls metadata after remapping. The details and accessible UI examples are in assets/CONTROLS.md.
 - To compare finishes, create separate harborlab and props studies. Keep a known seed and camera. To opt in to continuous travel, first try layout:true in a two-port Voyage copy. Existing travel coordinates and thresholds may differ.
 - Validate, preview and play the same short scenario before and after the change. Include a retry, a save round trip where supported, muted play and an offline export. Keep the original until those checks and the author's review are complete.
+
+## Reviewing generated code
+
+Save one coherent JavaScript draft per file without Markdown fences. For competing drafts, request one revision. Run `validate DIR` or `studio_validate` after editing. Inspect the surrounding scope before acting on warnings. Custom functions and imports may share names with Studio APIs. A clean report does not prove that a call exists or a game works.

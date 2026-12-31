@@ -110,3 +110,7 @@ Use the `keyHint('KeyF')` function supplied in the Studio.start callback to show
 - Call Studio.voyage(options) alone or return Studio.mountVoyage(ctx,options) from a single Studio.start callback. For a trading game keep Voyage and add setup({parts,ledger,hero,ship}) for new systems. Read assets/WATER.md and assets/WORLDS.md. Register fights with parts.track and damage state with parts.entity.
 - Use ctx.actions.define for semantic actions. Edit defaults.actions in studio.json for keyboard, controller, label or touch overrides. Use defaults.keys for preset aliases. See assets/CONTROLS.md.
 - For wildlife use seabirds, fish, insects or rabbits. Run capabilities and assets context for the requested mechanic before writing a new helper. Verify the exported game through restart, load and retry.
+
+## Check generated JavaScript
+
+Use one coherent source per file. Strip Markdown fences before saving. If a response contains competing drafts, ask for one complete revision before editing. Run studio_validate after a small change. Check the reported line and enclosing scope against studio_api. A local function can share a built-in name. Keep valid project extensions and verify actual behavior before changing them.
