@@ -1,4 +1,4 @@
-# Geppetto Studio v0.79.0
+# Geppetto Studio v0.80.0
 
 Games automatically try WebGPU and then WebGL 2. Both paths run offline with the same controls and simulation. WebGL 2 keeps lighting, animated water and shadows but skips expensive screen effects. Use built-in materials for portability. Custom WGSL-only effects still require WebGPU. Older exports keep the player they shipped with. To update, rebuild and test a copy of the project with this version.
 
@@ -459,3 +459,7 @@ Pipe one JavaScript entry into studio response or pass text to studio_response. 
 ## Workshop animation clips
 
 Choose a clip under Pose and motion, or name and add another. Key and remove poses independently. The selected clip follows the creature onto the ground trail. Use clip with an exact name for character preview or test. The default is the first clip. Trail collision uses a ground player proxy. Motion previews do not supply flight or swimming controls.
+
+## Creature Workshop
+
+Use assets context creature for a runnable rig example and contract Studio.creature for supported options. Specify species independently of body plan. Use roles for livestock. Workshop can save and import creature JSON. Treat motion, backdrop and behavior previews as studies. Verify collision, navigation, state and gameplay in the destination project. Keep dependencies with the project.

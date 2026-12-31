@@ -65,6 +65,7 @@ const topics=[
   ['joystick steering arrows', "stick:'strafe'", 'const player = Studio.player('],
   ['first mouse bindings','Use the player preset for first-person','Pass onActivate','const options = {controls:{preset:\'player\',pointerLock:true'],
   ['player third','const player = Studio.player(', 'Player axes range', "preset:'player'"],
+  ['creature creatures species penguin anatomy characterfile','const rig=Studio.creature(','Creature packages store','Use the Creatures tab'],
   ['character characters rig rigs animation biped bipeds','Studio.character({skeleton','local velocities in metres',"skeleton:'biped'"],
   ['quadruped quadrupeds animal animals gallop trot fox wolf dog cat horse',"skeleton:'quadruped', style:",'Pick Body','local velocities in metres'],
   ['workshop sketch sketches drawing drawings literal','Create a fresh workshop','**Concept ↔ Literal**','**Ask Geppetto**','**Save** opens Library'],

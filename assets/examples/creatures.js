@@ -8,7 +8,7 @@ function creaturePanel({ui,scene,camera}){
   const title=s=>s[0].toUpperCase()+s.slice(1);
   function control(id,type,options){
     const label=document.createElement('label');
-    label.textContent=title(id);
+    label.textContent=title(id).replace(/([A-Z])/g,' $1').trim();
     const node=document.createElement(options?'select':'input');
     if(options)for(const option of options)node.add(new Option(title(option),option));
     else node.type=type;
@@ -22,6 +22,8 @@ function creaturePanel({ui,scene,camera}){
   const plans=Studio.creaturePlans;
   const body=control('body','select',Object.keys(plans));
   control('species','text');
+  const displayName=control('displayName','text');
+  displayName.maxLength=80;displayName.placeholder='Defaults to species';
   for(const id of ['color','accent'])control(id,'color');
   for(const id of ['legs','wings','scale','speed','span','tail','head'])control(id,'number');
   control('accessory','select',['none','crest','horns','collar']);
@@ -41,7 +43,7 @@ function creaturePanel({ui,scene,camera}){
     for(const [id,v] of Object.entries(current))if(fields[id])fields[id].value=Array.isArray(v)?v.join(', '):v;
   }
   function edit(){
-    const data={};
+    const data={...current};
     for(const [id,node] of Object.entries(fields)){
       if(!Object.hasOwn(current,id))continue;
       data[id]=node.type==='number'?node.valueAsNumber:['moves','abilities','roles'].includes(id)?
@@ -50,17 +52,17 @@ function creaturePanel({ui,scene,camera}){
     try{render(data)}catch(e){status.textContent=e.message}
   }
   for(const node of Object.values(fields))node.onchange=edit;
-  body.onchange=()=>{packageData={};refreshClips();load({body:body.value,species:body.value,...(Object.hasOwn(plans,body.value)?{}:{moves:['idle'],legs:0,wings:0})})};
+  body.onchange=()=>{packageData={};displayName.value='';refreshClips();load({body:body.value,species:body.value,...(Object.hasOwn(plans,body.value)?{}:{moves:['idle'],legs:0,wings:0})})};
   load({species:'seabird'});
   const row=document.createElement('div');row.className='column';panel.prepend(row);
   const libraryKey='studio.creatures.v1';
   let packageData={};
-  const file=()=>Studio.characterFile({...packageData,format:'studio-character',version:1,name:current.species,kind:'creature',definition:current});
+  const file=()=>Studio.characterFile({...packageData,format:'studio-character',version:1,name:displayName.value.trim()||current.species,kind:'creature',definition:current});
   function open(data){
     const next=Studio.characterFile(data);
     if(next.extension&&Studio.extensions?.describe(next.extension.id)?.version!==next.extension.version)throw Error('Install the pinned project extension before loading.');
     if(next.kind!=='creature')throw Error('Import a legacy body under Library.');
-    load(next.definition);packageData=next;refreshClips();
+    load(next.definition);displayName.value=next.name;packageData=next;refreshClips();
   }
   function button(text,fn){
     const b=document.createElement('button');b.textContent=text;
@@ -104,7 +106,7 @@ function creaturePanel({ui,scene,camera}){
   let tick=0,adjusted=false,previousRig;
   const radians=()=>angles.map(n=>n.valueAsNumber*Math.PI/180);
   const clip=control('clip','select',[]);
-  const clipName=control('name','text');
+  const clipName=control('clipName','text');
   clipName.maxLength=80;
   function refreshClips(index=0){
     const names=packageData.clips?.map(c=>c.name)??[];

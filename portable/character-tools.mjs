@@ -18,7 +18,7 @@ export function characterTool(operation,input={}){
   return wrap(()=>{
     let file=characterFile(operation==='create'?{
       format:'studio-character',version:1,kind:input.kind??'creature',name:input.name??'New character',
-      definition:input.definition??{},gear:input.gear??[],behavior:input.behavior??{},clips:input.clips??[],extension:input.extension
+      definition:input.definition??{},gear:input.gear??[],behavior:input.behavior??{},clips:input.clips??[],extension:input.extension,projectData:input.projectData
     }:input.file);
     if(input.revision&&digest(file)!==input.revision)throw Error('Revision changed. Read the current file before editing.');
     if(operation==='edit'){

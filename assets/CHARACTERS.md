@@ -411,3 +411,17 @@ and the original field of view. Explicit orbit controls remain immediate.
 Use `contract Studio.wildlife` for decorative groups. The built-in kinds are seabirds, fish, insects and rabbits. Use `contract Studio.character` for a jointed rig. Select a biped or quadruped skeleton and a compatible style. A fox rig is available even though fox is not a flock kind.
 
 Specify the creature's appearance, anatomy, movement, abilities and role separately in the project brief. Wings can support swimming or flight. Livestock describes a role. Speech needs its own behavior. These descriptions are design choices, not extra arguments to either built-in function. For an unsupported species, keep its defining features in a local JavaScript module and verify the result in play.
+
+## Creature Workshop and portable packages
+
+Use the Creatures tab to choose bird, quadruped, fish, humanoid, insect or snake. Set species, limbs, appearance, roles and movement independently. Use a project module for distinctive geometry, navigation or actions. The ground trail uses a proxy for collision. Flight and aquarium are preview scenes.
+
+~~~js
+Studio.start(({scene})=>{
+  const rig=Studio.creature({body:'bird',species:'penguin',moves:['walk','swim']});
+  scene.add(rig.group);
+  return (dt,keys,tick)=>rig.update(tick,'walk');
+});
+~~~
+
+Creature packages store a definition, name, clips, behavior and optional gear labels and extension pin. Normalize with `Studio.characterFile({format:'studio-character',version:1,name:'Pip',kind:'creature',definition:{body:'bird'}})`. Save a browser copy or export JSON for another project. Preserve species separately from the display name. Put extra JSON in projectData under your project namespace. Keep custom modules separately. Call `rig.dispose()` when removing a creature. A pose uses radians and ticks 0 through 179. Apply it after each update with `Studio.applyPose(rig.joints,Studio.samplePose(clip.frames,tick%180))`. The editor shows degrees.

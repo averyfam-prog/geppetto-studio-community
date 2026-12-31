@@ -8,7 +8,11 @@ test('portable character round trips preserve old rigs, packages and reject malf
   const old={skeleton:'biped',style:'explorer'};
   assert.deepEqual(characterFile(old).definition,old);
   const p=characterFile({format:'studio-character',version:1,kind:'creature',name:'Skye',definition:{species:'kite'},clips:[{name:'Lift',frames:[{tick:42,pose:{head:[0,0,1]}}]}]});
-  assert.deepEqual(characterFile(JSON.parse(JSON.stringify(p))),p);
+  p.projectData={'sample.kite':{habitat:'cliffs',lift:2}};
+  const restored=characterFile(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(restored,p);
+  restored.projectData['sample.kite'].lift=3;
+  assert.equal(p.projectData['sample.kite'].lift,2);
   assert.throws(()=>characterFile({...p,version:4}),/version/);
   p.clips[0].frames[0].pose.head=[9];
   assert.throws(()=>characterFile(p),/angle/);

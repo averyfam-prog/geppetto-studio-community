@@ -34,6 +34,10 @@ const data={
     'Studio.controls()':keys(Studio.controls()),
     'Studio.wildlife()':keys(Studio.wildlife()),
     'Studio.character()':keys(Studio.character()),
+    'Studio.creature()':keys(Studio.creature()),
+    'Studio.creatureSpec()':keys(Studio.creatureSpec()),
+    'Studio.characterFile()':keys(Studio.characterFile({format:'studio-character',version:1,kind:'creature',definition:{}})),
+    'Studio.behaviorAt()':keys(Studio.behaviorAt(0)),
   },
   contracts:{
     'Studio.wildlife':{
@@ -45,6 +49,20 @@ const data={
         extend:'Compose a project module around the group and its update function.',
         custom:'Build a distinct mesh and motion in a project module. Preserve the requested species.'}
     },
+    'Studio.creature':{
+      signature:'(definition?)',call:"Studio.creature({body:'bird',species:'penguin',moves:['walk','swim']})",
+      options:{body:{presets:keys(Studio.creaturePlans)},legs:{integer:true,min:0,max:16},wings:{integer:true,min:0,max:16},
+        accessory:{enum:['none','crest','horns','collar']}},
+      returns:'Studio.creature()',use:'Attach group to scene. Call update(tick,move), then dispose on removal. Species and movement labels are open.',
+      alternatives:{extend:'For a custom body define moves, legs and wings. Supply project geometry and behavior for distinctive features.'}
+    },
+    'Studio.creature().update':{signature:'(tick, move?)',call:"rig.update(12,'swim')",context:'Use the returned creature rig. This updates its pose only.'},
+    'Studio.creatureSpec':{signature:'(definition?)',call:"Studio.creatureSpec({body:'quadruped',species:'cow',roles:['livestock']})",
+      returns:'Studio.creatureSpec()',use:'Normalize the anatomy and movement defaults.'},
+    'Studio.characterFile':{signature:'(data)',call:"Studio.characterFile({format:'studio-character',version:1,kind:'creature',definition:{body:'fish'}})",
+      returns:'Studio.characterFile()',use:'Normalize a data package or legacy skeleton. Optional extension pins require their project.'},
+    'Studio.behaviorAt':{signature:'(tick, settings?, distance?)',call:"Studio.behaviorAt(20,{mode:'guard'},1)",
+      returns:'Studio.behaviorAt()',use:'Preview a reaction at a distance. Supply game navigation separately.'},
     'Studio.character':{
       signature:'(options?)',call:"Studio.character({skeleton:'quadruped',style:'fox'})",
       options:{skeleton:{enum:['biped','quadruped'],default:'biped'},

@@ -26,7 +26,9 @@ export function characterFile(value){
     }
   }
   if(extension!==undefined&&(!extension||typeof extension.id!=='string'||!Number.isSafeInteger(extension.version)||extension.version<1))throw Error('Pin the extension ID and version');
+  if(obj.projectData!==undefined&&(!obj.projectData||typeof obj.projectData!=='object'||Array.isArray(obj.projectData)))
+    throw Error('Use an object for projectData');
   if(kind==='rig')character(definition).dispose();
   return {format:'studio-character',version:1,name:name.trim(),kind,
-    definition:kind==='rig'?definition:creatureSpec(definition),clips,behavior,gear,...(extension?{extension}:{})};
+    definition:kind==='rig'?definition:creatureSpec(definition),clips,behavior,gear,...(extension?{extension}:{}),...(obj.projectData===undefined?{}:{projectData:obj.projectData})};
 }

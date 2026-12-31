@@ -5,6 +5,9 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {contract} from './contracts.mjs';
 import {root,version} from './config.mjs';
+import {creature,creatureSpec} from '../assets/creature.js';
+import {characterFile} from '../assets/character-file.js';
+import {behaviorAt} from '../assets/pose.js';
 import {actionSet} from '../assets/actions.js';
 import {systems} from '../assets/systems.js';
 import {character} from '../assets/character.js';
@@ -31,15 +34,16 @@ function checkDrift(snapshot){
   }
   for(const preset of snapshot.contracts['Studio.controls'].options.preset.enum)controls({preset});
   // Only trusted, checked-in synthetic examples. No project or query input.
-  for(const path of ['Studio.character','Studio.wildlife','Studio.controls','Studio.systems','ctx.actions.define','parts.use','parts.entity']){
+  for(const path of ['Studio.creature','Studio.creatureSpec','Studio.characterFile','Studio.behaviorAt','Studio.character','Studio.wildlife','Studio.controls','Studio.systems','ctx.actions.define','parts.use','parts.entity']){
     const parts=systems(42),actions=actionSet();
     const result=Function('Studio','ctx','parts','return '+snapshot.contracts[path].call)(
-      {character,wildlife,controls,systems},{actions},parts);
+      {character,wildlife,controls,systems,creature,creatureSpec,characterFile,behaviorAt},{actions},parts);
     if(path==='ctx.actions.define'){
       assert.equal(actions.size,1);
       result();
       assert.equal(actions.size,0);
     }else assert.deepEqual(Object.keys(result).sort(),snapshot.members[contracts[path].returns]);
+    if(path==='Studio.creature')Function('rig',snapshot.contracts['Studio.creature().update'].call)(result);
     result?.dispose?.();
     parts.dispose();
   }

@@ -135,6 +135,16 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
           }else if(/^Studio\.\w+$/.test(path)&&!own(surface,path))
             warn('GS122','Unverified stock member '+path,'Check the pinned contract or a project extension.',path,'advisory');
           else if(path==='Studio.start'&&!args.length)warn('GS130','Missing build callback.','Supply a build function.');
+          if(path==='Studio.creature'||path==='Studio.creatureSpec'){
+            for(const [k,rule] of Object.entries(contracts['Studio.creature'].options)){
+              const v=literal(field(obj,k));
+              if(v===undefined)continue;
+              if(rule.integer&&(!Number.isInteger(v)||v<rule.min||v>rule.max))
+                warn('GS205','Invalid '+k,'Use an integer from 0 to 16. Keep the species name.');
+              if(rule.enum&&!rule.enum.includes(v))
+                warn('GS206','Unverified accessory','Choose '+rule.enum.join(', ')+' or attach custom geometry in the project.','Studio.creature','advisory');
+            }
+          }
           if(path==='Studio.wildlife'||path==='Studio.controls'){
             const spec=contracts[path].options;
             for(const [k,rule] of Object.entries(spec)){
@@ -186,5 +196,14 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
 import {extract} from './response.js';
 export function response(text){
   const r=extract(text);
-  return r.reject?r:analyze({'entry.js':r.code},{original:text,offset:r.offset});
+  if(r.reject)return r;
+  const report=analyze({'entry.js':r.code},{original:text,offset:r.offset});
+  const first=report.findings[0];
+  if(first?.id==='JS001'&&(first.start===r.code.length+r.offset||first.reason.startsWith('Unterminated')))
+    first.repair='Check for truncation or an unclosed construct. Request a shorter complete entry. Keep extra modules separate.';
+  if(!first){
+    const tree=parse(r.code,{ecmaVersion:'latest',sourceType:'module',allowHashBang:true});
+    if(!tree.body.length)report.hint='The draft is empty or contains only comments. Request one complete JavaScript entry.';
+  }
+  return report;
 }

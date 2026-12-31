@@ -10,3 +10,16 @@ test('draft review never runs the entry and preserves original positions',()=>{
   assert.ok(response(input+input).reject);
   assert.deepEqual(response('Studio.start(ctx=>Studio.mountVoyage(ctx,{})); function f(Studio){ Studio.voyage.ship({}) }').findings,[]);
 });
+
+test('anatomy hints preserve custom bodies and give a local extension path',()=>{
+  assert.deepEqual(response("Studio.creature({species:'aurora',body:'cloud',legs:0,wings:8,moves:['drift']})").findings,[]);
+  const r=response("Studio.creature({legs:3.2,accessory:'cape'})");
+  assert.deepEqual(r.findings.map(x=>x.id),['GS205','GS206']);
+  assert.match(r.findings[1].repair,/custom geometry/);
+});
+
+test('incomplete replies receive a focused retry instruction',()=>{
+  assert.match(response('/* instructions').findings[0].repair,/shorter complete entry/);
+  assert.match(response('const model=build(').findings[0].repair,/truncation/);
+  assert.match(response('// no code').hint,/only comments/);
+});
