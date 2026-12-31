@@ -1,3 +1,4 @@
+import {sourceReport,summarize} from './source-report.mjs';
 import {moduleNames} from './local-js.mjs';
 import {createHash,randomBytes} from 'node:crypto';
 import {readdirSync,readFileSync,statSync,copyFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
@@ -46,14 +47,17 @@ export async function preview({folders,port=0,watch=true}){
   function refresh(index){
     const project=projects[index], folder=folders[index];
     try{
+      const before=stamp(folder);
       const result=build(folder);
+      const diagnostics=sourceReport(folder);
+      if(stamp(folder)!==before){project.error='Source changed. Waiting for the next revision.';publish();return}
       const files=readGame(result.directory);
       const id=String(++serial);
       const base=prefix+id+'/';
       for(const [name,data] of Object.entries(playerFiles(files))){
         routes.set(base+name,{type:name.split('.').pop(),data});
       }
-      project.history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:result.warnings??[]});
+      project.history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:diagnostics.findings.length?summarize(diagnostics.findings):result.warnings??[],revision:diagnostics.revision});
       if(project.history.length>6){
         const old=project.history.pop();
         for(const route of routes.keys())if(route.startsWith(prefix+old.id+'/'))routes.delete(route);

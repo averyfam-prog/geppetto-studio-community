@@ -22,6 +22,9 @@ test('read-only MCP session with cited retrieval',async t=>{
     assert(!result.isError,result.content[0].text);
     return result.content[0].text;
   }
+  const bird=JSON.parse(await call('studio_character_create',{input:{definition:{species:'tern'}}}));
+  assert.equal(bird.file.definition.species,'tern');
+  assert.equal(JSON.parse(await call('studio_character_test',{input:{file:bird.file}})).ticks,180);
   const exact=JSON.parse(await call('studio_contract',{query:'Studio.wildlife'}));
   assert.equal(exact.version,version);
   assert.ok(exact.options.kind.enum.includes('fish'));

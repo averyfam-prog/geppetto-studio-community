@@ -15,7 +15,16 @@ const field=(obj,k)=>{
   }
 };
 const literal=n=>n?.type==='Literal'?n.value:n?.type==='UnaryExpression'&&n.operator==='-'&&typeof n.argument.value==='number'?-n.argument.value:undefined;
-const children=n=>Object.values(n).flat().filter(c=>c&&typeof c.type==='string');
+function children(n){
+  const result=[];
+  for(const k in n){
+    const child=n[k];
+    if(Array.isArray(child)){
+      for(const item of child)if(typeof item?.type==='string')result.push(item);
+    }else if(typeof child?.type==='string')result.push(child);
+  }
+  return result;
+}
 const fn=n=>['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression'].includes(n?.type);
 const dimensions={shoulders:[.85,1.15],waist:[.85,1.15],hips:[.85,1.15],headSize:[.75,1.35],
   reach:[.55,1.4],back:[.78,1.3],height:[.2,10],legs:[.75,1.25],width:[.8,1.3]};
@@ -114,7 +123,8 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
           if(replacement)warn('GS102','Unsupported built-in '+path,'Use '+replacement+' in its documented context.',replacement);
           else if(path==='Studio.voyage'&&loop)warn('GS110','Studio.voyage owns its loop.','Return Studio.mountVoyage(ctx,options) from Studio.start.','Studio.mountVoyage');
           else if(path==='ctx.random'&&args.length)warn('GS111','random is already seeded.','Use random() or Studio.random(seed).');
-          else if(path==='Math.random'||path==='setTimeout'||path==='setInterval')warn('GS112',path+' can break replay.',path==='Math.random'?'Use the seeded random function.':'Use fixed ticks for gameplay.',path,'advisory');
+          else if(path==='Math.random'||path==='setInterval'||(path==='setTimeout'&&
+            !(obj?.body?.callee?.object?.name==='URL'&&key(obj.body.callee)==='revokeObjectURL')))warn('GS112',path+' can break replay.',path==='Math.random'?'Use the seeded random function.':'Use fixed ticks for gameplay.',path,'advisory');
           else if(path.startsWith('THREE.'))warn('GS120','THREE is not a global.','Declare const THREE=Studio.THREE.');
           else if(path.startsWith('Studio.THREE.')&&!own(surface,path)){
             const type=path.split('.').at(-1);

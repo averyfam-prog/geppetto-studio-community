@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {guide} from '../assets/context-guide.js';
-import {worldWarnings} from '../assets/entry-check.js';
+import {sourceReport,summarize} from './source-report.mjs';
 import {physics,combustion} from '../assets/physics.js';
 import {getGame} from './edit.mjs';
 import {version} from './config.mjs';
@@ -50,7 +50,9 @@ export function focus(folder,...args){
     if(summary.length>1200)throw Error('Condense focus.json notes to 1200 characters');
     parts.push('Author notes'+(notes.revision===revision?'':' (unverified for this revision, recheck before relying on them)')+'\n'+summary);
   }
-  const hints=[...methodHints(entry),...worldWarnings(entry)];
+  const diagnostics=config.source==='game.json'?null:sourceReport(folder,config);
+  if(diagnostics?.findings.length)parts.push('API digest '+diagnostics.revision);
+  const hints=diagnostics?[...summarize(diagnostics.findings.filter(f=>f.file===source)),...methodHints(entry)]:[];
   if(hints.length)parts.push('Advisory checks\n'+hints.slice(0,4).map(h=>h.slice(0,250)).join('\n')+(hints.length>4?'\nMore warnings omitted.':''));
   const topics=[];
   let selected=false;

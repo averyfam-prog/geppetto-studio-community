@@ -132,3 +132,7 @@ Use the Creatures tab in a fresh workshop to select anatomy, species, movement, 
 ## Portable creatures and lifecycle
 
 In Creatures, save a copy in this browser or export JSON to transfer it. Use Studio.characterFile(data) for versioned packages or a legacy rig. Mount a declared factory with Studio.extensions.mount(parts,"local","ridge.flier",options). Provide initial, step, present, reset, restore and dispose hooks as needed. Track cleanup with context.own(callback) and context.listen(target,event,handler). Preserve the prior save when migrating. Trusted project code runs in the game.
+
+## Guided editing and character tools
+
+Run diagnostics DIR or studio_diagnostics after edits. Grouped warnings appear in preview and focus. Use the report revision to reject stale MCP checks. Run validate and browser tests before relying on the result. For character data, use character OP JSON or studio_character_OP with input. Operations are create, describe, edit, pose, animate, validate, test, library and export. Create takes name, kind and definition. For edit supply file, revision and patch. A pose uses clip, tick and pose with joint names mapped to XYZ radians. Animate uses frames. Library lists supplied items and available body plans. Export returns portable JSON. Tools leave your files untouched.

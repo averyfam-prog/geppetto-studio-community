@@ -1,3 +1,5 @@
+import {characterTool,operations} from './character-tools.mjs';
+import {sourceReport} from './source-report.mjs';
 import {contract} from './contracts.mjs';
 import {capabilities} from './capabilities.mjs';
 import {gameSchema,describe,gameTemplates} from './description.mjs';
@@ -72,6 +74,9 @@ export async function serve(project,inspect=false,canPlan=false,canEdit=false){
   tool('studio_compile','Validate a short JSON string and return the generated entry.js without writing files.',{json:z.string().max(65536)},a=>compile(JSON.parse(a.json)));
   tool('studio_capabilities','Find available, partial and custom world features with public names and limits.',{query:query.query.optional()},a=>capabilities(a.query));
   tool('studio_recipe','Get a tested gameplay function, dependencies and examples. Omit query for the list.',{query:query.query.optional()},a=>lookup('recipes',a.query));
+  for(const operation of operations)tool('studio_character_'+operation,
+    'Character '+operation+' on supplied JSON only. Use input.file for a character package, input.definition for create, input.items for library. Returns data without writing.',
+    {input:z.record(z.string(),z.unknown()).optional()},a=>characterTool(operation,a.input));
   tool('studio_contract','Exact case-sensitive stock API path for this kit, e.g. Studio.wildlife, ctx.actions.define or Assets.make/open-ocean. Omit for inventory. Unknown project APIs stay unverified.',{query:query.query.optional()},a=>contract(a.query));
   tool('studio_api','Search cards and guides. Confirm support with studio_contract.',query,a=>lookup('api',a.query));
   tool('studio_info','Show toolkit release, starter names and CLI commands.',{},()=>({
@@ -143,6 +148,12 @@ export async function serve(project,inspect=false,canPlan=false,canEdit=false){
     if(canPlan)tool('studio_save_plan','Update author notes only. Supply digest from studio_plan and changed fields.',{
       digest:z.string().regex(/^[a-f0-9]{64}$/),update:changes
     },a=>{checkProject();return plan(folder,a.update,a.digest);},false);
+    tool('studio_diagnostics','Fast saved-source check. Optional revision rejects stale edits. Full findings, no project execution.',{revision:z.string().optional()},a=>{
+      checkProject();
+      const result=sourceReport(folder);
+      if(a.revision&&result.revision!==a.revision)throw Error('Stale diagnostics. Read the latest revision.');
+      return result;
+    });
     tool('studio_validate','Check saved source syntax, toolkit pin and common method mistakes without running the game. Use one unfenced draft per file. Warnings are advisory. Check local bindings before editing.',{},()=>{checkProject();return validate(folder);});
     tool('studio_review','Review static warnings, revision and design checks. No browser execution.',{},()=>{checkProject();plan(folder);return review(folder);});
     tool('studio_build','Write a fresh build in the configured project.',{},()=>{
