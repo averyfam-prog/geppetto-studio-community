@@ -9,7 +9,7 @@ Make procedural browser games with a coding agent and play the exported games of
 **Install with your coding agent**
 
 ```text
-Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest, verify it against SHA256SUMS.txt and extract it into a new folder. Read skills/geppetto-studio/SKILL.md. Check the launcher version against the release and run doctor. Follow the first-run welcome instructions in this conversation. Leave sharing off and ask before changing my agent settings.
+Download the Geppetto Studio desktop ZIP for my OS and CPU from https://github.com/averyfam-prog/geppetto-studio-community/releases/latest, verify it against SHA256SUMS.txt and extract it into a new folder. Read skills/geppetto-studio/SKILL.md. Check the launcher version against the release and run doctor. After checks pass, automatically configure the local read-only MCP tools for this agent only. I authorize adding that entry. Preserve existing settings, stop on conflicts and keep sharing off. Verify ABrain access, tell me if a restart is needed and follow the first-run welcome instructions in this conversation.
 ```
 
 For [targeted edits](portable/README.md#edit-one-property), ask your agent to change one property, show the preview and preserve the rest of the project. Use undo to return to the previous revision.
@@ -136,7 +136,7 @@ Read [START-HERE.md](START-HERE.md) or ask an MCP agent to call studio_start. Tr
 1. [Download a desktop ZIP](https://github.com/averyfam-prog/geppetto-studio-community/releases/latest). Choose Windows, macOS or Linux and x64 for Intel or AMD, arm64 for Apple silicon or other ARM64 hardware. Linux needs glibc. GitHub's automatic source archives omit the runtimes.
 2. Extract the entire ZIP into a writable folder. Double-click **studio.cmd** on Windows or run **./studio** from that folder on macOS or Linux. Keep the terminal open. Use Chrome or Edge with WebGPU or WebGL 2.
 3. Choose **Start tutorial**. Set a season, soundtrack and seed for a copy of Wrenlow. Walk through the village, enter a house and save your game to the local library. No agent is required for this tutorial.
-4. Choose **Connect your agent** to configure Codex, Claude Code, Hermes, Cursor or VS Code. Review the destination before saving. Other clients can copy the manual connection. You supply your own agent and model.
+4. The install prompt sets up local MCP for your coding agent. Any client that launches local MCP servers over stdio can use Studio. For diagnostics or manual setup, open **MCP Connection**. Reopen the Studio folder in your agent if needed and ask it to call studio_info and search ABrain.
 
 The desktop kit includes Node.js, Python, ABrain with local embeddings, a game builder and a local library server. You can build and play offline. An agent that uses a cloud model may need internet access.
 

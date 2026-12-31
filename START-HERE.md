@@ -4,6 +4,8 @@ Extract the full desktop ZIP into a writable folder. On Windows use .\studio.cmd
 
 [Game specialists](specialists/README.md) defaults to Automatic. Start with one developer. After tests, pass current issues to team-setup or studio_team_setup. Check host capabilities and agree on costs and access before delegating. Without separate workers, label checks as self-review.
 
+For manual installations, ask your coding agent to configure its local read-only Studio MCP connection using the first-run instructions in skills/geppetto-studio/SKILL.md. The README install prompt includes this step.
+
 Give your agent this request.
 
 > Read START-HERE.md and skills/geppetto-studio/SKILL.md or call studio_start. Help me shape a one-sentence game loop. Preserve my requirements, choose a starter and look up only the recipes and APIs you need. Build a small playable scene first. Test movement, mistakes, recovery, victory and replay on desktop and touch. Report what you actually verified.

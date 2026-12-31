@@ -7,7 +7,7 @@ import {root,bundled,doctor,browser,version} from './config.mjs';
 import {build,init} from './project.mjs';
 import {listen,readGame,routes} from './server.mjs';
 import {publish} from './library.mjs';
-import {choices,configure,profiles} from './agents.mjs';
+import {verifyServer} from './agents.mjs';
 import {connection} from './mcp.mjs';
 
 const ui=join(root,'portable','ui');
@@ -42,7 +42,7 @@ function createProject(input,base){
   return {id,folder,directory,info};
 }
 
-export async function start({open=true,base=root,agents=profiles(base)}={}){
+export async function start({open=true,base=root}={}){
   const shelf=join(base,'library');
   const token=secret();
   let current=null,busy=false;
@@ -54,7 +54,7 @@ export async function start({open=true,base=root,agents=profiles(base)}={}){
     publish(shelf,'wrenlow',info,build(folder).directory,join(ui,'vale.png'));
   }
   const gallery=routes(shelf);
-  // Games never share the origin that can configure a profile or write a project.
+  // Games never share the origin that can write a project.
   const games=await listen(gallery);
   const previews=new Map();
   const preview=await listen(previews);
@@ -71,8 +71,8 @@ export async function start({open=true,base=root,agents=profiles(base)}={}){
         refresh();
         return {version,root:base,report,library:games.url,current:summary(),
           count:JSON.parse(readFileSync(join(shelf,'catalog.json'),'utf8')).games.length};
-      case 'agents':return {agents:choices(agents),manual:connection()};
-      case 'configure':return configure(input.id,agents);
+      case 'connection':return connection();
+      case 'verify-mcp':return {tools:await verifyServer()};
       case 'create':{
         if(!report.ready)throw Error('Run doctor to check this installation first.');
         const candidate=createProject(input,base);

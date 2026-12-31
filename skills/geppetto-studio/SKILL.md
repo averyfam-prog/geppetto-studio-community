@@ -47,7 +47,11 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 
 ## First-run welcome
 
-After verifying the desktop ZIP against the release checksums, run `doctor` and `--version` in the extracted kit. Stop on a mismatch or failed check. Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
+After checking the ZIP checksum, run `doctor` and `--version`. Stop on failure or version mismatch. With install authorization run `install-agent` without arguments. Register `mcpServers.geppetto` for this client only using its native local stdio setup. Preserve command, separate args and env. Keep matching entries, back up before editing files, and stop on conflicts. Never guess a settings path or bypass trust prompts. If authorization or client identity is unclear, ask. If setup requires user action, give the exact settings and use `brain search` and `brain read` meanwhile.
+
+The installer verifies the local server. Confirm live access separately with studio_info and abrain_search. If unavailable, tell the user to reopen the agent in the Studio folder and review any trust prompt. Do not claim the client is connected until confirmed.
+
+Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
 
 Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
 
