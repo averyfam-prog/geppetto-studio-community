@@ -1,3 +1,4 @@
+import {auditUI} from './ui-audit.mjs';
 import {readFileSync,lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {buildSync} from 'esbuild';
@@ -131,6 +132,6 @@ export async function inspectProject(folder,overrides={}){
     errors.push(...await page.evaluate(()=>window.report.errors.map(e=>e.message)));
     if(errors.length)throw Error('Scene errors: '+errors.join(' ').slice(0,400));
     if(cfg.timing)report.timing.elapsedMs=Math.round(performance.now()-started);
-    return {version,ticks:cfg.ticks,...summarize(report,cfg.limit)};
+    return {version,ticks:cfg.ticks,...summarize(report,cfg.limit),ui:await page.evaluate(auditUI)};
   }finally{clearTimeout(timeout);server.close();await app?.close();}
 }

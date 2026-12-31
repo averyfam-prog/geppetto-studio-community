@@ -1,4 +1,6 @@
 import './water-engine.js';
+import {ui} from './ui.js';
+window.Studio.ui=ui;
 import {harbor,sailingShip} from './maritime.js';
 import {saveSlots} from './saves.js';
 import {voyage,exchange,inReach} from './voyage.js';

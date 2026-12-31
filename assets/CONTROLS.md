@@ -69,3 +69,18 @@ For independent walking actors see [Studio.npc](ENVIRONMENT.md). For an NPC or i
 ## Verify
 
 Run `node --test assets/controls.test.js`. Then test the packed game with real inputs. Compare a short tap, a held turn and a reversal. Check the nose, wake and camera relative to travel. Check manual altitude above a terrain floor, restart, independent brake, a complete route and touch release. Repeat with each supported binding. Record custom choices in the handoff.
+
+## Semantic actions and modal choices
+
+In a JavaScript world, register once at setup. Triggered action IDs are recorded in the existing tick trace. Keyboard and standard gamepad buttons trigger on a rising edge. Remap with actions.remap('fire',{keyboard:'KeyF'}). Buttons can also queue an intent with actions.queue('fire').
+
+    Studio.start(({actions})=>{
+      let ammo=3
+      actions.define('fire',{label:'Fire',keyboard:'Space',controller:7,
+        available:()=>ammo>0,execute:()=>ammo--})
+      const ui=Studio.ui(actions,{accent:'#ffeeaa'})
+      ui.card('Controls','Fire when ready')
+      return ()=>{ui.refresh()}
+    },{controls:false})
+
+Use ui.show('Market',['One item'],[{label:'Buy',action:'buy'}]) for native modal choices, ui.help() for bindings, ui.notify(text) for a message or an empty string to clear it. Use ui.paused to suspend game-specific timers as desired. Dispose the overlay at teardown. Reuse Assets.sound when the project has an active music mixer.

@@ -259,7 +259,9 @@ export function gameAudio({seed=42,context=null,volume=.65,music=.52,effects=.78
   function bind(id=null){
     if(disposed||unbind)throw Error('Bind a fresh mixer once');
     if(id!==null&&!Object.hasOwn(styles,id))throw Error('Unknown music style '+id);
+    if(document.querySelector?.('[data-studio-audio]'))throw Error('Audio control already bound. Use Assets.sound for the active mixer.');
     const button=document.createElement('button');
+    button.setAttribute('data-studio-audio','');
     button.type='button';button.textContent='Enable audio';
     button.style.cssText='position:fixed;top:12px;right:12px;z-index:1000;padding:7px 12px;background:#111b;color:white;border:1px solid #fff5;border-radius:18px;font:600 13px system-ui;cursor:pointer';
     document.body.append(button);
