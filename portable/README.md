@@ -252,6 +252,15 @@ Windows users can double-click **studio.cmd**. On macOS or Linux run **./studio*
 3. Choose **Add to library** to keep the build you played on this computer. Open the library to replay it or download its offline ZIP. The original stays available. The ZIP contains the player. Keep the project folder for editing.
 4. Copy the suggested prompt to continue with your agent. Find the seed and season under `defaults.seed` and `defaults.village.season` in your project's studio.json.
 
+### Upgrade and rollback
+
+Run the README install prompt again to check for updates. A healthy installation at the latest stable version needs no new download. If Studio cannot identify a single trusted installation or the latest version, keep your current kit until the ambiguity is resolved.
+
+1. Keep the old folder and save the exact existing geppetto entry. Download the matching desktop ZIP for the new release. Check its SHA-256 against SHA256SUMS.txt and extract into a separate folder named for that version.
+2. Confirm the new launcher version matches the release. From the new kit run `install-agent --from "OLD_KIT"` with the old folder path. The command checks both kits and verifies the candidate locally. It never edits agent settings. For a matching version, verify the original kit and leave it in place.
+3. Only switch a standard read-only entry matching the previous command and argument list. Keep other settings intact. Pause on custom settings, extra permissions or a conflict. Reload your client and check studio_info.version and abrain_search. If the new connection fails, restore the exact saved entry and reload the client.
+4. Keep the original kit for its library and pinned games. New games use the new kit. To work on an older game, use its matching launcher. Upgrading Studio never authorizes a game migration.
+
 ### Automatic setup
 
 The install prompt works with clients that launch local MCP servers over stdio. After checking the kit, the agent runs `install-agent` without arguments. Studio tests a local ABrain search and reads the matching guide, then returns the verified server definition under `mcpServers.geppetto`. This step leaves settings unchanged. The agent registers the command, argument list and environment through its own client. Clients that require interactive approval may need you to finish setup.
