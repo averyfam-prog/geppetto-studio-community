@@ -44,6 +44,52 @@ export function registry(rows){
       if(!catalog.has(id)||factories.has(id)||typeof factory!=='function')throw Error('Declare '+id+' once in studio.json and register one factory.');
       factories.set(id,factory);
     },
+    mount(parts,key,id,values={},options={}){
+      const spec=catalog.get(id);
+      if(!spec)throw Error('Unknown extension '+id);
+      const cleanup=new Set();
+      let live=true,instance;
+      function dispose(){
+        if(!live)return;
+        live=false;
+        const errors=[];
+        for(const fn of [...cleanup].reverse()){
+          try{fn()}catch(e){errors.push(e)}
+        }
+        cleanup.clear();
+        if(errors.length)throw new AggregateError(errors,id+' cleanup');
+      }
+      function own(fn){
+        if(!live||typeof fn!=='function')throw Error(id+' requires a live cleanup function');
+        cleanup.add(fn);
+      }
+      function invoke(method,...args){
+        if(!live)return;
+        try{return instance[method]?.(...args)}
+        catch(error){throw Error(id+' '+method+': '+error.message,{cause:error})}
+      }
+      try{
+        instance=api.create(id,values,{...options.context,own,listen(target,event,fn){
+          own(()=>target.removeEventListener(event,fn));target.addEventListener(event,fn);
+        }});
+        own(()=>instance.dispose?.());
+        const initial={extension:id,version:spec.version,data:structuredClone(instance.initial??{})};
+        const state=parts.use(key,{initial,version:spec.version,optionalSave:options.optional===true,
+          validate:s=>s?.extension===id&&s.version===spec.version&&Object.hasOwn(s,'data')&&(instance.validate?.(s.data)??true),
+          step:(a,dt,input,tick)=>invoke('step',a.state.data,dt,input,tick,a),
+          event:(a,e,t)=>invoke('event',a.state.data,e,t,a),
+          restored:a=>invoke('restore',a.state.data),afterReset:a=>invoke('reset',a.state.data),dispose});
+        return {get state(){return state.state.data},present:alpha=>invoke('present',state.state.data,alpha),dispose,
+          migrate(snapshot,convert){
+            const copy=structuredClone(snapshot);
+            const prior=copy.parts[key];
+            if(prior?.state?.extension!==id||prior.version>=spec.version)throw Error('Expected an older '+id);
+            prior.state={...initial,data:convert(prior.state.data,prior.version)};
+            prior.version=spec.version;
+            return parts.validate(copy);
+          }};
+      }catch(e){dispose();throw Error(id+' mount: '+e.message,{cause:e})}
+    },
     create(id,values={},context={}){
       const spec=catalog.get(id);
       if(!spec||!factories.has(id))throw Error('Register '+id+' before creation');

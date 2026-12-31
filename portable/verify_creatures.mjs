@@ -33,6 +33,16 @@ try{
       await page.waitForTimeout(180);
       await page.screenshot({path:join(dir,body+'.png')});
     }
+    const saved=page.waitForEvent('download');
+    await page.getByText('Export creature',{exact:true}).click();
+    const path=await (await saved).path();
+    const pkg=JSON.parse(readFileSync(path));
+    assert.equal(pkg.definition.body,'bird');
+    await page.selectOption('#creature-body','snake');
+    await page.locator('#creatures input[type=file]').setInputFiles(path);
+    await page.waitForFunction(()=>document.querySelector('#creature-body').value==='bird');
+    await page.click('#save');
+    assert.equal(await page.locator('#creatures select[aria-label] option').count(),2);
     await page.click('#createTab');
     assert.deepEqual(await page.evaluate(()=>report.errors),[]);
   }

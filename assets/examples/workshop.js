@@ -240,7 +240,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       button.onclick=()=>tab(i);
     });
     all('section').forEach((el,i)=>el.hidden=index!==i);
-    for(const id of ['trail','save','meshMode','bones'])$('#'+id).disabled=index===4;
+    for(const id of ['trail','meshMode','bones'])$('#'+id).disabled=index===4;
     $('aside').scrollTop=0;
   }
   tab(3);
@@ -514,7 +514,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       return row;
     }));
   }
-  $('#save').onclick=()=>{tab(2);$('#name').focus();$('#name').select();};
+  $('#save').onclick=()=>{if(!$('#creatures').hidden)return;tab(2);$('#name').focus();$('#name').select();};
   $('#store').onclick=()=>{
     try{
       const items=list();

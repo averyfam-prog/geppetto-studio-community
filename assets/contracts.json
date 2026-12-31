@@ -317,6 +317,10 @@
       "layer": "world",
       "type": "function"
     },
+    "Studio.characterFile": {
+      "layer": "world",
+      "type": "function"
+    },
     "Studio.climate": {
       "layer": "world",
       "type": "function"

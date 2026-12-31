@@ -12,7 +12,7 @@ export const creaturePlans=Object.freeze({
 for(const x of Object.values(creaturePlans)){Object.freeze(x.moves);Object.freeze(x)}
 
 export function creatureSpec(input={}){
-  const {species='bird',body='bird',roles=[],abilities=[],color='#99704a',accent='#ead2a0',
+  const {species=input.body??'bird',body='bird',roles=[],abilities=[],color='#99704a',accent='#ead2a0',
     scale=1,speed=1,tail=1,span=1,head=1,accessory='none'}=input;
   const plan=Object.hasOwn(creaturePlans,body)?creaturePlans[body]:null;
   const {legs=plan?.legs,wings=plan?.wings,moves=plan?.moves}=input;

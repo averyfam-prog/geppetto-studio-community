@@ -50,8 +50,50 @@ function creaturePanel({ui,scene,camera}){
     try{render(data)}catch(e){status.textContent=e.message}
   }
   for(const node of Object.values(fields))node.onchange=edit;
-  body.onchange=()=>load({body:body.value,species:body.value,...(Object.hasOwn(plans,body.value)?{}:{moves:['idle'],legs:0,wings:0})});
+  body.onchange=()=>{packageData={};load({body:body.value,species:body.value,...(Object.hasOwn(plans,body.value)?{}:{moves:['idle'],legs:0,wings:0})})};
   load({species:'seabird'});
+  const row=document.createElement('div');row.className='column';panel.prepend(row);
+  const libraryKey='studio.creatures.v1';
+  let packageData={};
+  const file=()=>Studio.characterFile({...packageData,format:'studio-character',version:1,name:current.species,kind:'creature',definition:current});
+  function open(data){
+    const next=Studio.characterFile(data);
+    if(next.extension&&Studio.extensions?.describe(next.extension.id)?.version!==next.extension.version)throw Error('Install the pinned project extension before loading.');
+    if(next.kind!=='creature')throw Error('Import a legacy body under Library.');
+    load(next.definition);packageData=next;
+  }
+  function button(text,fn){
+    const b=document.createElement('button');b.textContent=text;
+    b.onclick=async()=>{try{await fn()}catch(e){status.textContent=e.message}};
+    row.append(b);return b;
+  }
+  const list=document.createElement('select');list.setAttribute('aria-label','Saved creatures');
+  function entries(){return JSON.parse(localStorage.getItem(libraryKey)||'[]')}
+  function refresh(){
+    list.replaceChildren(new Option('Saved creatures',''),...entries().map((v,i)=>new Option(v.name+' #'+(i+1),String(i))));
+  }
+  row.append(list);
+  list.onchange=()=>{if(list.value!=='')open(entries()[Number(list.value)])};
+  try{refresh()}catch{status.textContent='Browser storage unavailable. Use Export.'}
+  const save=button('Save creature copy',()=>{
+    localStorage.setItem(libraryKey,JSON.stringify([...entries(),file()]));
+    refresh();status.textContent='Saved '+current.species;
+  });
+  button('Export creature',()=>{
+    const link=document.createElement('a');
+    link.download='creature.json';link.href=URL.createObjectURL(new Blob([JSON.stringify(file(),null,2)],{type:'application/json'}));
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  });
+  const upload=document.createElement('input');upload.type='file';upload.accept='.json';upload.hidden=true;row.append(upload);
+  button('Import creature',()=>upload.click());
+  upload.onchange=async()=>{
+    try{
+      const f=upload.files[0];if(!f)return;
+      if(f.size>262144)throw Error('Use a character under 256 KiB');
+      open(JSON.parse(await f.text()));
+    }catch(e){status.textContent=e.message}finally{upload.value=''}
+  };
+  ui.querySelector('#save').addEventListener('click',()=>{if(!panel.hidden)save.click()});
   return (frame,angle,tilt,zoom,ratio)=>{
     group.visible=!panel.hidden;
     if(!group.visible)return;

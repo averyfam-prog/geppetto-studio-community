@@ -128,3 +128,7 @@ Run validate DIR or studio_validate on saved code. Check findings against the fi
 ## Project extensions and Workshop creatures
 
 Use the Creatures tab in a fresh workshop to select anatomy, species, movement, abilities and roles. The default movement sets are editable. A role such as livestock can apply to any body. For JavaScript worlds declare studio.json extensions as an array, for example [{"id":"ridge.flier","version":1,"kind":"animal","methods":["soar"],"parameters":{"size":{"type":"number","default":1}}}]. Register once in the project with Studio.extensions.register("ridge.flier", options => ({soar(){return options.size}})). Use Studio.extensions.create("ridge.flier",{size:2}).soar(). Declare dependencies as requires with exact integer versions. Use validate for local declarations. Ordinary project functions and imports require no registration.
+
+## Portable creatures and lifecycle
+
+In Creatures, save a copy in this browser or export JSON to transfer it. Use Studio.characterFile(data) for versioned packages or a legacy rig. Mount a declared factory with Studio.extensions.mount(parts,"local","ridge.flier",options). Provide initial, step, present, reset, restore and dispose hooks as needed. Track cleanup with context.own(callback) and context.listen(target,event,handler). Preserve the prior save when migrating. Trusted project code runs in the game.
