@@ -28,7 +28,7 @@ Studio.start(({scene,camera,seed})=>{
   function refresh(){
     batch?.dispose();
     const start=performance.now(),n=Number(count.value),side=Math.ceil(Math.sqrt(n));
-    const size=kind.value==='island'?23:['path','bridge','dock','jetty','cliff'].includes(kind.value)?12:7;
+    const size=['island','coastal-fort'].includes(kind.value)?23:['path','bridge','dock','jetty','cliff'].includes(kind.value)?12:7;
     batch=Studio.scenery(Array.from({length:n},(_,i)=>({kind:kind.value,
       x:(i%side-(side-1)/2)*size,z:(Math.floor(i/side)-(side-1)/2)*size})),{seed,wind:wind.value/100,materials:libraries[finish.value],light:finish.value==='light'});
     scene.add(batch.group);

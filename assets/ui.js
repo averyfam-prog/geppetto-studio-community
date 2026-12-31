@@ -91,6 +91,8 @@ export function ui(actions,{accent='#ffd38b',ink='#fff9e8',surface='#102437ed',f
       }
       if(button.textContent!==label)button.textContent=label;
       button.disabled=!enabled;
+      if(enabled&&shortcut)button.dataset.promptAction=id;
+      else delete button.dataset.promptAction;
       button.title=shortcut?label+' ('+shortcut+')':label;
     }
     for(const [id,button] of buttons)if(!next.has(id)){button.remove();buttons.delete(id)}
@@ -103,6 +105,7 @@ export function ui(actions,{accent='#ffd38b',ink='#fff9e8',surface='#102437ed',f
       if(!available.some(item=>item.id===action))throw Error('Unknown action '+action);
       seen.add(label.trim());
     }
+    actions.clearPending?.();
     modal.replaceChildren();
     modal.setAttribute('aria-label',heading);
     node('h2',modal,heading);
@@ -116,6 +119,7 @@ export function ui(actions,{accent='#ffd38b',ink='#fff9e8',surface='#102437ed',f
     for(const line of lines)node('p',modal,line);
     for(const {label,action} of choices){
       const button=node('button',modal,label);
+      button.dataset.choiceAction=action;
       button.disabled=!available.some(b=>b.id===action&&b.enabled);
       button.onclick=()=>{if(actions.queue(action))modal.close()};
     }

@@ -24,7 +24,8 @@ function menu(name,label,values,current){
 }
 const sky=menu('preset','Climate',['twilight-harbor','tropical-noon','storm-squall','alpine-dawn','forest-clearing','rainy-city'],preset);
 menu('finish','Finish',['original','light','rich'],quality);
-const pose=menu('pose','Camera',['breakwater','deck','market','island'],query.get('pose')||'breakwater');
+const matched=menu('pixels','Render resolution',['preset','1080p'],query.get('pixels')||'preset');
+const pose=menu('pose','Camera',['breakwater','deck','market','island','street','route'],query.get('pose')||'breakwater');
 const time=menu('hour','Daylight hour',['',...Array.from({length:24},(_,i)=>String(i))],hour);
 time.options[0].textContent='Preset';
 const environment={preset,light,...(hour?{hour:Number(hour)}:{})};
@@ -32,7 +33,7 @@ const wear={seed:Number(query.get('seed')??42),light,size:light?128:256};
 const seed=add('input',row('Seed'),'');seed.type='number';seed.name='seed';seed.value=wear.seed;
 for(const [name,label,max,initial] of [
   ['scatter','Sky scattering',1],['grade','Color grade',1],['sun','Sun elevation',1],['cloud','Cloud cover',1],['fog','Coastal mist',.025],
-  ['wind','Wind',1],['rain','Rain',1],['roughness','Water roughness',1],
+  ['humidity','Humidity',1],['wind','Wind',1],['rain','Rain',1],['roughness','Water roughness',1],
   ['exposure','Exposure',2],['bloom','Glow',1],['age','Age',1,.6],['salt','Salt',1,.35],
   ['moisture','Moisture',1,.2],['damage','Damage',1,.15]]){
   const line=row(label),field=add('input',line,''),out=add('output',line,'');
@@ -64,6 +65,9 @@ form.onsubmit=e=>{
   params.set('panel','1');params.set('profile','1');location.search=params.toString();
 };
 controls.open=query.has('panel');
+const notes=add('details',controls,'');
+add('summary',notes,'How to compare');
+add('p',notes,'Use the same seed, pose and resolution. Route cycles through the harbor in 3,600 ticks. Humidity increases fog density by up to 75% and increases scattering. High mist can hide the island. Rich WebGPU isolates glow from lights. Light and WebGL2 omit the glow pass. CPU and GPU medians describe the last 120 frames.').style.maxWidth='270px';
 const stats=add('output',controls,'');
 stats.style.cssText='display:block;max-width:290px;margin-top:10px';
 const frames=()=>window.report.frames.slice(-120);
@@ -89,11 +93,18 @@ Studio.start(ctx=>{
     }});
   // Keep the laboratory at the same camera pose while editing.
   controls.addEventListener('keydown',e=>e.stopPropagation());
-  const views={breakwater:[15,9,58,-3,4,21],deck:[-2,3.8,43,-5,5,25],market:[2,2,26,0,2,12],island:[60,17,155,0,8,0]};
+  const views={street:[0,3,16,0,2,1],breakwater:[15,9,58,-3,4,21],deck:[-2,3.8,43,-5,5,25],market:[2,2,26,0,2,12],island:[60,17,155,0,8,0]};
   const camera=Object.hasOwn(views,pose.value)?views[pose.value]:views.breakwater;
+  const path=[views.breakwater,views.deck,views.market,views.street,views.market,views.deck,views.breakwater,views.island];
   return (dt,input,tick)=>{
     run(dt,new Set(),tick);
     vessel.userData.sails(true);
-    ctx.camera.position.set(...camera.slice(0,3));ctx.camera.lookAt(...camera.slice(3));
+    let frame=camera;
+    if(pose.value==='route'){
+      const t=(tick%3600)*path.length/3600,i=Math.floor(t),s=t-i;
+      const blend=s*s*(3-2*s);
+      frame=path[i].map((v,k)=>v+(path[(i+1)%path.length][k]-v)*blend);
+    }
+    ctx.camera.position.set(...frame.slice(0,3));ctx.camera.lookAt(...frame.slice(3));
   };
-},{style:'cinematic',quality:light?'mobile':'high',controls:false});
+},{style:'cinematic',quality:light&&matched.value==='preset'?'mobile':'high',controls:false});

@@ -4,6 +4,8 @@ Pack with `node assets/cli.js drive evidence/entry.js evidence/build --next`. Us
 
 ## Minimal driving setup
 
+For a motorcar, start with the drive template and use its vehicle simulation. Keep steering under player control. To add track gates and lap timing, start with the race template.
+
 ```js
 Studio.start(({scene,camera,seed})=>{
   const D=Assets.drive;

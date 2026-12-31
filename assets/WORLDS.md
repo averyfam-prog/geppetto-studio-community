@@ -137,3 +137,17 @@ Use the parts supplied by Voyage setup, or create Studio.systems(seed) and call 
 Select the first matching line with book.read(name). Use book.choose(name,index) or the bound UI. Named actions must be registered in the same order for replay. Positive and negative item changes are atomic. Use book.apply({ending:'Home'}) for an ending or parts.emit('rescued') to trigger the rule. Studio.interactions() registers labelled sites with add(id,{x,z,radius,activate}) and activates the nearest enabled site.
 
 Studio.resident(parts,'worker',{routine:'patrol',route:[{x:3,z:8},{x:4,z:2}]}) returns a handle. Use state.x, state.z and state.yaw for the visible rig. Use move for collision and watch for player coordinates. Pass hostile to switch between pursuit and attack. Routines include idle, wander, follow, flee, guard, investigate (set state.goal), trade and return. Use interval up to 30 for distant residents. Studio.wildlife({kind:'seabirds',count:12,height:8}) provides group, update(tick) and dispose. Fish, insects and rabbits use lowercase names and explicit heights.
+
+## Persistent gameplay
+
+Use parts.entity('hull',{hp:8},{bind:state=>bar.value=state.hp}) to reserve a stable ID and refresh a view after restore. Supply validate for project-specific limits. Put only JSON values in state. For a component implementing snapshot, restore, validate and reset use parts.track('guard',guard). All tracked components hydrate before restored callbacks run. An incompatible component version is rejected. Keep IDs and versions stable for compatible saves and bump saveSchemaVersion for incompatible changes.
+
+Add quest to a Voyage game.json to enable Talk, Journal and Inventory. Each node holds ordered variants. The first matching condition wins. Give each choice a distinct label. Conditions accept needs, standing, flags and objectives. Effects update items, standing, flags, objectives, note and ending. The once field is a unique reward identifier. Use next to continue at another node. A buy, sell or dock event can trigger a rule. JavaScript projects can also call story.apply or parts.emit from setup and systems.
+
+~~~json
+{"start":"inn","nodes":{"inn":[{"when":{"flags":{"found":true}},"text":"Follow the beacon."},{"text":"Search the quay?","choices":[{"label":"Search","items":{"key":1},"once":"key","flags":{"found":true},"objectives":{"chart":"open"}}]}]},"rules":{"dock":{"when":{"needs":{"key":1}},"once":"arrival","note":"Reached the next quay"}}}
+~~~
+
+Studio.harborCrew(parts,{id:'bay',port:'Bay',alarm:input=>false,bind:(role,state)=>{}}) coordinates a fisher, worker, merchant and guard. Supply a unique lowercase id per crew. Use bind to move each local mesh to state.x and state.z with rotation.y equal to negative state.yaw. Roles exchange catch and delivery events. An alarm pauses deliveries and calls the guard. Off-screen port shifts pause. Movement uses local metres with Y up.
+
+Scenery additions include battery, coastal-fort, lighthouse and rowboat. The latter two animate on update. Add the batch to a local parent. Its sockets map stores named attachment positions in that parent space. The props starter previews every Studio.propKinds entry with variation, material and cost controls.

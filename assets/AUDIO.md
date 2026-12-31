@@ -14,7 +14,9 @@ Effect IDs are select, confirm, cancel, pickup, jump, land, step, splash, boost,
 
 Use Assets.sound.loop('engine',Math.min(1,Math.abs(v.speed)/35)) to track a vehicle. Wind and surf use the same method with 'wind' and 'surf'. Set the level to 0 to release a loop. Each ID has a single continuous voice group. Update only on changes and silence it on restart. Fire short sounds on events, never every frame.
 
-## Music and mixing
+## Music and mixing the soundtrack
+
+Choose the soundtrack in studio.json with the music field. Use ambient for sustained chords and space between notes, adventure for a melodic journey or racing for a driving beat. Calling Assets.sound.mood('dialogue') lowers the soundtrack under conversation without restarting the music.
 
 Assets.sound.intensity(0.85) adds motion to subsequent beats. Low settings retain harmony, higher settings bring in bass, percussion or extra notes depending on style. Each style uses an eight-bar form and the audio clock. Use Assets.sound.music('action') once to change scores after unlock. Avoid resetting each frame.
 
@@ -48,3 +50,16 @@ Call `Studio.environment(ctx,{preset:'storm-squall'})` once and pass the mixer a
 Studio.feedback({sound:Assets.sound,listener:()=>player,particles,caption,seed}) routes one event to the existing mixer, a Studio.bursts pool and a caption callback receiving type and target id. Supply any subset. Call feedback.emit({type:'land',x,y,z,eventId:'left-foot'},tick). A repeated eventId within one tick is suppressed. For unnumbered events emit once when the event occurs. Call feedback.reset() on retry. A listener returns x, y, z and yaw.
 
 Use bindings:{land:['step','dust'],skid:null} to replace or disable a response. The first element is the sound, followed by zero or more particle names. Include the particle group in the scene, call particles.step(dt) and dispose it when leaving. Defaults include fire, blocked, splash, warning, block, slash, hit, hurt, defeated, loot, checkpoint, land, skid, victory and defeat. Never rely on a cue being audible.
+
+## Responsive scores and materials
+
+Call Assets.sound.mood('dialogue') to lower the score under speech. Return to
+explore, harbor, sea, danger or victory as appropriate. This keeps the same
+music clock. Ambient and adventure scores vary answering phrases by seed and
+cycle. Select music in studio.json and enable soundscape in Voyage for market,
+deck, shore, trading and docking feedback. Silent exports stay silent.
+
+Additional positional effects are cannon, parry, slash, splinter, dock, trade,
+deck, gravel and grass. Studio.feedback maps cannon, deflect, blade, hull, dock,
+buy, sell and the three walking surfaces to these cues. Pass a listener function
+and world x, y, z with the event. Never use playback success to decide a hit.

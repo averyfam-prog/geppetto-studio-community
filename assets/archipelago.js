@@ -3,6 +3,8 @@ import * as T from 'three/webgpu';
 // Port local coordinates share one orientation with the walking controller.
 // A pier points toward local +Z. Heading zero sails toward world -Z.
 export function archipelago(ports,layout){
+  const {landmarks=[],routes=[]}=layout??{};
+  if(layout?.ports)layout=layout.ports;
   if(layout===true||layout===undefined)layout=ports.map((_,i)=>({x:300*Math.floor(i/2),z:i%2?260:0,angle:i%2?Math.PI:0}));
   if(!Array.isArray(layout)||layout.length!==ports.length||new Set(ports).size!==ports.length)
     throw Error('Supply one location per distinct port');
@@ -15,6 +17,12 @@ export function archipelago(ports,layout){
     return {id:ports[i],x,z,angle,radius,world,local,berth,heading:Math.PI-angle,
       distance:(a,b)=>Math.hypot(a-berth.x,b-berth.z)};
   });
+  const points=new Map(sites.map(s=>[s.id,s.berth]));
+  for(const {id,x,z} of landmarks){
+    if(typeof id!=='string'||!id.trim()||points.has(id)||![x,z].every(Number.isFinite))throw Error('Invalid landmark');
+    points.set(id,{x,z});
+  }
+  for(const route of routes)if(!Array.isArray(route)||route.length<2||route.some(id=>!points.has(id)))throw Error('Invalid chart route');
   const nearest=(x,z)=>sites.reduce((a,b)=>a.distance(x,z)<=b.distance(x,z)?a:b);
   function blocked(x,z){
     return sites.some(site=>{
@@ -24,20 +32,41 @@ export function archipelago(ports,layout){
   }
   function draw(canvas,x,z,yaw,target,full=false){
     const ctx=canvas.getContext('2d'),r=canvas.width/2;
-    const scale=r*.8/Math.max(50,...sites.map(s=>s.distance(x,z)));
+    const scale=r*.8/Math.max(50,...[...points.values()].map(p=>Math.hypot(p.x-x,p.z-z)));
     ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(r,r);
     ctx.fillStyle='#081b29e8';ctx.strokeStyle='#ddbf81';ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(0,0,r-3,0,2*Math.PI);ctx.fill();ctx.stroke();
     ctx.font=(full?18:15)+'px system-ui';ctx.textAlign='center';ctx.fillStyle='#ffeab4';ctx.fillText('N',0,20-r);
+    ctx.save();ctx.setLineDash([4,4]);ctx.lineWidth=1;
+    for(const route of routes){
+      ctx.beginPath();
+      for(const id of route){
+        const p=points.get(id);
+        ctx.lineTo((p.x-x)*scale,(p.z-z)*scale);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    for(const {id,x:u,z:v} of landmarks){
+      const a=(u-x)*scale,b=(v-z)*scale;
+      ctx.fillStyle='#83e8da';ctx.fillRect(a-3,b-3,6,6);
+      if(full)ctx.fillText(id,a,b-9,r*.85);
+    }
     for(const site of sites){
       const a=(site.berth.x-x)*scale,b=(site.berth.z-z)*scale;
       ctx.fillStyle=site.id===target?'#ffd065':'#e0eacd';
       ctx.beginPath();ctx.arc(a,b,5,0,Math.PI*2);ctx.fill();
       ctx.fillText(site.id,a,b+(b>0?-11:20),r*.85);
     }
+    const dest=points.get(target);
+    if(dest){
+      const direction=Math.atan2(dest.x-x,z-dest.z);
+      ctx.save();ctx.rotate(direction);ctx.fillStyle='#ffe3a0';
+      ctx.beginPath();ctx.moveTo(0,5-r);ctx.lineTo(-4,13-r);ctx.lineTo(4,13-r);ctx.fill();ctx.restore();
+    }
     ctx.rotate(yaw);ctx.fillStyle='#69ead8';ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(7,8);ctx.lineTo(-7,8);ctx.fill();ctx.restore();
   }
-  return {sites,nearest,blocked,draw};
+  return {sites,points,routes,nearest,blocked,draw};
 }
 
 // Transition thresholds are screen-space radii. The lower exit threshold prevents chatter.

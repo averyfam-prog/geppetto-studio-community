@@ -26,6 +26,8 @@ const surface={materialAt,height:(x,z)=>patch.sample(x,z)?.height??0};
 
 ## v0.9 | Weather and bursts
 
+Use a weather emitter for precipitation such as rain or snow. Move the emitter with the camera so distant precipitation does not consume the near-field particle budget.
+
 Studio.particles(kind,options) offers snow, rain, dust and spray. Add mesh once. step(dt,center,windX,windZ) wraps a volume around any position and returns the draw count. Width and height .01..100000, count 1..32768, seed uint32, fall -500..500 m/s, radius .0001..50, stretch .01..100, color as Three color. intensity(0..1) caps visible count. Zero clears and pauses. reset() restores the seed. dispose() releases resources. Budget by count for CPU and memory. Each emitter uses one instanced mesh.
 
 ~~~js

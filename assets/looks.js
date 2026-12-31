@@ -3,7 +3,7 @@ import {fxaa} from 'three/addons/tsl/display/FXAANode.js';
 import {dressStreet,lightTrack} from './street-art.js';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
 import {BackSide,Color,MeshBasicNodeMaterial,NeutralToneMapping,RenderPipeline} from 'three/webgpu';
-import {cameraPosition,getViewPosition,mx_noise_float,pass,positionWorld,uniform,uv,
+import {mrt,output,cameraPosition,getViewPosition,mx_noise_float,pass,positionWorld,uniform,uv,
   vec3,vec4,wgslFn,glslFn} from 'three/tsl';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 
@@ -240,6 +240,13 @@ export function artPipeline(renderer,scene,camera,tier,name){
   }};
   const pipe=new RenderPipeline(renderer);
   const scenePass=pass(scene,camera,{samples:0});
+  const selective=!!(climate&&!low&&glow);
+  if(selective){
+    // Depth-tested HDR highlights from lit geometry only. Sky and sea never contribute.
+    const lit=uniform(0).onObjectUpdate(({object})=>
+      object.userData.lantern||object.userData.studioPanes||object.userData.studioFlash?1:0);
+    scenePass.setMRT(mrt({output,lights:vec4(output.rgb.mul(lit),output.a)}));
+  }
   const image=scenePass.getTextureNode();
   const depth=scenePass.getTextureNode('depth');
   const view=getViewPosition(uv(),depth.r,uniform(camera.projectionMatrixInverse));
@@ -276,7 +283,7 @@ export function artPipeline(renderer,scene,camera,tier,name){
     return input.mul(1-climate.grade).add(result.mul(climate.grade));
   }
   let color=graded(source);
-  if(!low&&glow)color=color.add(bloom(image,glow,.46,climate?1.2:.78).rgb);
+  if(!low&&glow)color=color.add(bloom(selective?scenePass.getTextureNode('lights'):image,glow,.46,climate ? .92 : .78).rgb);
   pipe.outputNode=vec4(color,image.a);
   // Under sustained load keep the art direction while dropping the
   // extra depth and glow passes. Restore them as the budget recovers.

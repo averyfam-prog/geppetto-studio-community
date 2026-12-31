@@ -38,6 +38,9 @@ try{
     await audit();
     await p.evaluate(()=>{
       document.querySelector('details.broken').remove();
+      const prompt=document.createElement('span');
+      prompt.dataset.promptAction='absent';prompt.className='broken';prompt.textContent='Unavailable action';
+      document.body.append(prompt);
       for(const label of ['Mute','Mute','']){
         const button=document.createElement('button');button.textContent=label;
         button.style.cssText='position:fixed;top:55px;left:10px;width:66px;height:44px';
@@ -45,7 +48,7 @@ try{
       }
     });
     const flags=(await p.evaluate(auditUI)).problems.map(x=>x.code);
-    for(const code of ['duplicate-audio','overlap','obscured','missing-name'])assert(flags.includes(code),code);
+    for(const code of ['inactive-prompt','duplicate-audio','overlap','obscured','missing-name'])assert(flags.includes(code),code);
     await p.locator('.broken').evaluateAll(nodes=>nodes.forEach(n=>n.remove()));
     await audit();
     const step=()=>p.evaluate(()=>{studioStep(1);return statusGame()});

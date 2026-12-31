@@ -44,7 +44,11 @@ test('inspect mode counts accepted and dropped cues without retaining event hist
 test('a mixer starts locked and is safe before a user interaction',async()=>{
   const a=gameAudio({volume:.4});
   assert.equal(a.styles.length,6);
-  assert.equal(new Set(a.effects).size,19);
+  assert.equal(new Set(a.effects).size,28);
+  for(const cue of ['trade','cannon','dock','parry','deck','grass','gravel','slash','splinter'])assert.ok(a.effects.includes(cue));
+  a.mood('dialogue');const quiet=a.status().intensity;
+  a.mood('danger');assert.ok(a.status().intensity>quiet);
+  assert.throws(()=>a.mood('other'));
   assert.equal(a.status().state,'locked');
   assert.equal(a.fx('pickup'),false);
   a.loop('engine',.7);

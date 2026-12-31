@@ -34,7 +34,7 @@ export function auditUI(){
   }
   if(modal&&!modal.contains(document.activeElement))warn('focus-leak',{label:modal.getAttribute('aria-label')},'Move focus inside the active dialog');
   for(const el of document.querySelectorAll('[data-prompt-action]')){
-    if(el.getClientRects().length&&!active.some(a=>a.el.dataset.action===el.dataset.promptAction))
+    if((!modal||modal.contains(el))&&el.getClientRects().length&&!active.some(a=>a.el.dataset.action===el.dataset.promptAction))
       warn('inactive-prompt',{label:el.innerText.slice(0,96)},'Provide the prompted action or hide the hint');
   }
   const canvases=[...document.querySelectorAll('body>canvas')].map(c=>c.getBoundingClientRect());

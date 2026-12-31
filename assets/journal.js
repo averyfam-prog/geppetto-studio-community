@@ -3,13 +3,13 @@ const validKey=k=>typeof k==='string'&&/^[a-z][a-z0-9_-]{0,62}$/i.test(k)&&!Obje
 const record=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const every=(obj,fn)=>record(obj)&&Object.entries(obj).every(([k,v])=>validKey(k)&&fn(v));
 const count=n=>Number.isSafeInteger(n)&&n>=0;
-export function journal(parts,{id='journal',version=1,nodes={},rules={},initial={},onChange}={}){
+export function journal(parts,{id='journal',version=1,optionalSave=false,nodes={},rules={},initial={},onChange}={}){
   const start={items:{},flags:{},standing:{},objectives:{},history:[],claimed:[],ending:'',...initial};
   const validate=s=>record(s)&&every(s.items,count)&&every(s.flags,v=>typeof v==='boolean')&&
     every(s.standing,Number.isSafeInteger)&&every(s.objectives,v=>['open','done','failed'].includes(v))&&
     Array.isArray(s.history)&&s.history.every(v=>typeof v==='string')&&typeof s.ending==='string'&&
     Array.isArray(s.claimed)&&s.claimed.every(validKey)&&new Set(s.claimed).size===s.claimed.length;
-  const api=parts.use(id,{version,initial:start,validate,event(_,event){
+  const api=parts.use(id,{version,initial:start,validate,optionalSave,afterReset:({state})=>onChange?.(structuredClone(state)),restored:({state})=>onChange?.(structuredClone(state)),event(_,event){
     if(Object.hasOwn(rules,event.type))apply(rules[event.type]);
   }});
   function matches({needs={},flags={},standing={},objectives={},once}={}){
@@ -56,29 +56,38 @@ export function journal(parts,{id='journal',version=1,nodes={},rules={},initial=
     if(view==='Journal')rows.push(...s.history);
     ui.show(view,rows.length?rows:['Nothing recorded yet']);
   }
-  function bind(actions,ui){
-    const remove=[];
+  function bind(actions,ui,{touch=true}={}){
+    const remove=[],ids=new Map();
+    // Bind authored choices, never their changing positions in a filtered view.
+    for(const [name,lines] of Object.entries(nodes)){
+      let i=0;
+      const byChoice=new Map();
+      for(const line of [lines].flat())for(const choice of line.choices??[])
+        byChoice.set(choice,id+'-'+name+'-'+i++);
+      ids.set(name,byChoice);
+    }
     function talk(name){
       const line=read(name);
       if(!line)return false;
-      ui.show(name,[line.text],line.choices.map((choice,index)=>({
-        label:choice.label,action:id+'-'+name+'-'+index
+      ui.show(name,[line.text],line.choices.map(choice=>({
+        label:choice.label,action:ids.get(name).get(choice)
       })));
       return true;
     }
     for(const [name,lines] of Object.entries(nodes)){
       if(!validKey(name))throw Error('Use a simple dialogue id');
-      const n=Math.max(...[lines].flat().map(line=>line.choices?.length??0));
-      for(let i=0;i<n;i++){
-        remove.push(actions.define(id+'-'+name+'-'+i,{label:name+' choice '+(i+1),touch:false,
+      for(const [choice,action] of ids.get(name)){
+        remove.push(actions.define(action,{label:choice.label,touch:false,
           execute(){
-            const next=choose(name,i);
+            const index=read(name)?.choices.indexOf(choice)??-1;
+            if(index<0){talk(name);return}
+            const next=choose(name,index);
             if(typeof next==='string')talk(next);
           }}));
       }
     }
     for(const view of ['Journal','Inventory'])remove.push(actions.define(id+'-'+view,{
-      label:view,touch:true,execute:()=>show(ui,view)
+      label:view,touch,execute:()=>show(ui,view)
     }));
     ui.refresh();
     return {talk,dispose(){for(const off of remove)off();ui.refresh()}};

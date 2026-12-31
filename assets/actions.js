@@ -28,13 +28,29 @@ export function keymap(mapping={}){
   };
 }
 
-export function actionSet(layout=keymap()){
+function checkBinding(b){
+  if(!b||typeof b!=='object'||Array.isArray(b)||
+      Object.keys(b).some(k=>!['keyboard','controller','touch','label'].includes(k))||
+      b.controller!=null&&(!Number.isInteger(b.controller)||b.controller<0||b.controller>63)||
+      b.keyboard!=null&&(typeof b.keyboard!=='string'||!/^[A-Z][A-Za-z0-9]{0,39}$/.test(b.keyboard))||
+      b.touch!==undefined&&typeof b.touch!=='boolean'||
+      b.label!==undefined&&(typeof b.label!=='string'||!b.label.trim()))
+    throw Error('Invalid action binding');
+}
+export function actionSet(layout=keymap(),overrides={}){
+  if(!overrides||Array.isArray(overrides)||typeof overrides!=='object')throw Error('Expected defaults.actions object');
+  for(const [id,b] of Object.entries(overrides)){
+    if(!/^[a-z][a-zA-Z0-9_-]{0,63}$/.test(id))throw Error('Invalid action id');
+    checkBinding(b);
+  }
   const bindings=new Map(),pending=new Set();
   let previous=new Set();
   function define(id,{label,keyboard,controller,available=()=>true,execute,touch=true}){
     if(!/^[a-z][a-zA-Z0-9_-]{0,63}$/.test(id)||bindings.has(id)||!label?.trim()||typeof execute!=='function')
       throw Error('Expected a unique action id, label and execute callback');
-    bindings.set(id,{id,label,keyboard,controller,available,execute,touch});
+    const spec={label,keyboard,controller,touch,...(Object.hasOwn(overrides,id)?overrides[id]:{})};
+    checkBinding(spec);
+    bindings.set(id,{id,...spec,available,execute});
     return ()=>{bindings.delete(id);pending.delete(id)};
   }
   function get(id){
@@ -53,7 +69,7 @@ export function actionSet(layout=keymap()){
         held.add(id);
         if(!paused&&!previous.has(id))queue(id);
       }
-      if(pending.has(id))result.add('action:'+id);
+      if(!paused&&pending.has(id))result.add('action:'+id);
     }
     previous=held;
     pending.clear();
@@ -62,10 +78,11 @@ export function actionSet(layout=keymap()){
   function dispatch(keys,tick){
     for(const [id,b] of bindings)if(keys.has('action:'+id)&&b.available())b.execute(tick);
   }
-  return {define,queue,sample,dispatch,get size(){return bindings.size},
+  return {define,queue,clearPending:()=>pending.clear(),sample,dispatch,get size(){return bindings.size},
     remap(id,bindings){
       const b=get(id);
-      for(const key of ['keyboard','controller'])if(Object.hasOwn(bindings,key))b[key]=bindings[key];
+      checkBinding(bindings);
+      Object.assign(b,bindings);
     },
     list:()=>Array.from(bindings.values(),({execute,available,...b})=>({...b,...(b.keyboard?{shortcut:layout.hint(b.keyboard)}:{}),enabled:!!available()}))};
 }

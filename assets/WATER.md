@@ -155,3 +155,17 @@ Studio.shotView({capacity:128,radius:.14}) creates one instanced mesh. Add its g
 Voyage blends between the projected region levels over 24 ticks. Custom Studio.regions calls accept blendTicks from 0 to 600, defaulting to an immediate switch. The blend draws both levels briefly. Budget for that peak and keep important collision and state separate from detail meshes.
 
 Optional duelist settings guardReduction and parryWindow control defense. The defaults are full guard reduction and no timed parry. With guardReduction .75 and parryWindow .12, a held facing guard takes a quarter point of damage while a guard raised in the last .12 seconds negates the hit and emits parry. Use fractional health displays when enabling chip damage.
+
+## Continuing a voyage
+
+Use Studio.voyage(options) by itself. Inside Studio.start return Studio.mountVoyage(ctx,options) instead. Use setup({parts,order,ledger,story,settlement}) to extend the running template. Supply createExchange, docking, transitionCamera, steer, follow, marketView or hud to replace a single behavior. The defaults are Studio.exchange, Studio.voyageDock, Studio.voyageTransition, Studio.sail, Studio.voyageCamera, Studio.voyageMarket and Studio.voyageHUD. onMode receives from, mode, port, ship, hero and ui. The mode, buy, sell and dock events reach parts. Save at sea or in town. Legacy port saves resume at the pier.
+
+Chart landmarks and routes use one layout in both game.json and JavaScript. For ports named Bay and Cape use the following object as layout. The ports array follows project order. Each route references existing ports or landmarks. The map draws the current walker or ship. Settlements retain their own villagers. Use settlement(index) for the corresponding village. Keep state independent of render visibility.
+
+~~~json
+{"ports":[{"x":0,"z":0},{"x":0,"z":260,"angle":3.14159265}],"landmarks":[{"id":"Beacon","x":55,"z":145}],"routes":[["Bay","Beacon","Cape"]]}
+~~~
+
+Use battle.salvo(ship,targets,side,count,spacing) on a Studio.navalCombat instance. Count defaults to four. The whole salvo must fit and intercept at the given speed. A refused shot consumes no reload. Call battle.poseWreck(mesh,id,level) to place a separate wreck, then battle.salvage(id) when collected. Register parts.track('battle',battle) and save each ship separately with parts.entity. Use stable vessel IDs. Advance all shots before moving targets. Register a duel the same way.
+
+Studio.swordTrail({samples:10}) follows player.bladeTip. Add trail.group to the scene root, call trail.update(player) immediately after player.step and dispose it at shutdown. The ribbon brightens on melee.contact. Use the same climate settings.wind for scenery.update(tick,wind), ship.userData.wind(tick,wind) and Studio.bursts({wind}). Harborlab accepts pixels=1080p for fixed internal resolution and pose=route for a moving camera.

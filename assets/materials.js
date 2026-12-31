@@ -47,6 +47,26 @@ export function tiles(name,{seed=42,age=.45,moisture=.1,salt=0,damage=.15,size=2
       if(name==='thatch')relief+=warp*.36;
     }else if(family==='metal')relief=grain*.06+patch*(name==='rust'?.4:.09);
     else relief+=warp*.27+grain*(name==='gravel'?.38:.08);
+    // Repeat counts stay integral to preserve tile boundaries.
+    switch(name){
+      case 'timber':relief+=.1*Math.sin(tau*(v*21+warp));break;
+      case 'painted-wood':relief*=.4+age*Math.max(0,patch);break;
+      case 'sandstone':relief+=.08*Math.sin(tau*(v*9+patch));break;
+      case 'brick':relief+=.08*warp+.08*grain;break;
+      case 'terracotta':relief+=.16*Math.cos(tau*u*8);break;
+      case 'sailcloth':relief+=frac(u*4)<.025?.12:.02*patch;break;
+      case 'fabric':relief+=.07*Math.cos(tau*(u+v)*24);break;
+      case 'brass':relief*=.45;break;
+      case 'copper':relief+=Math.max(0,warp)*age*.24;break;
+      case 'plaster':relief*=.38;break;
+      case 'sand':relief+=.065*Math.sin(tau*(v*12+patch));break;
+      case 'mud':relief*=.55+Math.abs(patch);break;
+      case 'grass':relief+=.13*Math.sin(tau*(u*26+warp));break;
+      case 'moss':relief+=.23*Math.abs(warp);break;
+      case 'leaves':relief+=.09*Math.cos(tau*(u*6+Math.abs(v-.5)*12));break;
+      case 'needles':relief+=.12*Math.sin(tau*(u*19+v*13));break;
+      case 'lichen':relief+=patch>.1?.15:0;break;
+    }
     const crack=Math.abs(warp+.2*patch)<damage*.05&&patch<-.07;
     const h=height[i]=relief-(crack?.34:0);
     const tone=.86+h*.55+age*(patch*.25-.06)-moisture*.14;

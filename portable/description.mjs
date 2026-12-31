@@ -60,8 +60,21 @@ const village=story.shape.village.unwrap().extend({
   prefabs:z.record(prefabId,building).optional(),
   plots:z.record(z.string().regex(/^(?:[0-9]|10)$/),building.extend({prefab:prefabId.optional()})).optional()
 });
+const topic=z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/i).refine(k=>!Object.hasOwn(Object.prototype,k));
+const flags=z.record(topic,z.boolean()),counts=z.record(topic,z.int());
+const goals=z.record(topic,z.enum(['open','done','failed']));
+const condition=z.strictObject({needs:counts.optional(),flags:flags.optional(),standing:counts.optional(),objectives:goals.optional()});
+const effect=z.strictObject({when:condition.optional(),items:counts.optional(),objectives:goals.optional(),
+  flags:flags.optional(),standing:counts.optional(),note:words.optional(),ending:words.optional(),once:topic.optional()});
+const dialogue=z.strictObject({text:words,when:condition.optional(),
+  choices:z.array(effect.extend({label,next:topic.optional()})).max(12).optional()});
+const quest=z.strictObject({start:topic,nodes:z.record(topic,z.array(dialogue).min(1).max(16)),
+  rules:z.record(topic,effect).optional()});
+const point=z.strictObject({x:z.number(),z:z.number()});
+const chart=z.strictObject({ports:z.array(point.extend({angle:z.number().optional(),radius:z.number().positive().optional()})),
+  landmarks:z.array(point.extend({id:label})).optional(),routes:z.array(z.array(label).min(2)).optional()});
 const registry={
-  voyage:voyage.extend({...version,
+  voyage:voyage.extend({...version,soundscape:z.boolean().optional(),quest:quest.optional(),layout:chart.optional(),
     goods:voyage.shape.goods.default(['Tea','Linen']),
     captain:label.default('Morgan'),goal:voyage.shape.goal.default(360),
     mood:voyage.shape.mood.default('sunset'),flag:voyage.shape.flag.default('#892739'),
@@ -142,6 +155,23 @@ export function resolveGame(input){
     for(const key of ['ports','goods']){
       const index=game[key].findIndex((name,i)=>game[key].indexOf(name)!==i);
       if(index>=0)throw Error(key+'['+index+']: use a distinct name');
+    }
+    if(game.layout){
+      const {ports,landmarks=[],routes=[]}=game.layout;
+      const names=new Set([...game.ports,...landmarks.map(p=>p.id)]);
+      if(ports.length!==game.ports.length||names.size!==ports.length+landmarks.length||
+        routes.some(r=>r.some(id=>!names.has(id))))throw Error('layout: check ports, landmarks and route names');
+    }
+    if(game.quest){
+      const {nodes,start}=game.quest;
+      if(!Object.hasOwn(nodes,start))throw Error('quest.start: unknown dialogue');
+      for(const line of Object.values(nodes).flat()){
+        const labels=new Set(['Close']);
+        for(const c of line.choices??[]){
+          if(labels.has(c.label)||c.next&&!Object.hasOwn(nodes,c.next))throw Error('quest: duplicate choice or unknown dialogue');
+          labels.add(c.label);
+        }
+      }
     }
     if(game.goal<=game.economy.startingGold)throw Error('goal: expected at least '+(game.economy.startingGold+1)+' gold');
   }

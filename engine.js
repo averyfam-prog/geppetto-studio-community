@@ -82,7 +82,7 @@ async function start(build, options = {}) {
   }
   resize();
   const layout=keymap(window.Studio.defaults?.keys);
-  const actions=actionSet(layout);
+  const actions=actionSet(layout,window.Studio.defaults?.actions);
   const buildStart=performance.now();
   const update = build({scene,camera,seed,actions,keyHint:layout.hint,random:random(seed),scatter});
   report.sceneBuildMs=performance.now()-buildStart;
@@ -101,8 +101,9 @@ async function start(build, options = {}) {
   function sample(){
     const held=input.read(layout.read(keys));
     input.consume?.();
-    if(!actions.size)return held;
-    return actions.sample(held,Array.from(navigator.getGamepads?.()??[]),!!document.querySelector('dialog[data-studio-ui][open]'));
+    const modal=!!document.querySelector('dialog[data-studio-ui][open]');
+    if(!actions.size)return modal?new Set():held;
+    return actions.sample(held,Array.from(navigator.getGamepads?.()??[]),modal);
   }
   addEventListener('keydown', e => {
     if(actions.size&&e.target?.closest?.('dialog[data-studio-ui],button')&&['Enter','Space'].includes(e.code))return;

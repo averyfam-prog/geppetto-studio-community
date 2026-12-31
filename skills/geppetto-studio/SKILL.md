@@ -104,3 +104,9 @@ Give a small model the relevant contract and one editable callback at a time. Re
 For a project-wide keyboard change, merge `"defaults":{"keys":{"KeyF":["KeyH"],"Space":["Enter","KeyP"]}}` into studio.json. Keep other defaults intact. Keys on the left are the original keyboard codes. Values are physical alternatives. A replacement removes the previous physical shortcut unless you list it. A physical key can only belong to one replacement. Check the destination key was free or explicitly swap both. Rebuild and test key-down and release, touch, help, pause and replay. Keep controls metadata and authored tutorial text in sync.
 
 Use the `keyHint('KeyF')` function supplied in the Studio.start callback to show the effective shortcut. Use actions.define for new buttons. Keep simulation logic on logical codes. Never test the physical aliases again after the preset has mapped them. The project map applies to Studio.start keyboard state before preset bindings. It leaves touch, controller and previously recorded logical inputs alone. Direct DOM key listeners bypass the map.
+
+### Composing a world
+
+- Call Studio.voyage(options) alone or return Studio.mountVoyage(ctx,options) from a single Studio.start callback. For a trading game keep Voyage and add setup({parts,ledger,hero,ship}) for new systems. Read assets/WATER.md and assets/WORLDS.md. Register fights with parts.track and damage state with parts.entity.
+- Use ctx.actions.define for semantic actions. Edit defaults.actions in studio.json for keyboard, controller, label or touch overrides. Use defaults.keys for preset aliases. See assets/CONTROLS.md.
+- For wildlife use seabirds, fish, insects or rabbits. Run capabilities and assets context for the requested mechanic before writing a new helper. Verify the exported game through restart, load and retry.

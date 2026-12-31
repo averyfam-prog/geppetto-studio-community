@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {Script} from 'node:vm';
 import {installAssets} from './runtime.js';
 import {gameAudio} from './audio.js';
-import {keymap} from './actions.js';
+import {keymap,actionSet} from './actions.js';
 import {checkEntry,worldWarnings} from './entry-check.js';
 
 export const here = fileURLToPath(new URL('.', import.meta.url));
@@ -118,7 +118,7 @@ export function pack(items,entry,destination,{drive=false,world=drive,music=null
   const dir=resolve(destination);
   const header=bundle(items,/\bAssets\s*\.\s*audio\b/.test(entry)||zoneSources.some(s=>/\bAssets\s*\.\s*audio\b/.test(s)),music);
   const entrySHA256=createHash('sha256').update(entry).digest('hex');
-  keymap(defaults?.keys);
+  actionSet(keymap(defaults?.keys),defaults?.actions);
   const settings=defaults?'Studio.defaults='+JSON.stringify(defaults)+';\n':'';
   const combined=header+settings+'\n// Studio entry SHA256 '+entrySHA256+'\n'+entry+'\n';
   new Script(combined,{filename:'scene.js'});

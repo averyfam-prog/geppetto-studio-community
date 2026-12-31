@@ -1,5 +1,5 @@
 // Heuristics are deliberately separate from pass/fail assertions.
-export function quality(data,width,height,scene,previous){
+export function quality(data,width,height,scene,previous,{exceptions=[],maxSubmitMs}={}){
   const light=(x,y)=>{
     const i=4*(y*width+x);
     return (.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255;
@@ -26,10 +26,18 @@ export function quality(data,width,height,scene,previous){
   }
   const a=previous?.counts?.triangles,b=scene.counts?.triangles;
   if(a>0&&b>0&&Math.max(a/b,b/a)>2)warnings.push({code:'geometry-jump',from:a,to:b});
-  return {warnings:warnings.slice(0,40),limits:'Approximate projected bounds, center rays against declared solids and a low resolution image including HUD. Compare adjacent poses to investigate detail switches.'};
+  const measured=scene.timing?.medianSubmitMs;
+  if(measured>maxSubmitMs)warnings.push({code:'expensive-view',medianSubmitMs:measured,maxSubmitMs});
+  const accepted=[],review=[];
+  for(const warning of warnings){
+    const match=exceptions.find(rule=>rule.code===warning.code&&(rule.id===undefined||rule.id===warning.id));
+    if(match)accepted.push({...warning,reason:match.reason});
+    else review.push(warning);
+  }
+  return {warnings:review.slice(0,40),accepted:accepted.slice(0,40),limits:'Submit timing measures CPU submission only. Approximate projected bounds, center rays against declared solids and a low resolution image including HUD. Compare adjacent poses to investigate detail switches.'};
 }
 
-export async function reviewFrame(app,png,scene,previous){
+export async function reviewFrame(app,png,scene,previous,config){
   const page=await app.newPage({offline:true});
   try{
     const pixels=await page.evaluate(async text=>{
@@ -39,6 +47,6 @@ export async function reviewFrame(app,png,scene,previous){
       ctx.drawImage(image,0,0,160,90);image.close();
       return Array.from(ctx.getImageData(0,0,160,90).data);
     },png.toString('base64'));
-    return quality(pixels,160,90,scene,previous);
+    return quality(pixels,160,90,scene,previous,config);
   }finally{await page.close()}
 }

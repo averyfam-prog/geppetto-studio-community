@@ -23,3 +23,12 @@ test('focus diagnostics sample a declared blocker',()=>{
   const run=()=>analyze(scene,camera,settings({objects:[{name:'hero',focus:true},{name:'rock',solid:true}]})).visibility.map(w=>w.code);
   assert.deepEqual(run(),['tiny-focus','possible-occlusion']);rock.position.x=4;hero.scale.setScalar(1);assert.deepEqual(run(),[]);
 });
+
+test('view cost warnings use measured CPU and preserve intentional exceptions',()=>{
+  const cfg=settings({maxSubmitMs:5,exceptions:[{code:'very-dark',reason:'Night scene'}]});
+  assert.equal(cfg.timing,true);
+  const run=medianSubmitMs=>quality(new Uint8Array(400),10,10,{timing:{medianSubmitMs}},null,cfg);
+  assert.equal(run(9).warnings.at(-1).code,'expensive-view');
+  assert.equal(run(4).warnings.some(w=>w.code==='expensive-view'),false);
+  assert.equal(run(9).accepted[0].reason,'Night scene');
+});

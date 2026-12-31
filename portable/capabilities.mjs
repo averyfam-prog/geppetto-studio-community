@@ -25,6 +25,12 @@ const rows=[
  ['save saves persistence','available','saveSlots',null,'Check assets/WATER.md for identity and schema. Supply custom state validation.'],
  ['pirate ocean sea water waves','available','open-ocean',null,'Select open-ocean in studio.json assets. See assets/examples/voyage.js.'],
  ['treasure chest','partial','scenery',"Studio.scenery([{kind:'chest'}])",'Add group to scene. Supply collection rules.'],
+ ['landmarks routes nautical chart','available','archipelago',"Studio.archipelago(['Bay','Cape'],{ports:[{x:0,z:0},{x:0,z:240}],landmarks:[{id:'Light',x:60,z:90}],routes:[['Bay','Light','Cape']]})",'Use the same layout object in Voyage. Coordinates are world metres.'],
+ ['save reload encounter persistence duel','available','systems',"parts.track('fight',Studio.duelist())",'Use the parts object from Voyage setup. Register once. Use parts.entity for target hull and NPC data.'],
+ ['salvo wreck salvage battery','available','navalCombat',"Studio.navalCombat({capacity:64})",'Call salvo(ship,targets,side,count,spacing). Check the Boolean result. Step each tick and save targets separately.'],
+ ['beacon mooring battery fort rowboat lighthouse','available','scenery',"Studio.scenery([{kind:'coastal-fort'},{kind:'lighthouse',x:12}])",'Add group to scene. Call update(tick,wind) for beacon and rowboat motion.'],
+ ['workers fishermen shift alarm','available','harborCrew',"Studio.harborCrew(parts,{id:'bay',port:'Bay'})",'Use parts in Voyage setup. Provide bind for meshes and alarm for guard aggression.'],
+ ['swordtrail ribbon','available','swordTrail',"Studio.swordTrail({samples:10})",'Add group to scene and update(player) after player.step.'],
  ['multiplayer','custom',null,null,'Supply networking and synchronization separately.'],
  ['fire flame combustion','available','combustion','Studio.combustion(Studio.physics())','Step the simulation independently of rendering.']
 ];
@@ -33,7 +39,7 @@ export function capabilities(query=''){
   const hits=rows.filter(([tags,,name])=>!terms.size||[...tags.split(' '),name?.toLowerCase()].some(t=>terms.has(t)));
   const setup={
     mountRace:['race',[],['checkpoint','skid','impact','victory','defeat']],
-    mountVoyage:['voyage',['open-ocean','boat-wake'],['mode']],
+    mountVoyage:['voyage',['open-ocean','boat-wake'],['mode','buy','sell','dock']],
     duelist:['world',[],['warning','hurt','block','hit','loot']],
     navalCombat:['world',[],['splash','blocked','hit','defeated','loot']],
     environment:['world',[],[]],openOcean:['voyage',['open-ocean'],[]]
@@ -43,5 +49,5 @@ export function capabilities(query=''){
       const [template,assets,events]=setup[name==='open-ocean'?'openOcean':name]??['world',[],[]];
       return {status,name,example,limits,template,assets,events};
     }),
-    guidance:'Create components once in Studio.start unless they own the loop. An empty match means unknown coverage.'};
+    guidance:'Use Studio.voyage(options) alone OR return Studio.mountVoyage(ctx,options) from Studio.start. Define controls on ctx.actions. Create components once. An empty match means unknown coverage.'};
 }

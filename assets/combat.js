@@ -28,6 +28,7 @@ export function projectiles({gravity=9.81,water=0,capacity=128}={}){
     if(shots.length>=capacity)return false;
     if(!Number.isFinite(speed)||!(speed>0&&life>0&&amount>=0))throw Error('Invalid projectile');
     const end=intercept(origin,target,speed),t=Math.max(1/60,end.time);
+    if(end.unreachable)return false;
     const {x,y=1,z}=origin;
     const vx=(end.x-x)/t,vz=(end.z-z)/t,vy=((target.y??water)-y)/t+gravity*t/2;
     if(![x,y,z,vx,vy,vz,amount,life].every(Number.isFinite))throw Error('Invalid ballistic aim');
@@ -59,7 +60,24 @@ export function projectiles({gravity=9.81,water=0,capacity=128}={}){
   return {fire,step,shots,reset(){shots.length=0}};
 }
 export function navalCombat({reload=2,arc=Math.PI/5,range=120,speed=38,amount=1,...options}={}){
-  const pool=projectiles(options),cooldown=new Map();
+  const pool=projectiles(options),cooldown=new Map(),wrecks=new Map();
+  function snapshot(){
+    return structuredClone({shots:pool.shots,cooldown:[...cooldown],wrecks:[...wrecks]});
+  }
+  function validate(s){
+    return Array.isArray(s?.shots)&&s.shots.length<=(options.capacity??128)&&
+      s.shots.every(a=>a&&[a.x,a.y,a.z,a.vx,a.vy,a.vz,a.life,a.amount].every(Number.isFinite)&&a.life>0&&a.amount>=0)&&
+      Array.isArray(s.cooldown)&&s.cooldown.every(pair=>Array.isArray(pair)&&typeof pair[0]==='string'&&Number.isFinite(pair[1])&&pair[1]>0)&&
+      Array.isArray(s.wrecks)&&s.wrecks.every(pair=>Array.isArray(pair)&&pair[0]!=null&&pair[0]===pair[1]?.id&&[pair[1].x,pair[1].z,pair[1].yaw].every(Number.isFinite));
+  }
+  function restore(data){
+    if(!validate(data))throw Error('Invalid naval snapshot');
+    const s=structuredClone(data);
+    reset();pool.shots.push(...s.shots);
+    for(const [k,v] of s.cooldown)cooldown.set(k,v);
+    for(const [k,v] of s.wrecks)wrecks.set(k,v);
+  }
+  function reset(){cooldown.clear();wrecks.clear();pool.reset()}
   function acquire(ship,targets,side=1){
     const heading=ship.yaw+side*Math.PI/2;
     let best,nearest=range;
@@ -70,11 +88,21 @@ export function navalCombat({reload=2,arc=Math.PI/5,range=120,speed=38,amount=1,
     }
     return best;
   }
-  function fire(ship,targets,side=1){
+  function fire(ship,targets,side=1,count=1,spacing=1){
+    if(!Number.isInteger(count)||count<1||count>64||!Number.isFinite(spacing)||spacing<0)throw Error('Invalid salvo');
     const key=JSON.stringify([ship.id,side]);
     if(ship.hp<=0||cooldown.has(key))return false;
     const target=acquire(ship,targets,side);
-    if(!target||!pool.fire({origin:ship,target,owner:ship.id,speed,amount}))return false;
+    if(!target)return false;
+    const start=pool.shots.length;
+    for(let i=0;i<count;i++){
+      const offset=(i-(count-1)/2)*spacing;
+      const origin={x:ship.x+offset*Math.sin(ship.yaw),y:ship.y,z:ship.z-offset*Math.cos(ship.yaw)};
+      if(!pool.fire({origin,target,owner:ship.id,speed,amount})){
+        pool.shots.length=start;
+        return false;
+      }
+    }
     cooldown.set(key,reload);return true;
   }
   function step(dt,targets){
@@ -83,12 +111,20 @@ export function navalCombat({reload=2,arc=Math.PI/5,range=120,speed=38,amount=1,
     for(const target of targets)if(!target.cover&&target.hp<=0){
       target.sunk=Math.min(1,(target.sunk??0)+dt/3);
       if(target.sunk===1&&!target.rewarded){
+        if(target.id!=null)wrecks.set(target.id,{id:target.id,x:target.x,z:target.z,yaw:target.yaw??0});
         target.rewarded=true;events.push({type:'loot',id:target.id,x:target.x,z:target.z});
       }
     }
     return events;
   }
-  return {acquire,fire,step,shots:pool.shots,reset(){cooldown.clear();pool.reset()},
+  return {acquire,fire,step,shots:pool.shots,reset,snapshot,restore,validate,wrecks,
+    salvo:(ship,targets,side=1,count=4,spacing=1)=>fire(ship,targets,side,count,spacing),
+    salvage:id=>wrecks.delete(id),
+    poseWreck(mesh,id,level=0){
+      const w=wrecks.get(id);
+      mesh.visible=!!w;
+      if(w){mesh.position.set(w.x,level-1.4,w.z);mesh.rotation.set(.23,-w.yaw,1.31)}
+    },
     pose(mesh,target,level=0){
       const fraction=target.sunk??0;
       mesh.position.set(target.x,level-6*fraction,target.z);
@@ -120,7 +156,16 @@ export function duelist({x=0,z=0,aggro=8,reach=2.3,speed=2,patrol=[],knockback=.
     }
     return state;
   }
-  return {state,reset,step};
+  function validate(s){
+    return fight.validate(s)&&[s.x,s.z,s.yaw,s.flash].every(Number.isFinite)&&Number.isInteger(s.point)&&
+      s.point>=0&&s.point<Math.max(1,patrol.length)&&typeof s.rewarded==='boolean';
+  }
+  function restore(s){
+    if(!validate(s))throw Error('Invalid duelist state');
+    fight.restore(s);
+    for(const k of ['x','z','yaw','point','flash','rewarded'])state[k]=s[k];
+  }
+  return {state,reset,step,validate,restore,snapshot:fight.snapshot};
 }
 
 // Visual randomness is independent of simulation and can be disabled entirely.
@@ -136,7 +181,7 @@ export function bursts({seed=42,capacity=256,light=false,wind=.3}={}){
   let rng=random(seed);
   const pool=[],obj=new T.Object3D(),color=new T.Color();
   const group=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({transparent:true,opacity:.8,depthWrite:false}),capacity);
-  group.count=0;group.frustumCulled=false;
+  group.userData.studioFlash=true;group.count=0;group.frustumCulled=false;
   function emit(kind,{x,y=0,z},count=16){
     if(![x,y,z].every(Number.isFinite)||!Number.isInteger(count)||count<0)throw Error('Invalid effect emission');
     const spec=effects[kind];
@@ -161,7 +206,7 @@ export function bursts({seed=42,capacity=256,light=false,wind=.3}={}){
       obj.position.set(p.x,p.y,p.z);obj.rotation.set(p.age*5,i,p.age*2);
       const k=p.size*(1-p.age/p.life);
       obj.scale.set(k,p.kind==='splinters'?k*4:k,k);obj.updateMatrix();
-      group.setMatrixAt(i,obj.matrix);group.setColorAt(i,color.set(p.color));
+      group.setMatrixAt(i,obj.matrix);group.setColorAt(i,color.set(p.color).multiplyScalar(p.kind==='flash'?5:1));
     }
     group.instanceMatrix.needsUpdate=true;
     if(group.instanceColor)group.instanceColor.needsUpdate=true;
@@ -194,6 +239,9 @@ export function combatMarker({max=3,reach=2.3,height=2.4}={}){
 
 // Presentation consumes events. Neither voice limits nor particle quality affects game state.
 const responses={
+  cannon:['cannon','flash','smoke'],blade:['slash','slash'],deflect:['parry','sparks'],
+  hull:['splinter','splinters'],dock:['dock'],buy:['trade'],sell:['trade'],
+  deck:['deck'],grass:['grass'],gravel:['gravel','dust'],
   fire:['burst','flash','smoke'],blocked:['impact','sparks'],splash:['splash','splash'],
   warning:['warning'],parry:['shield','sparks','flash'],block:['shield','sparks'],slash:['pulse','slash'],hit:['hit','sparks'],
   hurt:['hit','flash'],defeated:['burst','splinters','smoke'],loot:['pickup','magic'],
@@ -242,4 +290,33 @@ export function shotView({capacity=128,radius=.14,color=0x272329}={}){
     }
     group.instanceMatrix.needsUpdate=true;
   },dispose(){group.removeFromParent();group.dispose();group.geometry.dispose();group.material.dispose()}};
+}
+
+// A world-space ribbon from consecutive blade poses, independent of hit testing.
+export function swordTrail({samples=10,color=0xffe4a2,opacity=.62}={}){
+  if(!Number.isInteger(samples)||samples<2||samples>120)throw Error('Invalid sword trail length');
+  const geometry=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(samples*6),3);
+  const indices=[];
+  for(let i=2;i<samples*2;i+=2)indices.push(i-2,i-1,i,i,i-1,i+1);
+  geometry.setAttribute('position',positions);geometry.setIndex(indices);
+  const group=new T.Mesh(geometry,new T.MeshBasicMaterial({color,opacity,transparent:true,side:T.DoubleSide,depthWrite:false}));
+  group.frustumCulled=false;
+  const tip=new T.Vector3(),inner=new T.Vector3();
+  let n=0,previous=0;
+  function reset(){n=0;previous=0;geometry.setDrawRange(0,0);group.visible=false}
+  reset();
+  function update(player){
+    const blade=player.bladeTip;
+    if(!blade||!player.melee.active){reset();return}
+    if(player.melee.progress<previous)reset();
+    previous=player.melee.progress;
+    blade.getWorldPosition(tip);
+    player.joints.rightHand.getWorldPosition(inner).lerp(tip,.55);
+    positions.array.copyWithin(6,0,(samples-1)*6);
+    tip.toArray(positions.array);inner.toArray(positions.array,3);
+    n=Math.min(samples,n+1);positions.needsUpdate=true;
+    geometry.setDrawRange(0,6*(n-1));group.visible=n>1;
+    group.material.opacity=opacity*(player.melee.contact?1:.45);
+  }
+  return {group,update,reset,dispose(){group.removeFromParent();geometry.dispose();group.material.dispose()}};
 }

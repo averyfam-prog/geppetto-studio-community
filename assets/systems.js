@@ -32,16 +32,25 @@ export function systems(seed,context={}){
     check();events.length=0;
     for(const item of entries.values()){
       item.state=structuredClone(item.definition.initial??{});item.stream=item.origin;
-      item.definition.reset?.(item.api);
     }
+    for(const item of entries.values())item.definition.reset?.(item.api);
+    for(const item of entries.values())item.definition.afterReset?.(item.api);
   }
   function snapshot(){
     check();
+    for(const item of entries.values())if(item.definition.capture)item.state=item.definition.capture();
     return structuredClone({events,parts:Object.fromEntries([...entries].map(([id,{version,state,stream}])=>[id,{version,state,stream}]))});
   }
   function validate(data){
     check();
     if(data==null&&entries.size===0)return;
+    // Components must explicitly opt in to upgrading an older, absent state.
+    if(data==null&&[...entries.values()].every(i=>i.definition.optionalSave))data={events:[],parts:{}};
+    if(data?.parts&&typeof data.parts==='object'){
+      data=structuredClone(data);
+      for(const [id,item] of entries)if(item.definition.optionalSave&&!Object.hasOwn(data.parts,id))
+        data.parts[id]={version:item.version,state:structuredClone(item.definition.initial??{}),stream:item.origin};
+    }
     if(!Array.isArray(data?.events)||!data.parts||Object.keys(data.parts).length!==entries.size||
         data.events.some(e=>typeof e?.type!=='string'))throw Error('Incompatible systems');
     for(const [id,item] of entries){
@@ -49,18 +58,33 @@ export function systems(seed,context={}){
       if(p?.version!==item.version||!Number.isInteger(p.stream)||p.stream<0||p.stream>4294967295||!item.validate(p.state))
         throw Error('Incompatible state for '+id);
     }
-    return structuredClone(data);
+    return data;
   }
   function restore(data){
     const copy=validate(data);
     if(!copy)return;
     events.length=0;events.push(...copy.events);
     for(const [id,item] of entries)Object.assign(item,{state:copy.parts[id].state,stream:copy.parts[id].stream});
+    // All observers must see the same restored tick, regardless of registration order.
+    for(const item of entries.values())item.definition.hydrate?.(item.api);
+    for(const item of entries.values())item.definition.restored?.(item.api);
   }
   function dispose(){
     if(disposed)return;
     for(const item of [...entries.values()].reverse())item.definition.dispose?.(item.api);
     entries.clear();events.length=0;disposed=true;
   }
-  return {use,emit,step,reset,snapshot,restore,validate,dispose,get size(){return entries.size}};
+  // Named entities keep render handles outside the save and restore in place.
+  function entity(id,initial,{bind,validate,version,dispose}={}){
+    const apply=api=>bind?.(api.state);
+    const api=use(id,{initial,version,validate,restored:apply,afterReset:apply,step:apply,dispose});
+    apply(api);
+    return api;
+  }
+  function track(id,component){
+    if(!['snapshot','restore','validate','reset'].every(k=>typeof component[k]==='function'))throw Error('Expected a stateful component');
+    return use(id,{initial:component.snapshot(),validate:s=>component.validate(s),
+      capture:()=>component.snapshot(),reset:()=>component.reset(),hydrate:api=>component.restore(api.state)});
+  }
+  return {use,entity,track,emit,step,reset,snapshot,restore,validate,dispose,get size(){return entries.size}};
 }

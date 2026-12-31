@@ -44,6 +44,8 @@ Turn is the maximum heading change in radians per second, bank is radians, climb
 
 ## Boat
 
+Use the boat preset to steer a boat with the keyboard or touch stick. The boat controller supplies inputs. The boat simulation owns speed and heading.
+
 To navigate a boat, ship or other vessel, match steering to speed. Check turns close to shore and reverse away from a dock.
 
 Use a navigation heading measured rightward from -Z. Keep the model bow pointing along local -Z. A Three.js mesh turns in the opposite angular convention, so use meshYaw only when orienting it. For a +Z bow add π to meshYaw. Use the same direction for motion, the wake and the camera.
@@ -94,3 +96,9 @@ Merge `"defaults":{"keys":{"KeyF":["KeyH"],"KeyR":["KeyP","Digit1"]}}` into stud
 Use ui.meter('Health',hp,10) in an update and pass null for hp to remove it. The view clamps the display only. ui.tutorial([{title:'Steer',text:'Drag the stick.'}]) provides page navigation. ui.map('Trail to camp',canvas=>drawMap(canvas)) provides a square map and accessible caption. Supply an array of directions as the third argument for a text alternative.
 
 Use ui.market(lines,choices), ui.settings(choices) or ui.result('Try again',lines,'retry') with registered action IDs. The first two use choices such as [{label:'Buy rope',action:'buy'}]. Make each label distinct within the dialog and reserve Close for dismissal. Keep prices, settings and retry state in the project or the system that owns them. Page navigation does not alter the simulation.
+
+Project action overrides in studio.json let an agent edit the label, keyboard code, gamepad button index and touch visibility of an existing action together. These apply to ctx.actions.define registrations. Keep defaults.keys for preset key aliases. Keyboard null or controller null unbinds that input. Keyboard aliases apply after choosing the logical action key. Refresh the UI after runtime remaps.
+
+~~~json
+{"defaults":{"actions":{"strike":{"keyboard":"KeyF","controller":2,"touch":true,"label":"Strike"}}}}
+~~~

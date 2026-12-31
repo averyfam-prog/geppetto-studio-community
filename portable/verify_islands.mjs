@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core';
 const dir=mkdtempSync('evidence/islands-'),folder=join(dir,'game');
 console.log(dir);
 init(folder,'voyage');
-writeFileSync(join(folder,'entry.js'),"Studio.voyage({layout:true,environment:{preset:'tropical-noon'},setup({town}){window.house=town.houses[0].inside;}})");
+writeFileSync(join(folder,'entry.js'),"Studio.voyage({layout:true,environment:{preset:'tropical-noon'},setup({town,towns}){window.towns=towns;window.house=town.houses[0].inside;}})");
 const {directory}=build(folder);
 const app=await chromium.launch({executablePath:browser()});
 try{
@@ -46,6 +46,8 @@ try{
       assert(back.board);
     }
     assert.equal((await step(2)).port,initial.port);
+    assert.equal(await p.evaluate(()=>new Set([...window.towns.values()].map(t=>t.group)).size),2);
+    assert.equal(await p.evaluate(()=>new Set([...window.towns.values()].map(t=>t.people[0])).size),2);
     assert.deepEqual(await p.evaluate(()=>report.errors),[]);await p.close();
   }
 }finally{await app.close()}

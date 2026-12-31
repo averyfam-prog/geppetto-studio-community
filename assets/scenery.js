@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import {random} from '../simulation.js';
 
 // Unit parts share a single draw per shape. Positive Y is up. Collision and sockets use metres.
-export const propKinds=('palm deciduous conifer shrub grass flowers cliff boulder cave reef island path fort tower wall battlement bridge ruin windmill lighthouse dock jetty rowboat buoy anchor stall cart fence well lantern chest door switch gate collectible cannon').split(' ');
+export const propKinds=('palm deciduous conifer shrub grass flowers cliff boulder cave reef island path fort tower wall battlement bridge ruin windmill lighthouse dock jetty rowboat buoy anchor stall cart fence well lantern chest door switch gate collectible cannon battery coastal-fort').split(' ');
 export function scenery(items,{seed=42,wind=.35,materials,light:reduced=false}={}){
   if(!Array.isArray(items)||items.length>4096)throw Error('Expected up to 4096 props');
   if(!Number.isFinite(wind)||wind<0||wind>1)throw Error('Expected wind from zero to one');
@@ -27,7 +27,8 @@ export function scenery(items,{seed=42,wind=.35,materials,light:reduced=false}={
       const surface=materials?(item.surface??finish(color)):'';
       const key=shape+'/'+surface;
       const batch=batches.get(key)??[];
-      batch.push({matrix,color:item.color??color,motion});
+      if(kind==='rowboat'&&shape!=='tube')motion='bob';
+      batch.push({matrix,color:item.color??color,motion,x,z});
       batches.set(key,batch);
       const r=shape==='rock'?.6:.5;
       if(item.solid)bounds.union(new T.Box3(new T.Vector3(-r,-r,-r),new T.Vector3(r,r,r)).applyMatrix4(matrix));
@@ -66,7 +67,7 @@ export function scenery(items,{seed=42,wind=.35,materials,light:reduced=false}={
     case 'fort':case 'wall':case 'tower':case 'battlement':case 'ruin':case 'lighthouse':case 'windmill':
       if(['tower','lighthouse','windmill'].includes(kind)){
         part('tube',0xcab997,0,3,0,2.5,6,2.5);part('cone',red,0,6.8,0,3,1.8,3);
-        if(kind==='lighthouse'){part('tube',0xffde88,0,5.6,0,2.65,.65,2.65);box(red,0,3,1.24,.9,.4,.1)}
+        if(kind==='lighthouse'){part('tube',0xffde88,0,5.6,0,2.65,.65,2.65);part('tube',0xffecad,0,5.6,1.35,.55,.64,.55,0,0,0,'beacon');box(red,0,3,1.24,.9,.4,.1)}
         if(kind==='windmill')for(const a of [0,Math.PI/2])box(wood,0,4.5,1.45,.38,6,.14,0,0,a,'spin');
       }else{
         radius=3;
@@ -84,7 +85,26 @@ export function scenery(items,{seed=42,wind=.35,materials,light:reduced=false}={
       for(let j=0;j<16;j++)box(wood,0,kind==='bridge'?Math.sin(j*Math.PI/15)*.68:0,j*.4,kind==='dock'?4:2,.2,.38);
       for(const s of [-1,1])for(let j=0;j<4;j++)pole(s*(kind==='dock'?1.9:.94),1.3,j*2);
       break;
+    case 'coastal-fort':
+      for(let j=0;j<4;j++)part('rock',j===3?leaf:stone,0,j,0,21-j*3,3.4,20-j*3,0,j*.2);
+      for(let j=0;j<19;j++)box(light,2*Math.sin(j*.37),.45+j*.22,10-j*.43,1.4,.23,.7);
+      for(const side of [-1,1]){
+        part('tube',stone,side*3,6,0,2,4,2);
+        part('cone',red,side*3,8.8,0,2.4,1.8,2.4);
+        box(stone,side*1.9,5.3,0,2.2,2.8,.8);
+        for(let j=0;j<3;j++)box(stone,side*(.95+j*.74),6.95,0,.44,.55,.8);
+      }
+      break;
+    case 'battery':
+      for(let j=-1;j<=1;j++){
+        box(wood,j*1.7,.4,0,1,.55,1.35);
+        part('tube',iron,j*1.7,.9,-.25,.5,2.1,.5,1.4);
+        for(const side of [-1,1])part('tube',wood,j*1.7+side*.55,.39,0,.78,.2,.78,0,0,Math.PI/2);
+      }
+      break;
     case 'rowboat':
+      part('tube',wood,0,.34,-2.45,.18,1.55,.18);
+      part('tube',light,0,.64,-1.95,.05,1.15,.05,-1.32);
       part('rock',wood,0,.2,0,1.6,.75,3.6);for(const s of [-1,1])box(light,s*.56,.46,0,.13,.3,2.6);
       for(const z of [-.6,.6])box(wood,0,.53,z,1.25,.1,.28);break;
     case 'buoy':part('cone',red,0,.25,0,.75,1,.75);pole(0,1.3);break;
@@ -122,17 +142,28 @@ export function scenery(items,{seed=42,wind=.35,materials,light:reduced=false}={
       finishes.set(surface,mapped);
     }
     const mesh=new T.InstancedMesh(forms[shape](),finishes.get(surface)??material,batch.length);
-    batch.forEach(({matrix,color,motion},i)=>{
+    batch.forEach(({matrix,color,motion,x,z},i)=>{
       mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));
-      if(motion)animated.push({mesh,i,matrix,motion});
+      if(motion)animated.push({mesh,i,matrix,motion,x,z});
+      if(motion==='beacon'||color===0xffcf73){
+        mesh.userData.studioFlash=true;
+        mesh.setColorAt(i,new T.Color(color).multiplyScalar(4));
+      }
     });
     mesh.computeBoundingSphere();mesh.boundingSphere.radius+=2;group.add(mesh);
   }
   const a=new T.Matrix4(),m=new T.Matrix4();
   function update(tick,strength=wind){
-    for(const {mesh,i,matrix,motion} of animated){
-      a.makeRotationZ(motion==='spin'?tick*.018:Math.sin(tick*.045+matrix.elements[12])*.04*strength);
-      m.copy(matrix).setPosition(0,0,0).premultiply(a).copyPosition(matrix);
+    for(const {mesh,i,matrix,motion,x,z} of animated){
+      if(motion==='bob'){
+        m.copy(matrix);m.elements[13]+=(.035+strength*.065)*Math.sin(tick*.033+x+z);
+      }else if(motion==='beacon'){
+        m.makeTranslation(x,0,z).multiply(a.makeRotationY(tick*.024))
+          .multiply(a.makeTranslation(-x,0,-z)).multiply(matrix);
+      }else{
+        a.makeRotationZ(motion==='spin'?tick*.018:Math.sin(tick*.045+matrix.elements[12])*.04*strength);
+        m.copy(matrix).setPosition(0,0,0).premultiply(a).copyPosition(matrix);
+      }
       mesh.setMatrixAt(i,m);mesh.instanceMatrix.needsUpdate=true;
     }
   }

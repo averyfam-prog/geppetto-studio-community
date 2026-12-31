@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import {random} from '../simulation.js';
 
-export function resident(parts,id,{home={x:0,z:0},route=[],routine='idle',speed=1.8,
+export function resident(parts,id,{active=()=>true,home={x:0,z:0},route=[],routine='idle',speed=1.8,
   sense=9,reach=1.8,hostile=()=>false,watch,move,interval=1}={}){
   if(!['idle','wander','patrol','follow','flee','guard','trade','investigate','pursue','return'].includes(routine))
     throw Error('Unknown resident routine');
@@ -11,6 +11,7 @@ export function resident(parts,id,{home={x:0,z:0},route=[],routine='idle',speed=
   return parts.use(id,{initial:start,validate:s=>point(s)&&Number.isFinite(s.yaw)&&typeof s.mode==='string'&&
     Number.isSafeInteger(s.waypoint)&&s.waypoint>=0&&Number.isFinite(s.cooldown)&&(!s.goal||point(s.goal)),
     step(api,dt,input,tick){
+      if(!active(input))return;
       const s=api.state,player=watch?.(input)??input.state??input;
       const distance=point(player)?Math.hypot(player.x-s.x,player.z-s.z):Infinity;
       const stride=distance>60?Math.max(1,Math.min(30,interval)):1;
@@ -71,4 +72,42 @@ export function wildlife({seed=42,kind='seabirds',count=12,radius=18,height=9}={
   }
   update(0);
   return {group,update,dispose(){group.removeFromParent();group.geometry.dispose();group.material.dispose();group.dispose()}};
+}
+
+// A shift runs on local port time. Off-screen ports retain their last state.
+export function harborCrew(parts,{id='crew',port,alarm=()=>false,bind}={}){
+  const active=input=>input.state?.mode==='port'&&(!port||input.state.port===port);
+  const shift=parts.use(id,{initial:{time:0,loads:0,alarm:false},
+    validate:s=>Number.isFinite(s?.time)&&s.time>=0&&s.time<36&&Number.isSafeInteger(s.loads)&&s.loads>=0&&typeof s.alarm==='boolean',
+    step(api,dt,input){
+      if(!active(input))return;
+      const s=api.state;
+      s.alarm=!!alarm(input);
+      if(s.alarm)return;
+      const before=s.time;s.time=(s.time+dt)%36;
+      if(before<24&&s.time>=24)api.emit('catch',{port});
+      if(before>s.time)api.emit('delivery',{port,loads:++s.loads});
+    }});
+  const roles={
+    worker:[-1,21,'follow'],merchant:[1.8,23.5,'trade'],
+    guard:[-2,18,'guard'],fisher:[1,34,'follow']
+  };
+  const members={};
+  for(const [role,[x,z,routine]] of Object.entries(roles)){
+    const home={x,z};
+    members[role]=resident(parts,id+'-'+role,{home,routine,active,speed:2,sense:32,reach:.3,
+      route:role==='guard'?[{x:-2,z:10},{x:-2,z:23}]:[],
+      hostile:()=>role==='guard'&&shift.state.alarm,
+      watch(input){
+        const {time,alarm}=shift.state;
+        if(role==='guard'||role==='merchant')return input.state;
+        if(alarm)return {x,z:12};
+        if(role==='worker')return {x,z:time<12?21:time<24?32:23};
+        return {x,z:time<12?40:time<24?32:34};
+      }});
+  }
+  function show(){for(const [role,member] of Object.entries(members))bind?.(role,member.state)}
+  parts.use(id+'-poses',{step:show,restored:show,reset:show});
+  show();
+  return {members,shift};
 }

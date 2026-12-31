@@ -49,6 +49,7 @@ export function voyageHUD(title,action){
   function button(parent,label,cmd){
     const b=document.createElement('button');b.type='button';b.textContent=label;
     b.style.cssText='pointer-events:auto;cursor:pointer;border:1px solid #e3bc73;border-radius:6px;padding:.57em .86em;color:#ffebc3;background:#173041;font:inherit;margin:.18em;min-height:36px';
+    b.dataset.action=cmd;
     b.onclick=()=>{b.blur();action(cmd);};parent.append(b);return b;
   }
   const info=panel('top:2%;left:2%;max-width:58%;');
@@ -103,11 +104,24 @@ export function voyage(options={}){
   return window.Studio.start(ctx=>mountVoyage(ctx,options),{style:'cinematic',controls:{preset:'player',arrows:true,buttons:[]}});
 }
 
+export function voyageTransition(camera,lastEye,lastRotation,remaining){
+  if(remaining<=0)return 0;
+  camera.position.lerp(lastEye,.84*remaining/36);
+  camera.quaternion.slerp(lastRotation,.84*remaining/36);
+  return remaining-1;
+}
+
+export function voyageDock({chart,x,z,yaw,speed,destination,canLand}){
+  const site=chart?.nearest(x,z);
+  const eligible=site?site.distance(x,z)<=site.radius:Math.hypot(x,z-41)<23;
+  return canLand?canLand({x,z,yaw,speed,eligible,site},destination):eligible;
+}
+
 export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape Rose'],goods=['Tea','Linen'],
   captain='Morgan',goal=360,flag='#892739',mood='sunset',economy={},ocean={},saveIdentity,
-  setup,environment,materials,layout,decorate,hud=voyageHUD,steer=sail,follow=voyageCamera,marketView,route,canBoard,canLand,
+  soundscape=false,quest,setup,createExchange=exchange,docking=voyageDock,transitionCamera=voyageTransition,onMode,environment,materials,layout,decorate,hud=voyageHUD,steer=sail,follow=voyageCamera,marketView,route,canBoard,canLand,
   createShip=sailingShip,createPort=harbor}={}){
-  const S=window.Studio,ledger=exchange(ports,goods,economy.capacity,economy.startingGold);
+  const S=window.Studio,ledger=createExchange(ports,goods,economy.capacity,economy.startingGold);
   const {scene,camera,seed,keyHint=k=>k.replace('Key','')}=ctx;
   const sea=window.Assets.make('open-ocean',seed,{swell:.035,ripples:1.25,foam:1.3,
     reflection:.85,clarity:.6,shallow:'#387580',deep:'#132d48'});
@@ -118,7 +132,11 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   bottom.rotation.x=-Math.PI/2;bottom.position.y=-14;scene.add(bottom);
   const wake=window.Assets.make('boat-wake',seed+1,{spread:3,length:12,width:.76});
   const ship=createShip({seed,flag,materials}),coast=new T.Group();
-  const town=S.village({seed,landscape:false,rows:3,residents:8,kinds:['inn','smithy','cottage','hall']});
+  const kinds=['inn','smithy','cottage','hall'];
+  const colors=[0x973734,0x245e98,0x257865,0x704067,0x926321];
+  const makeTown=i=>S.village({seed,landscape:false,rows:3,residents:8,kinds,
+    architecture:i?Object.fromEntries(kinds.map(k=>[k,{trim:colors[i]}])):{}});
+  const town=makeTown(0);
   const sky=new T.Mesh(new T.SphereGeometry(650,48,24),new T.MeshBasicMaterial({side:T.BackSide}));
   sky.userData.studioSky='coast';sky.renderOrder=-100;
   scene.add(sky);
@@ -140,7 +158,6 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     water.fit({width:span,length:span,units:6,level:-1.35});
     bottom.scale.setScalar(span/650);
   }
-  const colors=[0x973734,0x245e98,0x257865,0x704067,0x926321];
   const bunting=new T.MeshStandardMaterial({side:T.DoubleSide});
   for(const s of [-1,1])for(let i=0;i<4;i++){
     const flag=new T.Mesh(new T.PlaneGeometry(.86,1.62),bunting);
@@ -148,7 +165,37 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     const pole=new T.Mesh(new T.CylinderGeometry(.05,.078,3.36,6),new T.MeshStandardMaterial({color:0x482921}));
     pole.position.set(s*4.76,1.68,17-14*i);coast.add(pole);
   }
-  coast.add(town.group);
+  // Keep the same street plan for collision. Settlements retain separate residents and finishes.
+  const towns=new Map([[ports[0],town]]);
+  function settlement(i){
+    if(!chart)return town;
+    const id=ports[i];
+    if(!towns.has(id)){
+      const district=makeTown(i);
+      towns.set(id,district);
+      islands.groups[i].near.add(district.group);
+    }
+    return towns.get(id);
+  }
+  if(chart)islands.groups[0].near.add(town.group);
+  else coast.add(town.group);
+  function population(){
+    return [...towns].map(([id,t])=>[id,t.people.map(person=>person.snapshot())]);
+  }
+  function validatePeople(data){
+    if(!Array.isArray(data)||data.length>ports.length||new Set(data.map(pair=>pair?.[0])).size!==data.length||
+      !data.every(pair=>Array.isArray(pair)&&ports.includes(pair[0])&&(chart||pair[0]===ports[0])&&
+        Array.isArray(pair[1])&&pair[1].length===town.people.length&&pair[1].every((s,i)=>town.people[i].validate(s))))
+      throw Error('Incompatible settlement');
+    return data;
+  }
+  function restorePeople(data=[]){
+    for(const t of towns.values())t.reset();
+    for(const [id,list] of data){
+      const t=settlement(ports.indexOf(id));
+      list.forEach((state,i)=>t.people[i].restore(state));
+    }
+  }
   function dress(index){
     if(chart){
       const site=chart.sites[index];
@@ -178,10 +225,29 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   let port=0,mode='intro',prev=new Set(),orders=[],x=0,z=0,yaw=0,speed=0,visited=0;
   const order=cmd=>orders.push(cmd);
   const ui=hud(title,order);
+  if(ui.chart){
+    ui.chart.setAttribute('role','img');
+    ui.chart.setAttribute('aria-label','Nautical chart');
+  }
+  const audio=soundscape?window.Assets.sound:null;
+  let stride=0;
+  function musicScene(){
+    audio?.mood(reader?.paused||!ui.shop.hidden?'dialogue':mode==='sea'?'sea':'harbor');
+  }
   const parts=systems(seed,{...ctx,ledger,hero,ship,water,town,coast,ui,order});
+  const story=quest?S.journal(parts,{optionalSave:true,...quest}):null;
+  const reader=quest?S.ui(ctx.actions):null;
+  const dialogue=story?.bind(ctx.actions,reader,{touch:false});
+  if(story){
+    for(const [label,key] of [['Talk','KeyY'],['Journal','KeyJ'],['Inventory','KeyI']]){
+      const button=ui.button(ui.nav,label,label.toLowerCase());
+      button.title=label+' ('+keyHint(key)+')';
+    }
+  }
   const log=saveIdentity?voyageSaves(saveIdentity,ports,goods,ledger.capacity,
-    ()=>({port:ports[port],visited,gold:ledger.gold,goods,cargo:ledger.cargo,...(parts.size?{systems:parts.snapshot()}:{})}),
-    state=>orders.push({load:state}),parts.validate):null;
+    ()=>({population:population(),pose:mode==='sea'?{mode,x,y:0,z,yaw,speed}:{mode,x:p.x,y:p.y,z:p.z,yaw:hero.group.rotation.y,speed:0},
+      port:ports[port],visited,gold:ledger.gold,goods,cargo:ledger.cargo,...(parts.size?{systems:parts.snapshot()}:{})}),
+    state=>orders.push({load:state}),parts.validate,validatePeople):null;
   const saves=log?ui.button(ui.nav,'Saves','saves'):null;
   const contact=new T.Mesh(new T.CircleGeometry(.45,24),new T.MeshBasicMaterial({
     color:0x150f20,transparent:true,opacity:.34,depthWrite:false}));
@@ -204,7 +270,10 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     if(parts.size)parts.emit('mode',{from:mode,to:value,port:ports[port]});
     if(chart&&mode!=='intro')transition=36;
     if(chart)coast.userData.location=port;
+    const from=mode;
     mode=value;ui.shop.hidden=true;
+    stride=0;
+    settlement(port);
     const sailing=mode==='sea';
     dress(sailing&&!chart?next():port);
     coast.visible=!chart||!sailing;
@@ -217,6 +286,8 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
       x=site.berth.x;z=site.berth.z;yaw=site.heading;
     }
     if(!sailing){hero.reset();p.set(0,.04,38);}
+    musicScene();
+    onMode?.({from,mode,port:ports[port],ship,hero,ui});
     ui.banner.hidden=mode!=='intro';
     ui.chart.hidden=!sailing;ui.nav.hidden=mode==='intro';ui.info.hidden=mode==='intro';
 
@@ -224,21 +295,40 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   function market(){
     (marketView??voyageMarket)({ui,ledger,ports,goods,port,next});
   }
-  setup?.({...ctx,parts,ledger,hero,ship,water,town,coast,ui,order,ports,goods,chart,islands});
+  setup?.({...ctx,parts,story,ledger,hero,ship,water,town,towns,settlement,coast,ui,order,ports,goods,chart,islands});
   setMode('intro');
   const touch=window.matchMedia?.('(pointer: coarse)').matches;
+  const arrows=['ArrowUp','ArrowLeft','ArrowRight'].map((key,i)=>{
+    const hint=keyHint(key);
+    return hint===key?['\u2191','\u2190','\u2192'][i]:hint;
+  });
   const update=(dt,keys,tick)=>{
-    if(log?.active())return;
+    if(audio){
+      const mood=reader?.paused||!ui.shop.hidden?'dialogue':mode==='sea'?'sea':'harbor';
+      if(audio.status().scene!==mood)musicScene();
+    }
+    if(log?.active()||reader?.paused)return;
     if(chart){lastEye.copy(camera.position);lastRotation.copy(camera.quaternion)}
     const pressed=k=>keys.has(k)&&!prev.has(k);
     if(pressed('KeyR'))orders.push('reset');
+    if(story&&ui.shop.hidden&&mode!=='intro'){
+      if(pressed('KeyJ'))orders.push('journal');
+      if(pressed('KeyI'))orders.push('inventory');
+      if(pressed('KeyY'))orders.push('talk');
+    }
     if(pressed('Space')||pressed('Enter')||pressed('KeyF'))orders.push('use');
     if(pressed('KeyT')||pressed('Escape')&&!ui.shop.hidden)orders.push('market');
     if(chart&&pressed('KeyM'))orders.push('map');
     const board=()=>canBoard?canBoard(p,port):inReach(p,{x:0,z:30},{x:0,z:45},2.25);
     const arrival=()=>chart?.nearest(x,z);
-    const land=()=>chart?arrival().distance(x,z)<=arrival().radius:canLand?canLand({x,z,yaw,speed},next()):Math.hypot(x,z-41)<23;
+    const land=()=>docking({chart,x,z,yaw,speed,destination:chart?chart.sites.indexOf(arrival()):next(),canLand});
     for(const cmd of orders){
+      if(story&&['talk','journal','inventory'].includes(cmd)){
+        if(cmd==='talk'){
+          if(!dialogue.talk(quest.start))reader.show('Talk',['No news yet']);
+        }else story.show(reader,cmd==='journal'?'Journal':'Inventory');
+        orders=[];prev=new Set(keys);return;
+      }
       if(cmd==='map'&&chart){
         fullMap=!fullMap;
         ui.chart.width=ui.chart.height=fullMap?520:240;
@@ -247,11 +337,21 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
         continue;
       }
       if(cmd.load){
-        parts.restore(cmd.load.systems);ledger.restore(cmd.load);port=ports.indexOf(cmd.load.port);visited=cmd.load.visited;setMode('port');break;
+        const {pose}=cmd.load;
+        ledger.restore(cmd.load);port=ports.indexOf(cmd.load.port);visited=cmd.load.visited;
+        setMode(pose?.mode??'port');
+        if(pose?.mode==='sea')({x,z,yaw,speed}=pose);
+        else if(pose){p.set(pose.x,pose.y,pose.z);hero.group.rotation.y=pose.yaw}
+        restorePeople(cmd.load.population);
+        transition=0;
+        parts.restore(cmd.load.systems);
+        break;
       }
-      if(cmd==='saves'&&mode==='port'){log.open();break;}
+      if(cmd==='saves'&&mode!=='intro'&&log){
+        ctx.actions?.clearPending();orders=[];prev=new Set(keys);log.open();return;
+      }
       if(cmd==='reset'){
-        parts.reset();ledger.reset();port=visited=0;setMode('port');
+        parts.reset();restorePeople();ledger.reset();port=visited=0;setMode('port');
         if(chart){
           fullMap=false;ui.chart.hidden=true;ui.chart.width=ui.chart.height=240;
           ui.chart.style.width='min(25vw,21vh,156px)';
@@ -263,14 +363,22 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
       if(mode==='port'&&cmd==='market'){if(ui.shop.hidden)market();else ui.shop.hidden=true;continue;}
       if(!ui.shop.hidden){
         if(cmd==='use')ui.shop.hidden=true;
-        else if(/^(buy|sell)\d$/.test(cmd)){ledger.trade(port,+cmd.at(-1),cmd.startsWith('buy')?1:-1);market();}
+        else if(/^(buy|sell)\d$/.test(cmd)){
+          const buy=cmd.startsWith('buy'),i=+cmd.at(-1);
+          if(ledger.trade(port,i,buy?1:-1)){
+            audio?.fx('trade',{pitch:buy ? .94 : 1.08});
+            if(parts.size)parts.emit(buy?'buy':'sell',{port:ports[port],good:goods[i]});
+          }
+          market();
+        }
         continue;
       }
       if(cmd==='use'){
         if(mode==='sea'&&land()){
           const destination=chart?chart.sites.indexOf(arrival()):next();
           if(destination!==port)visited++;
-          port=destination;setMode('port');
+          port=destination;setMode('port');audio?.fx('dock');
+          if(parts.size)parts.emit('dock',{port:ports[port]});
         }
         else if(mode==='port'&&board())setMode('sea');
         else if(mode==='port')market();
@@ -294,6 +402,10 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
       if(Math.abs(p.x)>22||p.z< -38||p.z>45.6||(p.z>25.45&&Math.abs(p.x)>1.72)){
         p.x=oldX;p.z=oldZ;
       }
+      if(audio){
+        stride+=Math.hypot(p.x-oldX,p.z-oldZ);
+        if(stride>=1.6){stride%=1.6;audio.fx(p.z>25?'deck':'gravel',{pitch:.95+.08*Math.sin(tick)})}
+      }
       if(chart){
         hero.follow(view,dt);
         coast.updateMatrixWorld(true);
@@ -305,11 +417,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
       camera.lookAt(-3,4,21);
     }
     if(chart){
-      if(transition>0){
-        camera.position.lerp(lastEye,.84*transition/36);
-        camera.quaternion.slerp(lastRotation,.84*transition/36);
-        transition--;
-      }
+      if(transition>0)transition=transitionCamera(camera,lastEye,lastRotation,transition);
       const closest=arrival();
       if(sailing){
         const i=chart.sites.indexOf(closest);
@@ -318,11 +426,23 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
       }else coast.userData.location=port;
       sky.position.copy(camera.position);
       islands.update(camera,sailing?null:ports[port]);
+      for(const [i,region] of islands.groups.entries())if(region.detail)settlement(i);
       ui.chart.hidden=!sailing&&!fullMap;
-      if(!ui.chart.hidden)chart.draw(ui.chart,x,z,yaw,ports[next()],fullMap);
+      if(!ui.chart.hidden){
+        const here=sailing?{x,z}:chart.sites[port].world(p.x,p.z);
+        const bearing=chart.sites[next()].berth;
+        const degrees=Math.round(Math.atan2(bearing.x-here.x,here.z-bearing.z)*180/Math.PI+360)%360;
+        const description=ports[next()]+', '+Math.round(chart.sites[next()].distance(here.x,here.z))+' metres, bearing '+degrees+' degrees';
+        if(ui.chart.getAttribute('aria-label')!==description)ui.chart.setAttribute('aria-label',description);
+        chart.draw(ui.chart,here.x,here.z,sailing?yaw:-hero.group.rotation.y-coast.rotation.y,ports[next()],fullMap);
+      }
     }
     contact.visible=hero.group.visible;contact.position.set(p.x,.064,p.z);
-    town.step(dt,sailing?ship.position:p);merchant.step(dt,()=>0);
+    if(!chart)town.step(dt,sailing?ship.position:p);
+    else for(const [i,region] of islands.groups.entries()){
+      if(region.detail)settlement(i).step(dt,sailing||port!==i?region.site.local(x,z):p);
+    }
+    merchant.step(dt,()=>0);
     // Flag the actual style and surface bounds for automated inspection.
     weather?.step(tick,window.Assets.sound);
     if(weather)ship.userData.wind?.(tick,weather.settings.wind);
@@ -333,7 +453,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     ui.prompt.hidden=sailing&&!land();
     const prompt=sailing?'Disembark':board()?'Board ship':'Visit trader';
     ui.market.hidden=sailing||!board();
-    if(saves)saves.hidden=sailing;
+    if(saves)saves.hidden=false;
     if(ui.prompt.textContent!==prompt)ui.prompt.textContent=prompt;
     const target=ports[next()],progress=ledger.gold>=goal?'Fortune made!':ledger.gold+' / '+goal+' gold';
     const distance=chart?chart.sites[next()].distance(x,z):Math.hypot(x,z-41);
@@ -342,9 +462,11 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     const hint=touch?
       (sailing?(land()?'Tap Disembark':'Steer with the stick  /  Follow the chart'):
         board()?'Trade or board for '+target+'  /  Drag to look':'Walk with the stick  /  Drag to look'):
-      sailing?(land()?keyHint('Space')+' to land':'\u2191 Sail   \u2190 \u2192 Steer   \u00b7   Follow the chart'):
-      board()?keyHint('KeyT')+' Trade   \u00b7   '+keyHint('Space')+' to sail for '+target+'   \u00b7   \u2191 Walk':'Arrows to explore   \u00b7   Return to the pier to sail';
+      sailing?(land()?keyHint('Space')+' to land':arrows[0]+' Sail   '+arrows[1]+' '+arrows[2]+' Steer   \u00b7   Follow the chart'):
+      board()?keyHint('KeyT')+' Trade   \u00b7   '+keyHint('Space')+' to sail for '+target+'   \u00b7   '+arrows[0]+' Walk':'Arrows to explore   \u00b7   Return to the pier to sail';
     const label=status+'\n'+hint;
+    if(!touch&&mode!=='intro'&&ui.shop.hidden&&!ui.prompt.hidden)ui.info.dataset.promptAction='use';
+    else delete ui.info.dataset.promptAction;
     if(ui.info.textContent!==label)ui.info.textContent=label;
     window.gameState={mode,water:water.surfaceInfo(),buildingStyle:town.group.userData.storybook?'storybook':'classic',port:ports[port],destination:target,visited,gold:ledger.gold,cargo:ledger.cargo.slice(),
       x:sailing?x:p.x,z:sailing?z:p.z,heading:sailing?yaw:-hero.group.rotation.y,
@@ -352,7 +474,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     if(chart){
       const pos=sailing?{x,z}:chart.sites[port].world(p.x,p.z);
       Object.assign(window.gameState,{worldX:pos.x,worldZ:pos.z,nearest:arrival().id,fullMap,
-        inside:!sailing&&!!town.locate(p.x,p.z)});
+        inside:!sailing&&!!settlement(port).locate(p.x,p.z)});
     }
     if(parts.size){
       parts.step(dt,{keys,state:window.gameState},tick);
@@ -360,7 +482,11 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     }
   };
   update.parts=parts;
-  update.dispose=()=>{islands?.dispose();weather?.dispose();parts.dispose();ui.dispose?.();log?.dispose();};
+  update.dispose=()=>{
+    dialogue?.dispose();reader?.dispose();islands?.dispose();
+    for(const t of towns.values())t.dispose();
+    merchant.dispose();hero.dispose();weather?.dispose();parts.dispose();ui.dispose?.();log?.dispose();
+  };
   return update;
 }
 
@@ -377,6 +503,7 @@ export function voyageMarket({ui,ledger,ports,goods,port,next}){
   el.append(guide);
   goods.forEach((name,i)=>{
     const row=document.createElement('div');row.style.marginTop='.6em';
+    row.setAttribute('role','group');row.setAttribute('aria-label',name);
     row.textContent=name+' \u00d7 '+ledger.cargo[i]+'   \u00b7   '+ledger.price(port,i)+' gold   \u00b7   '+ledger.price(next(),i)+' at '+ports[next()]+'\n';
     ui.button(row,'Buy','buy'+i).disabled=ledger.used()===ledger.capacity||ledger.gold<ledger.price(port,i);
     ui.button(row,'Sell','sell'+i).disabled=!ledger.cargo[i];for(const button of row.querySelectorAll('button'))if(button.disabled)button.style.opacity='.46';

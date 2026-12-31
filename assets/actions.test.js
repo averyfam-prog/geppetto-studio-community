@@ -36,3 +36,14 @@ test('project key aliases and swaps preserve logical actions, replay and touch',
   for(const bad of [null,[],{KeyA:[]},{KeyA:['action:use']},{KeyA:['KeyB'],KeyC:['KeyB']}])
     assert.throws(()=>keymap(bad));
 });
+
+test('project action overrides update help, touch, button and keyboard together',()=>{
+  const a=actionSet(keymap(),{use:{keyboard:'KeyX',controller:3,touch:false,label:'Open'}});
+  a.define('use',{label:'Use',keyboard:'Space',controller:0,execute(){}});
+  assert.equal(a.list()[0].shortcut,'X');assert.equal(a.list()[0].label,'Open');
+  assert.equal(a.list()[0].touch,false);
+  assert.ok(!a.sample(new Set(['Space'])).has('action:use'));
+  assert.ok(a.sample(new Set(),[{buttons:[null,null,null,{pressed:true}]}]).has('action:use'));
+  assert.throws(()=>a.remap('use',{controller:-1}));
+  assert.throws(()=>actionSet(keymap(),{use:{touch:1}}));
+});

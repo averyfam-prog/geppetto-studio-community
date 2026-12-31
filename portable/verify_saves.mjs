@@ -19,6 +19,7 @@ if(custom){
   writeFileSync(path,src.replace('Studio.voyage({',`Studio.voyage({
     setup({parts}){
       const fight=Studio.encounter();
+      parts.track('fight',fight);
       parts.use('pickup',{initial:{key:false,goal:'collect'},validate:s=>typeof s?.key==='boolean',
         step({state},dt,{keys}){
           if(keys.has('KeyE')){state.key=true;state.goal='duel'}
@@ -65,7 +66,10 @@ try{
     }
     await p.screenshot({path:join(root,mobile?'mobile.png':'desktop.png')});
     const state=await click('Load');
-    if(custom)assert.equal(state.systems.parts.pickup.state.goal,'duel');
+    if(custom){
+      assert.equal(state.systems.parts.pickup.state.goal,'duel');
+      assert.equal(state.systems.parts.fight.state.phase,'windup');
+    }
     assert.equal(state.gold,88);
     assert.deepEqual(state.cargo,[1,0]);
     assert.deepEqual(await p.evaluate(()=>report.errors),[]);

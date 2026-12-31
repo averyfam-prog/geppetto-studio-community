@@ -18,7 +18,7 @@ const presets={
 export function climate({preset='twilight-harbor',light=false,...options}={}){
   if(!Object.hasOwn(presets,preset))throw Error('Unknown climate preset');
   if(typeof light!=='boolean')throw Error('Expected boolean light quality');
-  const settings={...presets[preset],light,preset,scatter:.5,grade:1};
+  const settings={...presets[preset],light,preset,scatter:.5,grade:1,humidity:0};
   if(options.hour!=null){
     const hour=options.hour;
     if(!Number.isFinite(hour)||hour<0||hour>24)throw Error('Invalid hour');
@@ -33,10 +33,12 @@ export function climate({preset='twilight-harbor',light=false,...options}={}){
     delete options.hour;
   }
   for(const [key,value] of Object.entries(options)){
-    const max={grade:1,scatter:1,sun:1,fog:.025,wind:1,cloud:1,exposure:2,bloom:1,rain:1,roughness:1}[key];
+    const max={humidity:1,grade:1,scatter:1,sun:1,fog:.025,wind:1,cloud:1,exposure:2,bloom:1,rain:1,roughness:1}[key];
     if(!Number.isFinite(max)||!Number.isFinite(value)||value<0||value>max)throw Error('Invalid climate parameter '+key);
     settings[key]=value;
   }
+  settings.fog*=1+settings.humidity*.75;
+  settings.scatter+=settings.humidity*(1-settings.scatter)*.6;
   return settings;
 }
 let nextVoice=0;

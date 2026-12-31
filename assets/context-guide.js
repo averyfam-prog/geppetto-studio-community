@@ -28,6 +28,13 @@ export function passages(file,text){
 }
 
 const topics=[
+  ['salvo wreck wrecks','Use battle.salvo'],
+  ['swordtrail ribbon','Studio.swordTrail('],
+  ['harborcrew fisher','Studio.harborCrew('],
+  ['landmarks nautical','Chart landmarks and routes'],
+  ['persistence hydrate','Use parts.entity('],
+  ['overrides','Project action overrides'],
+  ['soundscape ducking','Call Assets.sound.mood('],
   ['remap shortcut aliases keyhint','The left side is the existing code'],
   ['feedback cues shotview','Studio.feedback({','Studio.shotView('],
   ['climate scattering twilight alpine-dawn','Inland presets include'],

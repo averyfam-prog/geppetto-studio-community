@@ -16,6 +16,15 @@ export function gameAudio({seed=42,context=null,volume=.65,music=.52,effects=.78
   };
   // Each layer is [wave, start Hz, end Hz, duration, gain, delay, attack].
   const sounds={
+    cannon:[['noise',2400,76,.38,.49],['sine',108,33,.89,.48],['noise',420,60,1.18,.26,.11,.09]],
+    parry:[['triangle',1280,1030,.1,.19],['sine',2240,2150,.45,.09],['noise',5400,960,.08,.2]],
+    slash:[['noise',720,4700,.14,.23,0,.04],['noise',3400,410,.17,.17,.08]],
+    splinter:[['noise',3100,530,.17,.32],['triangle',230,80,.14,.17],['noise',1800,190,.23,.19,.085]],
+    dock:[['noise',580,118,.2,.22],['triangle',146,120,.35,.14],['sine',587,587,.8,.09,.21]],
+    trade:[['sine',1320,1310,.16,.12],['sine',1760,1755,.23,.12,.075],['noise',3200,1800,.04,.09]],
+    deck:[['triangle',140,82,.085,.12],['noise',860,220,.085,.15],['sine',225,170,.12,.046,.025]],
+    gravel:[['noise',3200,470,.095,.16],['noise',1750,800,.075,.09,.053]],
+    grass:[['noise',2400,440,.14,.1,0,.03],['noise',690,170,.1,.09,.04]],
     select:[['sine',520,750,.075,.22]],
     confirm:[['triangle',660,660,.12,.25],['sine',990,990,.23,.25,.078]],
     cancel:[['triangle',410,190,.18,.23]],
@@ -36,6 +45,14 @@ export function gameAudio({seed=42,context=null,volume=.65,music=.52,effects=.78
     victory:[0,4,7,12,16,19].map((n,i)=>['triangle',330*2**(n/12),330*2**(n/12),.54,.22,i*.11]),
     defeat:[0,-3,-5,-7].map((n,i)=>['triangle',293*2**(n/12),285*2**(n/12),.75,.22,i*.24])
   };
+  const scenes={explore:[.48,1],harbor:[.34,.86],sea:[.61,1],danger:[.94,1],dialogue:[.16,.38],victory:[.76,1]};
+  let scene='explore',duck=1;
+  function mood(name){
+    if(!Object.hasOwn(scenes,name))throw Error('Unknown music scene '+name);
+    scene=name;
+    [drive,duck]=scenes[name];
+    if(ctx&&!disposed)ramp(buses.music.gain,levels.music*duck,.45);
+  }
   function unit(x){
     if(!Number.isFinite(x))throw Error('Expected a finite level');
     return Math.min(1,Math.max(0,x));
@@ -62,7 +79,7 @@ export function gameAudio({seed=42,context=null,volume=.65,music=.52,effects=.78
     });
     limiter.connect(ceiling);ceiling.connect(ctx.destination);
     buses.master=gain(limiter,muted?0:levels.master);
-    buses.music=gain(buses.master,levels.music);
+    buses.music=gain(buses.master,levels.music*duck);
     buses.effects=gain(buses.master,levels.effects);
     noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
     const samples=noise.getChannelData(0);
@@ -89,7 +106,7 @@ export function gameAudio({seed=42,context=null,volume=.65,music=.52,effects=.78
     for(const [k,x] of Object.entries(changes)){
       if(!Object.hasOwn(levels,k))throw Error('Unknown audio channel '+k);
       levels[k]=unit(x);
-      if(ctx)ramp(buses[k].gain,k==='master'&&muted?0:levels[k]);
+      if(ctx)ramp(buses[k].gain,k==='master'&&muted?0:levels[k]*(k==='music'?duck:1));
     }
   }
   function mute(value=true){
@@ -209,7 +226,17 @@ export function gameAudio({seed=42,context=null,volume=.65,music=.52,effects=.78
     }
     if(k===0||(!airy&&k===8)||(heavy&&k%4===2&&drive>.45))
       note('triangle',k===8?7:0,heavy?.8:2.2,.2);
-    const pitch=s.lead[k];
+    // Vary voicing and answer phrases without starting a second scheduler.
+    const cycle=Math.floor(i/128),phrase=(Math.imul(cycle+1,2654435761)^seed)>>>0;
+    const lyrical=airy||s===styles.adventure;
+    if(lyrical&&scene!=='dialogue'&&drive>.25&&k===(phrase%2?10:6)&&bar%2){
+      const response=[19,24,24+s.third[ch],31][(phrase+bar)%4];
+      note('sine',response,airy?2.8:1.5,.072,bar<4?-.51:.51,.12);
+    }
+    if(lyrical&&drive>.55&&(k===4||k===12))
+      note('triangle',k===4?19:24+s.third[ch],1.2,.046,k===4?.35:-.35,.08);
+    const phraseShift=lyrical&&cycle&&bar>=4?(phrase%4)*4:0;
+    const pitch=s.lead[(k+phraseShift)%16];
     if(pitch!==null&&(drive>.24||k%4===0)){
       const n=pitch===15||pitch===16?12+s.third[ch]:pitch;
       const shift=bar>=4&&((i+seed)&3)===0?12:0;
@@ -241,7 +268,7 @@ export function gameAudio({seed=42,context=null,volume=.65,music=.52,effects=.78
   function musicStart(id,{intensity=.62}={}){
     if(!Object.hasOwn(styles,id))throw Error('Unknown music style '+id);
     if(!ctx||disposed)throw Error('Call unlock() in a user gesture first');
-    drive=unit(intensity);
+    drive=unit(scene==='explore'?intensity:scenes[scene][0]);
     stopMusic();style=id;tick=0;next=ctx.currentTime+.025;
     if(ctx.startRendering){
       const end=ctx.length/ctx.sampleRate;
@@ -302,9 +329,9 @@ export function gameAudio({seed=42,context=null,volume=.65,music=.52,effects=.78
     Object.values(buses).forEach(b=>b.disconnect());limiter.disconnect();ceiling.disconnect();
     if(!context)return ctx.close();
   }
-  return {unlock,bind,spatial,fx,loop,mix,mute,stopMusic,stop,dispose,music:musicStart,
+  return {unlock,bind,spatial,mood,fx,loop,mix,mute,stopMusic,stop,dispose,music:musicStart,
     intensity(x){drive=unit(x);},
     styles:Object.entries(styles).map(([id,s])=>({id,title:s.title,bpm:s.bpm})),
     effects:Object.keys(sounds),
-    status:()=>({style,muted,intensity:drive,levels:{...levels},voices:voices.size,loops:loops.size,state:disposed?'disposed':ctx?.state??'locked'})};
+    status:()=>({style,scene,muted,intensity:drive,levels:{...levels},voices:voices.size,loops:loops.size,state:disposed?'disposed':ctx?.state??'locked'})};
 }

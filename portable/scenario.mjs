@@ -160,14 +160,22 @@ export async function scenario(folder,input,replayId){
       const observed=await sample();
       if(a.inspect){
         observed.ui=await page.evaluate(auditUI);
-        const scene=await page.evaluate(config=>window.__studioAnalyze(config),cfg);
+        const scene=await page.evaluate(config=>{
+          const data=window.__studioAnalyze(config);
+          if(config.timing){
+            const samples=[];
+            for(let i=0;i<5;i++){window.studioStep(0);samples.push(window.report.frames.at(-1).cpu)}
+            data.timing={medianSubmitMs:samples.sort((a,b)=>a-b)[2]};
+          }
+          return data;
+        },cfg);
         observed.scene={...summarize(scene,cfg.limit),codes:[...new Set(scene.issues.map(i=>i.code))]};
       }
       let image;
       if(a.inspect||a.pixels){
         image=join(out,'step-'+current+'.png');
         const png=await page.screenshot({path:image});
-        if(a.inspect)observed.quality=await reviewFrame(app,png,observed.scene,report.steps.at(-1)?.observed.scene);
+        if(a.inspect)observed.quality=await reviewFrame(app,png,observed.scene,report.steps.at(-1)?.observed.scene,cfg);
         const prior=a.pixels?priorRun(folder,a.pixels.runId):previous?.report.steps[i]?.image?previous:null;
         if(prior){
           checkMatch(prior,spec,i,viewport,observed);
