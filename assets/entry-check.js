@@ -46,6 +46,20 @@ export function worldWarnings(source){
   for(const m of code.matchAll(/\b(?:const|let|var)\s*\{\s*THREE(?:\s*:\s*(\w+))?\s*\}\s*=\s*Studio\b/g)) names.push(m[1]??'THREE');
   const hints=[];
   const line=m=>'Line '+code.slice(0,m.index).split('\n').length+' ';
+  const checks=[
+    [/\bnew\s+Studio\.([A-Z]\w+)\s*\(/,'Three constructors live under Studio.THREE.'],
+    [/\bMath\.random\s*\(/,'Use the seeded random function from Studio.start or api.random() inside a system.'],
+    [/\b(?:setTimeout|setInterval)\s*\(/,'Use fixed ticks for gameplay timing. Reserve timers for presentation.']
+  ];
+  if(/\bStudio\.(?:voyage|mountVoyage)\s*\(/.test(code)){
+    checks.push([/\bparts\.(?:add|get|actions|find)\b/,'Use parts.use(id,definition) and retain its return value. Get actions directly from setup.'],
+      [/\bledger\.gold\s*[-+*/]?=(?!=)/,'ledger.gold is read-only. Use ledger.trade or keep rewards in system state.'],
+      [/\bStudio\.start\s*\([^]*?\bStudio\.voyage\s*\(/,'Studio.voyage owns its loop. Use Studio.mountVoyage(ctx,options) inside Studio.start.']);
+  }
+  for(const [pattern,hint] of checks){
+    const match=pattern.exec(code);
+    if(match)hints.push(line(match)+hint);
+  }
   const globalThree=/\bnew\s+THREE\.[A-Z]\w*\s*\(/.exec(code);
   if(globalThree&&!names.includes('THREE')&&!/\b(?:const|let|var)\s+THREE\b|[{(,]\s*THREE\s*[,})]/.test(code))
     hints.push(line(globalThree)+'THREE is not a global. Use const THREE=Studio.THREE before creating meshes.');
@@ -53,7 +67,8 @@ export function worldWarnings(source){
     if(!names.includes(m[1])||known.has(m[2])) continue;
     known.add(m[2]);
     hints.push(line(m)+m[2]+' is missing from Studio.THREE. '+
-      (/^(Dodecahedron|Tetrahedron)Geometry$/.test(m[2])?'Try SphereGeometry(radius,6,4).':m[2]==='BufferAttribute'?'Try Float32BufferAttribute.':'Run node assets/cli.js api.'));
+      (/^(Dodecahedron|Tetrahedron)Geometry$/.test(m[2])?'Try SphereGeometry(radius,6,4).':m[2]==='BufferAttribute'?'Try Float32BufferAttribute.':
+        ['Scene','PerspectiveCamera'].includes(m[2])?'Use the scene and camera supplied to Studio.start.':'Run node assets/cli.js api.'));
   }
   if(/\bStudio\.start\s*\(\s*\(\s*\{[^}]*\brandom\b/.test(code)){
     const misuse=/(?<![\w.])random\s*\(\s*seed\s*\)/.exec(code);

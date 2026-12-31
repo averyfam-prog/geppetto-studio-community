@@ -100,7 +100,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   setup,environment,materials,layout,decorate,hud=voyageHUD,steer=sail,follow=voyageCamera,marketView,route,canBoard,canLand,
   createShip=sailingShip,createPort=harbor}={}){
   const S=window.Studio,ledger=exchange(ports,goods,economy.capacity,economy.startingGold);
-  const {scene,camera,seed}=ctx;
+  const {scene,camera,seed,keyHint=k=>k.replace('Key','')}=ctx;
   const sea=window.Assets.make('open-ocean',seed,{swell:.035,ripples:1.25,foam:1.3,
     reflection:.85,clarity:.6,shallow:'#387580',deep:'#132d48'});
   const water=sea.userData;
@@ -156,7 +156,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   sunlight.position.set(-40,34,27);
   scene.add(sea,ship,wake,coast,new T.HemisphereLight(0xffead3,0x7b7990,mood==='daylight'?2.1:1.32),sunlight);
   scene.fog=new T.FogExp2(0xe5b897,.0038);
-  const weather=environment?S.environment(ctx,environment):null;
+  const weather=environment?S.environment(ctx,{coastal:true,...environment}):null;
   if(weather)water.tune({deep:"#092f3d",shallow:"#2b797a",ripples:weather.settings.roughness*2,reflection:1-weather.settings.roughness*.3});
   const merchant=S.villager({seed:seed+77,trade:'merchant',x:1.8,z:23.5,yaw:Math.PI});
   coast.add(merchant.group);
@@ -182,11 +182,16 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   if(chart){
     coast.add(hero.group,contact);
     const toggle=ui.button(ui.nav,'Map','map');
+    toggle.dataset.chartToggle='';
     toggle.setAttribute('aria-pressed','false');
     ui.chart.style.pointerEvents='none';
   }
   let fullMap=false;
-  const next=()=>route?route(port,ports):(port+1)%ports.length;
+  const next=()=>{
+    const destination=route?route(port,ports):(port+1)%ports.length;
+    if(!Number.isInteger(destination)||destination<0||destination>=ports.length)throw Error('Invalid destination index');
+    return destination;
+  };
   function setMode(value){
     if(parts.size)parts.emit('mode',{from:mode,to:value,port:ports[port]});
     if(chart&&mode!=='intro')transition=36;
@@ -230,14 +235,22 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
         fullMap=!fullMap;
         ui.chart.width=ui.chart.height=fullMap?520:240;
         ui.chart.style.width=fullMap?'min(72vw,62vh)':'min(25vw,21vh,156px)';
-        ui.nav.querySelector('[aria-pressed]')?.setAttribute('aria-pressed',String(fullMap));
+        ui.nav.querySelector('[data-chart-toggle]')?.setAttribute('aria-pressed',String(fullMap));
         continue;
       }
       if(cmd.load){
         parts.restore(cmd.load.systems);ledger.restore(cmd.load);port=ports.indexOf(cmd.load.port);visited=cmd.load.visited;setMode('port');break;
       }
       if(cmd==='saves'&&mode==='port'){log.open();break;}
-      if(cmd==='reset'){parts.reset();ledger.reset();port=visited=0;setMode('port');break;}
+      if(cmd==='reset'){
+        parts.reset();ledger.reset();port=visited=0;setMode('port');
+        if(chart){
+          fullMap=false;ui.chart.hidden=true;ui.chart.width=ui.chart.height=240;
+          ui.chart.style.width='min(25vw,21vh,156px)';
+          ui.nav.querySelector('[data-chart-toggle]')?.setAttribute('aria-pressed','false');
+        }
+        break;
+      }
       if(mode==='intro'){setMode('port');break;}
       if(mode==='port'&&cmd==='market'){if(ui.shop.hidden)market();else ui.shop.hidden=true;continue;}
       if(!ui.shop.hidden){
@@ -321,8 +334,8 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     const hint=touch?
       (sailing?(land()?'Tap Disembark':'Steer with the stick  /  Follow the chart'):
         board()?'Trade or board for '+target+'  /  Drag to look':'Walk with the stick  /  Drag to look'):
-      sailing?(land()?'Space to land':'\u2191 Sail   \u2190 \u2192 Steer   \u00b7   Follow the chart'):
-      board()?'T Trade   \u00b7   Space to sail for '+target+'   \u00b7   \u2191 Walk':'Arrows to explore   \u00b7   Return to the pier to sail';
+      sailing?(land()?keyHint('Space')+' to land':'\u2191 Sail   \u2190 \u2192 Steer   \u00b7   Follow the chart'):
+      board()?keyHint('KeyT')+' Trade   \u00b7   '+keyHint('Space')+' to sail for '+target+'   \u00b7   \u2191 Walk':'Arrows to explore   \u00b7   Return to the pier to sail';
     const label=status+'\n'+hint;
     if(ui.info.textContent!==label)ui.info.textContent=label;
     window.gameState={mode,water:water.surfaceInfo(),buildingStyle:town.group.userData.storybook?'storybook':'classic',port:ports[port],destination:target,visited,gold:ledger.gold,cargo:ledger.cargo.slice(),

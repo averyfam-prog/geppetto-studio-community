@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {clock} from '../simulation.js';
-import {actionSet} from './actions.js';
+import {actionSet,keymap} from './actions.js';
 
 test('actions merge sources once, respect disabled and blocked controls and replay',()=>{
   const actions=actionSet(),calls=[];
@@ -20,4 +20,19 @@ test('actions merge sources once, respect disabled and blocked controls and repl
   const replay=run(sim.trace);
   while(replay.step()){}
   assert.deepEqual(calls,[0,3,8]);
+});
+
+test('project key aliases and swaps preserve logical actions, replay and touch',()=>{
+  const layout=keymap({KeyF:['KeyG','KeyH'],KeyG:['KeyF'],Space:['Enter']});
+  assert.deepEqual([...layout.read(new Set(['KeyG','KeyH','KeyF','Space','ArrowLeft']))],['KeyF','KeyG','ArrowLeft']);
+  assert.equal(layout.hint('KeyF'),'G / H');
+  assert.equal(layout.hint('KeyJ'),'J');
+  const actions=actionSet(layout);
+  actions.define('use',{label:'Use',keyboard:'Space',execute(){}});
+  assert.equal(actions.list()[0].shortcut,'Enter');
+  assert.deepEqual([...actions.sample(layout.read(new Set(['Enter'])))],['Space','action:use']);
+  actions.queue('use');
+  assert.deepEqual([...actions.sample(new Set())],['action:use']);
+  for(const bad of [null,[],{KeyA:[]},{KeyA:['action:use']},{KeyA:['KeyB'],KeyC:['KeyB']}])
+    assert.throws(()=>keymap(bad));
 });

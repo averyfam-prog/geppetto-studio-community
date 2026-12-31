@@ -38,3 +38,7 @@ For effects only, use audio.bind() for the standard unlock and mute button from 
 ## Checks
 
 Use the Studio Python interpreter to run `python -B assets/audio_probe.py evidence/room`. The probe renders past the phrase boundary with OfflineAudioContext, checks the signal, tests a busy mix and exercises live controls with the master muted. Repeatability compares rendered samples within a tolerance. It cannot judge musical quality or a device's physical output.
+
+## Weather
+
+Call `Studio.environment(ctx,{preset:'storm-squall'})` once and pass the mixer as the second argument to its `step(tick,Assets.sound)`. Wind works inland. Add `coastal:true` for surf near a shoreline. Voyage selects coastal ambience when weather is enabled. Dispose the environment on leaving the region to release its loops.

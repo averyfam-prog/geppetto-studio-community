@@ -1,5 +1,34 @@
 // Capture intent before the simulation clock records the tick. Playback never polls devices.
-export function actionSet(){
+// Project bindings translate physical keys once, before preset, touch and replay processing.
+export function keymap(mapping={}){
+  if(!mapping||typeof mapping!=='object'||Array.isArray(mapping))throw Error('Expected defaults.keys object');
+  const physical=new Map(),logical=new Map();
+  const valid=code=>typeof code==='string'&&/^[A-Z][A-Za-z0-9]{0,39}$/.test(code);
+  for(const [code,keys] of Object.entries(mapping)){
+    if(!valid(code)||!Array.isArray(keys)||!keys.length||!keys.every(valid))
+      throw Error('Expected keyboard codes in defaults.keys.'+code);
+    logical.set(code,keys.slice());
+    for(const key of keys){
+      if(physical.has(key))throw Error('Duplicate keyboard binding '+key+' for '+physical.get(key)+' and '+code);
+      physical.set(key,code);
+    }
+  }
+  return {
+    read(held){
+      if(!physical.size)return held;
+      const mapped=new Set();
+      for(const key of held){
+        if(physical.has(key))mapped.add(physical.get(key));
+        else if(!logical.has(key))mapped.add(key);
+      }
+      return mapped;
+    },
+    codes:code=>logical.get(code)?.slice()??[code],
+    hint:code=>(logical.get(code)??[code]).map(k=>k==='ShiftLeft'?'Shift':k.replace(/^(Key|Digit)(?=.$)/,'')).join(' / ')
+  };
+}
+
+export function actionSet(layout=keymap()){
   const bindings=new Map(),pending=new Set();
   let previous=new Set();
   function define(id,{label,keyboard,controller,available=()=>true,execute,touch=true}){
@@ -38,5 +67,5 @@ export function actionSet(){
       const b=get(id);
       for(const key of ['keyboard','controller'])if(Object.hasOwn(bindings,key))b[key]=bindings[key];
     },
-    list:()=>Array.from(bindings.values(),({execute,available,...b})=>({...b,enabled:!!available()}))};
+    list:()=>Array.from(bindings.values(),({execute,available,...b})=>({...b,...(b.keyboard?{shortcut:layout.hint(b.keyboard)}:{}),enabled:!!available()}))};
 }

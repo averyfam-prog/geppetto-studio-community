@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 const files=JSON.parse(readFileSync(0,'utf8'));
 try{
   const result=await build({entryPoints:['./entry.js'],write:false,bundle:true,format:'iife',
+    logOverride:{'unsupported-dynamic-import':'error','unsupported-require-call':'error',
+      'indirect-require':'error','unsupported-require-resolve':'error'},
     logLevel:'silent',legalComments:'inline',plugins:[{name:'local',setup(api){
       api.onResolve({filter:/.*/},({path,kind})=>{
         if(!['entry-point','import-statement'].includes(kind)||!path.startsWith('./')||!Object.hasOwn(files,path.slice(2)))

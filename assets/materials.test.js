@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {materialLibrary,tiles,surfaces} from './materials.js';
 import {sailingShip,harbor} from './maritime.js';
-import {climate} from './climate.js';
+import {Scene,PerspectiveCamera} from 'three/webgpu';
+import {environment,climate} from './climate.js';
 
 test('repeatable material channels and bounded weather',()=>{
   for(const name of Object.keys(surfaces)){
@@ -26,4 +27,16 @@ test('shared maritime maps, local UVs and wind returning to rest',()=>{
   ship.userData.wind(8,1);assert.notDeepEqual(p,rest);
   ship.userData.wind(8,0);assert.deepEqual(p,rest);
   materials.dispose();assert.equal(materials.count,0);
+});
+
+test('inland weather omits surf and leaving one region releases only its own voices',()=>{
+  const ctx={scene:new Scene(),camera:new PerspectiveCamera(),seed:42},voices=new Map();
+  const mixer={loop(id,n,{key}){if(n)voices.set(key,id);else voices.delete(key)}};
+  const hill=environment(ctx),port=environment({...ctx,scene:new Scene()},{coastal:true});
+  hill.step(30,mixer);
+  assert.deepEqual([...voices.values()],['wind']);
+  port.step(30,mixer);
+  assert.deepEqual([...voices.values()],['wind','wind','surf']);
+  port.dispose();assert.deepEqual([...voices.values()],['wind']);
+  hill.dispose();assert.equal(voices.size,0);
 });

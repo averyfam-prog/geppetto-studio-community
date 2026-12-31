@@ -77,7 +77,7 @@ Studio.start(ctx=>{
   // Keep the laboratory at the same camera pose while editing.
   controls.addEventListener('keydown',e=>e.stopPropagation());
   const views={breakwater:[15,9,58,-3,4,21],deck:[-2,3.8,43,-5,5,25],market:[2,2,26,0,2,12],island:[60,17,155,0,8,0]};
-  const camera=views[pose.value];
+  const camera=Object.hasOwn(views,pose.value)?views[pose.value]:views.breakwater;
   return (dt,input,tick)=>{
     run(dt,new Set(),tick);
     vessel.userData.sails(true);

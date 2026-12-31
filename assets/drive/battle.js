@@ -114,7 +114,7 @@ export function battle({scene,camera,seed},{difficulty='standard',mood='dawn',ra
 export function vehicleCombat(options={}){
   return window.Studio.start(ctx=>{
     const step=battle(ctx,options);
-    const panel=hud({title:options.title,hint:'WASD / Arrows   Drive     Shift   Drift     Space   Fire     R   Restart'});
+    const panel=hud({title:options.title,hint:'Arrows   Drive     '+ctx.keyHint('ShiftLeft')+'   Drift     '+ctx.keyHint('Space')+'   Fire     '+ctx.keyHint('KeyR')+'   Restart'});
     return (...args)=>{
       const s=window.gameState=step(...args);
       const guide=s.locked?'LOCKED':Math.abs(s.bearing)>.45?(s.bearing>0?'TURN RIGHT':'TURN LEFT'):s.range>s.limit?'CLOSE IN':'OBSTRUCTED';
@@ -122,7 +122,7 @@ export function vehicleCombat(options={}){
         target:{x:s.tankX,y:s.tankY+4.1,z:s.tankZ},
         message:Math.round(s.range)+' m  /  '+guide+'  /  '+Math.round(Math.abs(s.speed)*3.6)+' km/h',
         warning:s.warning?'CANNON CHARGING':s.incoming?'DODGE NOW':'',
-        end:s.outcome?s.outcome.toUpperCase()+'\nR to restart':''});
+        end:s.outcome?s.outcome.toUpperCase()+'\n'+ctx.keyHint('KeyR')+' to restart':''});
     };
   },{style:options.mood==='moonlight'?'dark-fantasy':(!options.mood||options.mood==='dawn'?'cinematic':undefined),shadows:true,controls:{preset:'drive',armed:true,fit:true}});
 }

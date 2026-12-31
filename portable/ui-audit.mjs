@@ -5,6 +5,8 @@ export function auditUI(){
   const problems=[],active=[],labels=new Map();
   const warn=(code,control,hint,other)=>{if(problems.length<40)problems.push({code,control,hint,other})};
   for(const el of controls.slice(0,200)){
+    // Chromium can lay out descendants of a collapsed details element on a bounds read.
+    if(el.checkVisibility&&!el.checkVisibility())continue;
     const r=el.getBoundingClientRect(),style=getComputedStyle(el);
     if(!r.width||!r.height||style.visibility==='hidden')continue;
     const stick=el.classList.contains('studio-player-stick');

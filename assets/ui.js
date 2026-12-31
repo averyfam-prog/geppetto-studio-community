@@ -34,19 +34,38 @@ export function ui(actions,{accent='#ffd38b',ink='#fff9e8',surface='#102437ed',f
   const buttons=new Map();
   function refresh(){
     const next=new Set();
-    for(const {id,label,keyboard,touch,enabled} of actions.list()){
+    for(const {id,label,shortcut,touch,enabled} of actions.list()){
       if(!touch)continue;
       next.add(id);
       let button=buttons.get(id);
       if(!button){
         button=node('button',bar);
         button.dataset.action=id;
-        button.onclick=()=>{actions.queue(id);button.blur()};
+        // A drag on the stick can suppress the next compatibility click.
+        // Activate an in-bounds touch release once, retaining native keyboard clicks.
+        let touchId=null,released=null;
+        const activate=()=>{actions.queue(id);button.blur()};
+        button.onpointerdown=e=>{
+          released=null;
+          touchId=e.pointerType==='touch'?e.pointerId:null;
+        };
+        button.onpointercancel=()=>{touchId=null};
+        button.onpointerup=e=>{
+          if(touchId!==e.pointerId)return;
+          touchId=null;
+          if(button.disabled||!button.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+          released=e.pointerId;activate();
+        };
+        button.onclick=e=>{
+          const duplicate=released!==null&&(e.pointerId===released||e.detail>0);
+          released=null;
+          if(!duplicate)activate();
+        };
         buttons.set(id,button);
       }
       if(button.textContent!==label)button.textContent=label;
       button.disabled=!enabled;
-      button.title=keyboard?label+' ('+keyboard+')':label;
+      button.title=shortcut?label+' ('+shortcut+')':label;
     }
     for(const [id,button] of buttons)if(!next.has(id)){button.remove();buttons.delete(id)}
   }
@@ -65,7 +84,7 @@ export function ui(actions,{accent='#ffd38b',ink='#fff9e8',surface='#102437ed',f
   }
   refresh();
   return {refresh,show,close:()=>modal.close(),get paused(){return modal.open},
-    help:()=>show('Controls',actions.list().map(a=>[a.label,a.keyboard,a.controller!=null?'Pad '+a.controller:''].filter(Boolean).join('  '))),
+    help:()=>show('Controls',actions.list().map(a=>[a.label,a.shortcut,a.controller!=null?'Pad '+a.controller:''].filter(Boolean).join('  '))),
     notify(text){toast.textContent=text;toast.hidden=!text},
     card(heading,text){title.textContent=heading;body.textContent=text;card.hidden=!heading&&!text},
     dispose(){modal.close();root.remove();style.remove()}};

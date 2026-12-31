@@ -8,7 +8,7 @@ import {room} from './assets/room.js';
 import {npc} from './assets/npc.js';
 import * as T from 'three/webgpu';
 import { random, scatter, clock } from './simulation.js';
-import {actionSet} from './assets/actions.js';
+import {actionSet,keymap} from './assets/actions.js';
 import {controls,flight,boat,chase} from './assets/controls.js';
 
 const query = new URLSearchParams(location.search);
@@ -81,8 +81,9 @@ async function start(build, options = {}) {
     addEventListener('resize',resize);
   }
   resize();
-  const actions=actionSet();
-  const update = build({scene,camera,seed,actions,random:random(seed),scatter});
+  const layout=keymap(window.Studio.defaults?.keys);
+  const actions=actionSet(layout);
+  const update = build({scene,camera,seed,actions,keyHint:layout.hint,random:random(seed),scatter});
   // Benchmark inputs follow simulation ticks even when display delivery varies.
   const route = ['ArrowRight','ArrowUp','ArrowLeft','ArrowDown'];
   const script = query.has('benchmark') ? Array.from({length: 4200}, (_,i) =>
@@ -96,7 +97,7 @@ async function start(build, options = {}) {
   const input = controls(options.controls);
   input.attach(renderer.domElement);
   function sample(){
-    const held=input.read(keys);
+    const held=input.read(layout.read(keys));
     input.consume?.();
     if(!actions.size)return held;
     return actions.sample(held,Array.from(navigator.getGamepads?.()??[]),!!document.querySelector('dialog[data-studio-ui][open]'));

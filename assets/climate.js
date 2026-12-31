@@ -19,7 +19,16 @@ export function climate({preset='twilight-harbor',light=false,...options}={}){
   }
   return settings;
 }
-export function environment({scene,camera,seed},options){
+let nextVoice=0;
+export function environment({scene,camera,seed},{coastal=false,...options}={}){
+  if(typeof coastal!=='boolean')throw Error('Expected coastal boolean');
+  const prefix='climate-'+(++nextVoice)+'-';
+  let mixer;
+  function release(){
+    mixer?.loop('wind',0,{key:prefix+'wind'});
+    if(coastal)mixer?.loop('surf',0,{key:prefix+'surf'});
+    mixer=null;
+  }
   const c=climate(options);
   scene.userData.climate=c;
   scene.fog=new T.FogExp2(c.horizon,c.fog);
@@ -33,8 +42,10 @@ export function environment({scene,camera,seed},options){
   const rain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0x9dd5ec,transparent:true,opacity:.37,depthWrite:false}));
   if(count)scene.add(rain);
   function step(tick,sound){
+    if(sound!==mixer){release();mixer=sound}
     if(tick%30===0&&sound){
-      sound.loop('wind',c.wind,{level:.25});sound.loop('surf',.2+.55*c.wind,{level:.38});
+      sound.loop('wind',c.wind,{level:.25,key:prefix+'wind'});
+      if(coastal)sound.loop('surf',.2+.55*c.wind,{level:.38,key:prefix+'surf'});
     }
     if(!count)return;
     rain.position.copy(camera.position);rain.position.y-=13;
@@ -44,5 +55,5 @@ export function environment({scene,camera,seed},options){
     }
     geo.attributes.position.needsUpdate=true;
   }
-  return {settings:c,step,dispose(){rain.removeFromParent();geo.dispose();rain.material.dispose();delete scene.userData.climate}};
+  return {settings:c,step,dispose(){release();rain.removeFromParent();geo.dispose();rain.material.dispose();delete scene.userData.climate}};
 }

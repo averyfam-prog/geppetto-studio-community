@@ -31,6 +31,10 @@ test('static modules share revisions and compile offline with file diagnostics',
     put('entry.js',src);
     assert.throws(()=>projectEntry(dir,cfg),/Only static/);
   }
+  for(const source of ['import(location.hash)','require(location.hash)']){
+    put('entry.js',source);
+    assert.throws(()=>projectEntry(dir,cfg),/not be bundled/);
+  }
   linkSync(join(dir,'ui.js'),join(dir,'linked.js'));
   assert.throws(()=>projectEntry(dir,cfg),/unlinked/);
 });
