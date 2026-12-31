@@ -74,5 +74,15 @@ export function villager({seed=42,trade=trades[seed%6],coat,skin,scale=1,
     pose(height(s.x,s.z));return s;
   }
   pose(0);
-  return {group,trade,state:brain.state,step,reset(){brain.reset();phase=0;pose(0);},dispose:()=>release(group)};
+  function snapshot(){return {...brain.snapshot(),phase}}
+  function validate(s){
+    if(!Number.isFinite(s?.phase))return false;
+    const before=brain.snapshot();
+    try{brain.restore(s);return true}catch{return false}finally{brain.restore(before)}
+  }
+  function restore(s){
+    if(!validate(s))throw Error('Invalid villager state');
+    brain.restore(s);phase=s.phase;pose(0);
+  }
+  return {group,trade,state:brain.state,step,snapshot,validate,restore,reset(){brain.reset();phase=0;pose(0);},dispose:()=>release(group)};
 }

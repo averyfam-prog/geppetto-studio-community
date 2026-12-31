@@ -1,3 +1,4 @@
+import {moduleNames} from './local-js.mjs';
 import {createHash,randomBytes} from 'node:crypto';
 import {readdirSync,readFileSync,statSync,copyFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
 import {basename,resolve,join} from 'node:path';
@@ -66,7 +67,7 @@ export async function preview({folders,port=0,watch=true}){
   }
   function stamp(folder){
     let zones;
-    try{zones=[...zoneFiles(folder),...readdirSync(folder).filter(n=>/^module-[a-z0-9-]+\.json$/.test(n)).sort()];}catch{return 'missing';}
+    try{zones=[...moduleNames(JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'))),...zoneFiles(folder),...readdirSync(folder).filter(n=>/^module-[a-z0-9-]+\.json$/.test(n)).sort()];}catch{return 'missing';}
     return ['entry.js','game.json','studio.json','campaign.json','journey.json','brief.json',...zones].map(name=>{
       try{const s=statSync(join(folder,name));return name+':'+s.mtimeMs+':'+s.size;}
       catch{return 'missing';}

@@ -2,7 +2,7 @@
 export function quest(setup,{style='cinematic',village={},character={},sword=true}={}){
   const S=window.Studio;
   return S.start(ctx=>{
-    const {scene,camera,seed}=ctx;
+    const {scene,camera,seed,keyHint=k=>k.replace('Key','')}=ctx;
     const town=S.village({seed,...village});
     scene.add(town.group);
     scene.fog=town.fog;
@@ -22,7 +22,7 @@ export function quest(setup,{style='cinematic',village={},character={},sword=tru
       if(!sword&&['KeyG','KeyF'].includes(code))continue;
       const b=document.createElement('button');
       b.dataset.playerKey=code;
-      b.textContent=touch?label:label+' '+code.replace('Key','');
+      b.textContent=touch?label:label+' '+keyHint(code);
       b.style.cssText='touch-action:none;min-height:44px;background:#141524dc;border:1px solid #e0b36c;border-radius:8px;color:#ffe1a5;padding:8px;font:14px Georgia';
       buttons.append(b);
     }
@@ -78,7 +78,7 @@ export function quest(setup,{style='cinematic',village={},character={},sword=tru
       if(!paused&&!dialog)story.step?.(dt,{keys,tick,house,guard,contact:hero.melee.contact});
       hero.follow(camera,dt,{snap:restart});
       const prompt=target?.label??'';
-      const text=journal?['Journal',objective,...notes,touch?'Tap Journal to close':'J to close'].join('\n'):dialog?dialog+(touch?'\nTap Talk to continue':'\nSpace to continue'):objective+(prompt?(touch?'\nTalk  /  ':'\nSpace  /  ')+prompt:'');
+      const text=journal?['Journal',objective,...notes,touch?'Tap Journal to close':keyHint('KeyJ')+' to close'].join('\n'):dialog?dialog+(touch?'\nTap Talk to continue':'\n'+keyHint('Space')+' to continue'):objective+(prompt?(touch?'\nTalk  /  ':'\n'+keyHint('Space')+'  /  ')+prompt:'');
       if(panel.textContent!==text)panel.textContent=text;
       panel.hidden=!text;
       window.gameState={x:position.x,z:position.z,yaw:hero.group.rotation.y,house:house?.id??null,

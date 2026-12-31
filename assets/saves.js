@@ -39,14 +39,22 @@ export function saveSlots({gameId,schema=1,validate,storage}){
   return slot;
 }
 
-export function voyageSaves(identity,ports,goods,capacity,read,apply){
+export function voyageSaves(identity,ports,goods,capacity,read,apply,validateSystems,validatePeople){
   const slots=saveSlots({...identity,validate:s=>{
     if(!s||!Number.isSafeInteger(s.gold)||s.gold<0||!Number.isSafeInteger(s.visited)||s.visited<0||
        !ports.includes(s.port)||!Array.isArray(s.goods)||JSON.stringify(s.goods)!==JSON.stringify(goods)||
        !Array.isArray(s.cargo)||s.cargo.length!==goods.length||
        s.cargo.some(x=>!Number.isSafeInteger(x)||x<0)||s.cargo.reduce((a,b)=>a+b,0)>capacity)
       throw Error('Incompatible port, cargo or balance');
-    return {port:s.port,visited:s.visited,gold:s.gold,goods,cargo:s.cargo.slice()};
+    if(s.pose!=null){
+      const {mode,x,y,z,yaw,speed}=s.pose;
+      if(!['sea','port'].includes(mode)||![x,y,z,yaw,speed].every(Number.isFinite)||
+          Math.max(Math.abs(x),Math.abs(z))>1e5||Math.abs(y)>100||Math.abs(speed)>1000||
+          mode==='port'&&(Math.abs(x)>22||z< -38||z>45.6||(z>25.45&&Math.abs(x)>1.72)))
+        throw Error('Invalid saved location');
+    }
+    const systems=validateSystems?.(s.systems);
+    return {...(s.population?{population:validatePeople(s.population)}:{}),...(s.pose?{pose:structuredClone(s.pose)}:{}),port:s.port,visited:s.visited,gold:s.gold,goods,cargo:s.cargo.slice(),...(systems?{systems}:{})};
   }});
   const dialog=document.createElement('dialog');
   dialog.style.cssText='background:#102632;color:#ffeccb;border:1px solid #b98d53;border-radius:14px;font:16px system-ui;padding:1.4em;width:min(84vw,390px)';
@@ -54,7 +62,7 @@ export function voyageSaves(identity,ports,goods,capacity,read,apply){
     '<label>Profile <select><option>one</option><option>two</option><option>three</option></select></label> '+
     '<label>Slot <select><option>1</option><option>2</option><option>3</option></select></label>'+
     '<p role="status"></p><div></div><p>Import a .gppsave file</p><input type="file" accept=".gppsave">';
-  dialog.className='harbor-log';
+  dialog.className='harbor-log';dialog.dataset.studioUi='';
   dialog.setAttribute('aria-label','Harbor log');
   const style=document.createElement('style');
   style.textContent=`
@@ -75,7 +83,7 @@ export function voyageSaves(identity,ports,goods,capacity,read,apply){
   const [profile,index]=dialog.querySelectorAll('select');
   const status=dialog.querySelector('[role=status]'),file=dialog.querySelector('input');
   const selected=()=>slots(profile.value,Number(index.value));
-  const summary=s=>s.port+' / '+s.gold+' gold / '+s.cargo.reduce((a,b)=>a+b,0)+' cargo';
+  const summary=s=>(s.pose?.mode==='sea'?'At sea from ':'')+s.port+' / '+s.gold+' gold / '+s.cargo.reduce((a,b)=>a+b,0)+' cargo';
   let pending;
   function show(){
     pending=null;file.value='';confirm.hidden=true;
@@ -113,5 +121,5 @@ export function voyageSaves(identity,ports,goods,capacity,read,apply){
     }catch(e){status.textContent=e.message;}
   };
   profile.onchange=index.onchange=show;
-  return {open(){show();dialog.showModal();},active:()=>dialog.open};
+  return {dispose(){dialog.remove();style.remove()},open(){show();dialog.showModal();},active:()=>dialog.open};
 }

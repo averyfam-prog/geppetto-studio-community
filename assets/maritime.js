@@ -3,7 +3,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {random} from '../simulation.js';
 
 // Batch opaque details into one draw per finish. All coordinates are metres.
-function workshop(group){
+import {projectUV} from './materials.js';
+function workshop(group,materials,base='oak'){
   const bins=new Map();
   function part(geo,color,x,y,z,rx=0,ry=0,rz=0,lit=false){
     const g=geo.index?geo.toNonIndexed():geo;
@@ -13,8 +14,9 @@ function workshop(group){
     const rgb=new T.Color(color),a=new Float32Array(3*g.attributes.position.count);
     for(let i=0;i<a.length;i+=3)rgb.toArray(a,i);
     g.setAttribute('color',new T.BufferAttribute(a,3));
-    if(!bins.has(lit))bins.set(lit,[]);
-    bins.get(lit).push(g);
+    const kind=lit?'light':!materials?'classic':[oak,timber,0x895235].includes(color)?'oak':color===brass?'brass':base;
+    if(!bins.has(kind))bins.set(kind,[]);
+    bins.get(kind).push(g);
   }
   const box=(c,x,y,z,w,h,d,...rest)=>part(new T.BoxGeometry(w,h,d),c,x,y,z,...rest);
   function beam(c,a,b,r=.04){
@@ -24,9 +26,14 @@ function workshop(group){
     part(g,c,...a.map((v,i)=>(v+b[i])/2));
   }
   function finish(){
-    for(const [glowing,batch] of bins){
+    for(const [kind,batch] of bins){
+      const glowing=kind==='light';
       const Material=glowing?T.MeshBasicMaterial:T.MeshStandardMaterial;
-      const mesh=new T.Mesh(mergeGeometries(batch),new Material({vertexColors:true,side:T.DoubleSide}));
+      const geo=mergeGeometries(batch);
+      const textured=materials&&!glowing;
+      const mesh=new T.Mesh(textured?projectUV(geo):geo,textured?materials.get(kind,{vertexColors:true}):
+        new Material({vertexColors:true,side:T.DoubleSide}));
+      if(glowing)mesh.userData.lantern=true;
       mesh.castShadow=mesh.receiveShadow=!glowing;
       group.add(mesh);
       batch.forEach(g=>g.dispose());
@@ -40,8 +47,8 @@ const timber=0x59311e,oak=0x985835,rope=0x30232a,brass=0xd09a50;
 const glow=new T.Color(3.2,1.34,.34);
 
 // Local bow -Z, waterline y=0. Curved cross sections keep deck and rails aligned.
-export function sailingShip({flag='#933129',canvas='#efe1bf',seed=42}={}){
-  const rng=random(seed),ship=new T.Group(),{box,beam,part,finish}=workshop(ship);
+export function sailingShip({flag='#933129',canvas='#efe1bf',seed=42,materials}={}){
+  const rng=random(seed),ship=new T.Group(),{box,beam,part,finish}=workshop(ship,materials);
   const sections=[[-8,.08],[-6.3,1.56],[-4,2.16],[1,2.35],[4,2.25],[6.6,1.75]];
   const profile=[[-.22,-1.35],[-.85,-.42],[-1,.78],[-.92,1.62],[.92,1.62],[1,.78],[.85,-.42],[.22,-1.35]];
   const faces=[];
@@ -84,7 +91,8 @@ export function sailingShip({flag='#933129',canvas='#efe1bf',seed=42}={}){
   }
   beam(oak,[0,1.5,-6],[0,3.55,-10.8],.115);
   const sails=new T.Group();ship.add(sails);
-  const cloth=new T.MeshStandardMaterial({color:canvas,side:T.DoubleSide,roughness:1});
+  const cloth=materials?materials.get("sailcloth").clone():new T.MeshStandardMaterial({color:canvas,side:T.DoubleSide,roughness:1});
+  if(materials)cloth.color.set(canvas);
   for(const [z,h,w] of [[-4.6,11,6.6],[0,13.5,8.2],[4.1,9.6,5]]){
     beam(timber,[0,1.6,z],[0,h,z],.128);
     for(const side of [-1,1])for(let i=-1;i<=1;i++)
@@ -106,19 +114,60 @@ export function sailingShip({flag='#933129',canvas='#efe1bf',seed=42}={}){
       g.computeVertexNormals();
       const sail=new T.Mesh(g,cloth);sail.position.set(0,y-drop/2,z-.13);sails.add(sail);
     }
-    box(flag,0,h-.37,z+1,.065,.73,2.12,.09,0,0);
+    if(materials){
+      const pennant=new T.Mesh(new T.PlaneGeometry(2.12,.73,10,2),new T.MeshStandardMaterial({color:flag,side:T.DoubleSide}));
+      pennant.position.set(0,h-.37,z+1);pennant.rotation.y=-Math.PI/2;
+      pennant.userData.pennant=true;sails.add(pennant);
+    }else box(flag,0,h-.37,z+1,.065,.73,2.12,.09,0,0);
     for(let i=0;i<4;i++)box(oak,rng()-.5,1.84,z+rng(),.39,.43,.44);
   }
   for(const [a,b] of [[-10.8,-4.6],[-4.6,0],[0,4.1],[4.1,6.5]])
     beam(rope,[0,a===-10.8?3.55:a===0?13:10,a],[0,b===0?13:b===6.5?2.3:9.5,b],.025);
+  if(materials){
+    const cloths=sails.children.map(m=>[m,m.geometry.attributes.position.array.slice()]);
+    ship.userData.wind=(tick,wind)=>{
+      for(const [m,rest] of cloths){
+        const p=m.geometry.attributes.position,uv=m.geometry.attributes.uv;
+        for(let i=0;i<p.count;i++){
+          const u=uv.getX(i),v=uv.getY(i);
+          const motion=m.userData.pennant?u*.38*Math.sin(9*u-tick*.15):Math.sin(v*Math.PI)*.22*Math.sin(6*u+tick*.07);
+          p.setZ(i,rest[i*3+2]+wind*motion);
+        }
+        p.needsUpdate=true;
+      }
+    };
+  }
   ship.userData.sails=open=>{sails.visible=!!open;};
   return finish();
 }
 
 // A quay with a navigable central lane and layered distant architecture.
-export function harbor({seed=42,roof=0x814533}={}){
-  const rng=random(seed),root=new T.Group(),{box,part,beam,finish}=workshop(root);
+export function harbor({seed=42,roof=0x814533,materials,distant=false}={}){
+  const rng=random(seed),root=new T.Group(),{box,part,beam,finish}=workshop(root,materials,'masonry');
   const stone=0x827773;
+  if(distant){
+    box(stone,0,-3,-8,60,6,68);
+    box(oak,0,-.25,36,4,.5,21);
+    for(const side of [-1,1]){
+      for(let i=0;i<6;i++)
+        part(new T.DodecahedronGeometry(1).scale(30,13+rng()*27,31),0x435360,side*(53+i*14),-7,-rng()*90);
+      for(let i=0;i<4;i++){
+        const z=14-14*i;
+        box(0xc6a687,side*11,3,z,9,6,10);
+        part(new T.ConeGeometry(7,4,4),roof,side*11,8,z,0,Math.PI/4);
+      }
+    }
+    for(let i=0;i<7;i++){
+      box(0x625958,0,i*3.5-16,-48-i*8,98,38,10);
+      for(let j=-4;j<=4;j++){
+        const h=5+rng()*4;
+        box(0xb69b84,j*10,3+i*3.5+h/2,-48-i*8,9,h,8);
+        part(new T.ConeGeometry(6,3,4),roof,j*10,3+i*3.5+h,-48-i*8,0,Math.PI/4);
+      }
+    }
+    for(let j=-2;j<=2;j++)box(stone,j*10,32,-101,10,j%2?18:10,10);
+    return finish();
+  }
   box(stone,0,-3,-8,58,5.96,68);
   for(let i=-14;i<=14;i++){
     box(0xa79b87,i*2,-.24,25.95,1.98,.51,.72);

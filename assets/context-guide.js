@@ -28,6 +28,21 @@ export function passages(file,text){
 }
 
 const topics=[
+  ['salvo wreck wrecks','Use battle.salvo'],
+  ['swordtrail ribbon','Studio.swordTrail('],
+  ['harborcrew fisher','Studio.harborCrew('],
+  ['landmarks nautical','Chart landmarks and routes'],
+  ['persistence hydrate','Use parts.entity('],
+  ['overrides','Project action overrides'],
+  ['soundscape ducking','Call Assets.sound.mood('],
+  ['remap shortcut aliases keyhint','The left side is the existing code'],
+  ['feedback cues shotview','Studio.feedback({','Studio.shotView('],
+  ['climate scattering twilight alpine-dawn','Inland presets include'],
+  ['duelist parry','Studio.duelist({'],
+  ['broadside naval navalcombat','Studio.navalCombat({'],
+  ['scenery props palm','Run init DIR props'],
+  ['journal dialogue inventory','Studio.journal(parts','Select the first matching line'],
+  ['resident wildlife flock','Studio.resident(parts'],
     ['scenario harness assertions assert replayable','Use studio_scenario','A step can'],
     ['journey lanterns duel blossom cavern','Journey supports','Each switch','Choose a hero'],
   ['puzzle puzzles quest adventure checkpoint checkpoints retry','The Bridge Keeper','const onPlate =','For a pressure plate','For a fire rescue','For ordered seals'],
@@ -48,7 +63,7 @@ const topics=[
   ['sword blade slash grip','For a biped supply',"action:{name:'sword'",'bladeTip is a Three'],
   ['doorway doorways doors','For third-person village exploration','playerOptions(),character','v.move(p,dx,dz'],
   ['joystick steering arrows', "stick:'strafe'", 'const player = Studio.player('],
-  ['first mouse remap bindings','Use the player preset for first-person','Pass onActivate','const options = {controls:{preset:\'player\',pointerLock:true'],
+  ['first mouse bindings','Use the player preset for first-person','Pass onActivate','const options = {controls:{preset:\'player\',pointerLock:true'],
   ['player third','const player = Studio.player(', 'Player axes range', "preset:'player'"],
   ['character characters rig rigs animation biped bipeds','Studio.character({skeleton','local velocities in metres',"skeleton:'biped'"],
   ['quadruped quadrupeds animal animals gallop trot fox wolf dog cat horse',"skeleton:'quadruped', style:",'Pick Body','local velocities in metres'],
@@ -117,12 +132,12 @@ export function guide(args){
     if(aliases.split(' ').some(a=>words.includes(a)))
       refs.forEach((ref,i)=>anchors.set(ref,30-i*6));
   }
-  const all=['VILLAGE.md','ENVIRONMENT.md','WORLDS.md','WATER.md','DRIVE.md','AUDIO.md','CHARACTERS.md','JOURNEY.md','TESTING.md'].flatMap(file=>
+  const all=['VILLAGE.md','ENVIRONMENT.md','WORLDS.md','WATER.md','DRIVE.md','AUDIO.md','CHARACTERS.md','JOURNEY.md','TESTING.md',...(words.some(w=>['remap','aliases','keyhint','shortcut','action','actions','meter','tutorial','bindings','controls','ui'].includes(w))?['CONTROLS.md']:[])].flatMap(file=>
     passages(file,readFileSync(new URL(file,import.meta.url),'utf8')));
   for(const p of all){
     const body=terms(p.body), heading=terms(p.heading);
     const methods=new Set(Array.from(p.body.matchAll(/\.(\w+)\(/g),m=>m[1].toLowerCase()));
-    p.score=words.reduce((n,w)=>n+(methods.has(w)&&!(hazard&&w==='fire')&&!['start','update','make'].includes(w)?60:body.has(w)?4:heading.has(w)?1:0),0);
+    p.score=words.reduce((n,w)=>n+(methods.has(w)&&!(hazard&&w==='fire')&&!['start','update','make','remap'].includes(w)?60:body.has(w)?4:heading.has(w)?1:0),0);
     for(const [fragment,weight] of anchors)if(p.body.includes(fragment))p.score+=weight;
   }
   const threshold=Math.max(1,Math.max(...all.map(p=>p.score))*0.2);

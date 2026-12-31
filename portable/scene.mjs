@@ -56,7 +56,7 @@ export function analyze(scene,camera,cfg,villages=[]){
   const counts={meshes:0,inFrustum:0,instances:0,triangles:0,lights:0};
   const coverage={solids:0,grounded:0,focus:0,paths:0,doors:0,plots:0};
   const targets=new Map();
-  const issues=[],names=new Map(),boxes=new Map(),solids=[],grounds=[];
+  const focal=[],issues=[],names=new Map(),boxes=new Map(),solids=[],grounds=[];
   const warn=(code,id,detail={})=>issues.push({code,id,...detail});
   let needsLight=false;
   function visit(n,parentVisible,path){
@@ -160,6 +160,12 @@ export function analyze(scene,camera,cfg,villages=[]){
     targets.set(id,target);
     if(spec.focus){
       coverage.focus++;
+      const screen=center.clone().project(camera),size=box.getSize(new Vector3());
+      const top=center.clone();top.y+=size.y/2;
+      const height=Math.abs(top.project(camera).y-screen.y);
+      target.screen=[round((1+screen.x)/2),round((1-screen.y)/2)];
+      target.heightFraction=round(height);
+      focal.push({id,center,box});
       if(!frustum.intersectsBox(box))warn('outsideFrame',id);
       else if(frustum.planes.some(p=>p.distanceToPoint(new Vector3(
         p.normal.x>0?box.min.x:box.max.x,p.normal.y>0?box.min.y:box.max.y,p.normal.z>0?box.min.z:box.max.z))<0))
@@ -182,6 +188,21 @@ export function analyze(scene,camera,cfg,villages=[]){
       }
     }
   }
+  const visibility=[];
+  for(const {id,center,box} of focal){
+    const target=targets.get(id);
+    if(!target.framed)continue;
+    if(target.heightFraction<.025)visibility.push({id,code:'tiny-focus',fraction:target.heightFraction});
+    const ray=new Raycaster(eye,center.clone().sub(eye).normalize()).ray;
+    const front=ray.intersectBox(box,new Vector3());
+    for(const s of solids){
+      if(s.id===id||s.box.containsPoint(eye))continue;
+      const hit=ray.intersectBox(s.box,new Vector3());
+      if(front&&hit&&hit.distanceTo(eye)<front.distanceTo(eye)){
+        visibility.push({id,code:'possible-occlusion',by:s.id});break;
+      }
+    }
+  }
   coverage.solids=solids.length;
   for(let i=0;i<solids.length;i++){
     const {id,box}=solids[i];
@@ -201,5 +222,5 @@ export function analyze(scene,camera,cfg,villages=[]){
     const max=cfg.budgets[key];
     if(max!==undefined&&counts[key]>max)warn('overBudget',key,{actual:counts[key],max});
   }
-  return {counts,coverage,issues,targets:Object.fromEntries(targets)};
+  return {counts,coverage,issues,visibility,targets:Object.fromEntries(targets)};
 }

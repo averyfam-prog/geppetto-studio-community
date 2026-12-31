@@ -1,4 +1,4 @@
-# Geppetto Studio v0.61.0
+# Geppetto Studio v0.70.0
 
 Games automatically try WebGPU and then WebGL 2. Both paths run offline with the same controls and simulation. WebGL 2 keeps lighting, animated water and shadows but skips expensive screen effects. Use built-in materials for portability. Custom WGSL-only effects still require WebGPU. Older exports keep the player they shipped with. To update, rebuild and test a copy of the project with this version.
 
@@ -409,3 +409,13 @@ For larger projects, keep the brief and a small handoff in DIR/focus.json. See [
 In a separate trusted LAN shelf use the current hosting/server.mjs and hosting/library.html. Set catalog.json httpsPort and httpPort if the defaults 8443 and 8090 are occupied. If using a local issuing CA, place its public certificate only in private/ca.pem. Keep signing keys off the shelf. Visit the HTTP library for setup instructions. Check the fingerprint independently with the host operator before trusting any certificate.
 
 After authorization run publish-lan PROJECT LIBRARY and verify-lan LIBRARY ID using the returned snapshot ID. A local publish is not proof of a remote update. Verification checks each HTTPS preview file, including every campaign zone and the offline ZIP. Share the preview link for the latest revision or a specific retained snapshot for review. Preview does not update the separate games catalog. Keep the last working build until verification succeeds.
+
+## Upgrading a custom project
+
+Keep the original project, kit, save data and offline ZIP together. Make a separate copy for a newer Studio version. Check studio.json for the project version, template, mode, assets and game identity. The old launcher remains the safest way to reopen a pinned original. In a copy, review the changes and update the toolkit version deliberately. Preserve the game ID and save schema only for compatible state. Export saves before experimenting. For incompatible state choose a new save schema and test a restore on the old copy.
+
+- Existing single entries can stay single. For local modules see assets/WORLDS.md. Keep modules next to entry.js and list them explicitly. A built ZIP contains the playable output, not the editable source project.
+- Use capabilities before choosing a starting point. Voyage and race support a setup callback. Their mount helpers can be returned inside an existing start callback. Standalone starters already own the loop.
+- Merge keyboard overrides under defaults.keys in studio.json. Review custom prompt strings and the controls metadata after remapping. The details and accessible UI examples are in assets/CONTROLS.md.
+- To compare finishes, create separate harborlab and props studies. Keep a known seed and camera. To opt in to continuous travel, first try layout:true in a two-port Voyage copy. Existing travel coordinates and thresholds may differ.
+- Validate, preview and play the same short scenario before and after the change. Include a retry, a save round trip where supported, muted play and an offline export. Keep the original until those checks and the author's review are complete.

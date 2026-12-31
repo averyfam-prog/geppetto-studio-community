@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harbor comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1820;color:#f8f2de;font:16px/1.5 system-ui}main{max-width:1600px;margin:auto;padding:3vw}
+h1{font:normal clamp(28px,4vw,54px) Georgia;margin:0 0 .3em;color:#fdd297}
+header,section{display:flex;flex-wrap:wrap;gap:1em}label{display:grid;gap:.35em}select,textarea{font:inherit;background:#142c38;color:inherit;padding:.5em;border:1px solid #66818c;border-radius:6px}
+figure{flex:1 1 410px;margin:1.5em 0 .6em}img{width:100%;display:block}figcaption{padding:.5em 0;color:#fdd297}
+p{max-width:70ch;color:#bcced4}textarea{width:100%;min-height:7em}a{color:#ffc684}
+</style><main>
+<h1>Harbor comparison</h1>
+<p>Seed 42 &middot; Tick 60 &middot; Select a camera, then compare the same scene on one renderer. Open either image at full size for a closer look.</p>
+<header>
+<label>View<select id="view"><option>breakwater</option><option>deck</option><option>market</option><option>island</option></select></label>
+<label>Renderer<select id="backend"><option value="gpu">WebGPU</option><option value="gl">WebGL2</option></select></label>
+<label>Left<select id="left"><option>original</option><option>light</option><option>rich</option></select></label>
+<label>Right<select id="right"><option>rich</option><option>light</option><option>original</option></select></label>
+</header>
+<section><figure><a><img alt=""></a><figcaption></figcaption></figure><figure><a><img alt=""></a><figcaption></figcaption></figure></section>
+<label>Review notes<textarea placeholder="What catches your eye first? Check the route, materials, light, and whether you can read the scene at a distance."></textarea></label>
+<p>Notes stay in this tab. <a id="save" download="harbor-review.txt">Save a local copy</a></p>
+</main>
+<script>
+const get=id=>document.getElementById(id).value;
+const save=document.getElementById('save');
+function refresh(){
+  document.querySelectorAll('figure').forEach((figure,i)=>{
+    const name=[get('backend'),get(i?'right':'left'),get('view')].join('-');
+    const img=figure.querySelector('img');
+    img.src=figure.firstElementChild.href=name+'.jpg';
+    img.alt=figure.lastElementChild.textContent=name.split('-').join(' \u00b7 ');
+  });
+  save.href='data:text/plain;charset=utf-8,'+encodeURIComponent(['Seed 42, tick 60',get('backend'),get('view'),get('left')+' / '+get('right'),document.querySelector('textarea').value].join('\n'));
+}
+document.querySelectorAll('select').forEach(el=>el.onchange=refresh);
+document.querySelector('textarea').oninput=refresh;refresh();
+</script></html>

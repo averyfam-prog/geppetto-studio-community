@@ -34,6 +34,7 @@ export function story(spec){
   validateStory(spec);
   const {steps,title='Wayfarer',ending='Journey complete',village,style}=spec;
   return quest(api=>{
+    const hint=api.keyHint??(k=>k.replace('Key',''));
     const {town,scene,hero,position,site,goal,say,note}=api;
     const inventory=new Set();
     let index=0;
@@ -82,11 +83,11 @@ export function story(spec){
         light.material.color.setHex(on?0xffcc55:0x485266);
       }));
       const e=entries[index];
-      if(!e){goal(ending+'  /  R to restart');return;}
+      if(!e){goal(ending+'  /  '+hint('KeyR')+' to restart');return;}
       const {s,puzzle}=e;
       const tip=s.kind==='lights'?'Light every lamp. Switches flip neighbors.':
         s.kind==='order'?'Order '+s.order.join(' - ')+'   ('+puzzle.progress+' correct)':
-        s.kind==='duel'?'Face the guard. Hold G, then counter with F.':'Follow the gold light.';
+        s.kind==='duel'?'Face the guard. Hold '+hint('KeyG')+', then counter with '+hint('KeyF')+'.':'Follow the gold light.';
       goal(title+'   '+(index+1)+'/'+steps.length+'\n'+s.name+'\n'+tip);
     }
     function reset(){
@@ -106,7 +107,7 @@ export function story(spec){
       rig.step(dt,{action:{name:'sword',ready:f.phase==='windup',progress:f.phase==='recover'?Math.min(1,(.88-f.remaining)*3):0}});
       if(f.phase==='won')advance(e.s);
       else if(f.phase==='lost'){fight.reset();say('Face your opponent and guard through the strike. Try again.');}
-      else if(f.phase!=='ready')goal(e.s.name+'   '+f.hp+'   /   Health '+f.health+'\n'+(f.open?'Counter! F':f.phase==='windup'?'Guard! G':'Recover'));
+      else if(f.phase!=='ready')goal(e.s.name+'   '+f.hp+'   /   Health '+f.health+'\n'+(f.open?'Counter! '+hint('KeyF'):f.phase==='windup'?'Guard! '+hint('KeyG'):'Recover'));
       else refresh();
     },state(){
       const e=entries[index];

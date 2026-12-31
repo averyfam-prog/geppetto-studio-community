@@ -116,3 +116,38 @@ For a fresh browser load of a packed player use `python -B assets/route.py <fold
 The Studio test interpreter includes websockets and Pillow. Use preflight.browser and its connection arguments. For a page connection pass max_size=16000000 to websockets.sync.client.connect because a PNG capture can exceed 1 MiB. Use a receive timeout on every call. If opening the control websocket yourself, DevToolsActivePort gives the port on the first line and the browser path on the second. Avoid persistent HTTP servers.
 
 For long-run memory checks, pack assets/examples/traverse.js with the world command and run `python -B assets/stream_probe.py <folder> --tiles 360`. Use the Studio Python interpreter. This accelerated test runs separate from `assets/route.py` real-time timing. Dispose every retired mesh even when sharing its material. Geometry disposal alone can retain the object in the WebGPU renderer.
+
+## Combining JavaScript world components
+
+Run `capabilities pirate trading duel HUD naval` or ask studio_capabilities before rebuilding a feature. Studio.exchange supplies prices, cargo and gold. Studio.encounter supplies the duel state machine. Studio.hud displays status bars. These work inside Studio.start. Studio.quest and Studio.voyage start their own loops. A missing search result means coverage is unknown.
+
+For a JavaScript world, list sibling files in studio.json with `"modules":["world.js","ui.js"]`. Use static relative imports with extensions, for example `import {mount} from './world.js'` in entry.js. Use 1 to 64 lowercase filenames starting with a letter, with digits, underscores or hyphens. The combined limit including entry.js is 2 MiB. Linked files, npm packages and outside imports are unsupported. Use `focus DIR --file=world.js --lines=1-4` or studio_focus with file and lines. Preview watches listed files. Keep the original sources alongside the playable export.
+
+## Journal, conditions, factions and residents
+
+Use the parts supplied by Voyage setup, or create Studio.systems(seed) and call parts.step(dt,input,tick). Register one journal per distinct id. Plain data in parts.snapshot() travels with a compatible save. Use a distinct save schema for changed requirements.
+
+    const book=Studio.journal(parts,{nodes:{inn:[
+      {when:{needs:{key:1}},text:'The vault is east.'},
+      {text:'Take the chart?',choices:[{label:'Accept',items:{key:1},once:'chart',note:'Found the key'}]}
+    ]},rules:{rescued:{once:'rescue',standing:{crew:1},flags:{safe:true},objectives:{rescue:'done'}}}})
+    const panel=book.bind(actions,Studio.ui(actions))
+    panel.talk('inn')
+
+Select the first matching line with book.read(name). Use book.choose(name,index) or the bound UI. Named actions must be registered in the same order for replay. Positive and negative item changes are atomic. Use book.apply({ending:'Home'}) for an ending or parts.emit('rescued') to trigger the rule. Studio.interactions() registers labelled sites with add(id,{x,z,radius,activate}) and activates the nearest enabled site.
+
+Studio.resident(parts,'worker',{routine:'patrol',route:[{x:3,z:8},{x:4,z:2}]}) returns a handle. Use state.x, state.z and state.yaw for the visible rig. Use move for collision and watch for player coordinates. Pass hostile to switch between pursuit and attack. Routines include idle, wander, follow, flee, guard, investigate (set state.goal), trade and return. Use interval up to 30 for distant residents. Studio.wildlife({kind:'seabirds',count:12,height:8}) provides group, update(tick) and dispose. Fish, insects and rabbits use lowercase names and explicit heights.
+
+## Persistent gameplay
+
+Use parts.entity('hull',{hp:8},{bind:state=>bar.value=state.hp}) to reserve a stable ID and refresh a view after restore. Supply validate for project-specific limits. Put only JSON values in state. For a component implementing snapshot, restore, validate and reset use parts.track('guard',guard). All tracked components hydrate before restored callbacks run. An incompatible component version is rejected. Keep IDs and versions stable for compatible saves and bump saveSchemaVersion for incompatible changes.
+
+Add quest to a Voyage game.json to enable Talk, Journal and Inventory. Each node holds ordered variants. The first matching condition wins. Give each choice a distinct label. Conditions accept needs, standing, flags and objectives. Effects update items, standing, flags, objectives, note and ending. The once field is a unique reward identifier. Use next to continue at another node. A buy, sell or dock event can trigger a rule. JavaScript projects can also call story.apply or parts.emit from setup and systems.
+
+~~~json
+{"start":"inn","nodes":{"inn":[{"when":{"flags":{"found":true}},"text":"Follow the beacon."},{"text":"Search the quay?","choices":[{"label":"Search","items":{"key":1},"once":"key","flags":{"found":true},"objectives":{"chart":"open"}}]}]},"rules":{"dock":{"when":{"needs":{"key":1}},"once":"arrival","note":"Reached the next quay"}}}
+~~~
+
+Studio.harborCrew(parts,{id:'bay',port:'Bay',alarm:input=>false,bind:(role,state)=>{}}) coordinates a fisher, worker, merchant and guard. Supply a unique lowercase id per crew. Use bind to move each local mesh to state.x and state.z with rotation.y equal to negative state.yaw. Roles exchange catch and delivery events. An alarm pauses deliveries and calls the guard. Off-screen port shifts pause. Movement uses local metres with Y up.
+
+Scenery additions include battery, coastal-fort, lighthouse and rowboat. The latter two animate on update. Add the batch to a local parent. Its sockets map stores named attachment positions in that parent space. The props starter previews every Studio.propKinds entry with variation, material and cost controls.

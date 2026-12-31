@@ -1,3 +1,5 @@
+import {reviewFrame} from './quality.mjs';
+import {auditUI} from './ui-audit.mjs';
 import {readFileSync,lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {buildSync} from 'esbuild';
@@ -14,6 +16,8 @@ export const flags={
 const label=z.string().trim().min(1).max(72);
 const point=z.tuple([z.number().min(-1e6).max(1e6),z.number().min(-1e6).max(1e6)]);
 const config=z.strictObject({
+  maxSubmitMs:z.number().positive().optional(),
+  exceptions:z.array(z.strictObject({code:label,id:label.optional(),reason:label})).max(40).default([]),
   ...flags,groundY:z.number().optional(),terrain:label.optional(),
   groundTolerance:z.number().nonnegative().default(.1),
   overlapTolerance:z.number().nonnegative().default(.05),
@@ -28,6 +32,7 @@ export function settings(input={},overrides={}){
   const result=config.safeParse(input);
   if(!result.success)throw Error('inspection.json: '+result.error.issues.slice(0,3).map(i=>i.path.join('.')+' '+i.message).join(', '));
   const cfg={ticks:60,limit:8,timing:false,...result.data,...z.strictObject(flags).parse(overrides)};
+  if(cfg.maxSubmitMs)cfg.timing=true;
   if(cfg.groundY!==undefined&&cfg.terrain)throw Error('Choose groundY or terrain.');
   if(new Set(cfg.objects.map(o=>o.name)).size!==cfg.objects.length)throw Error('Use unique inspection object names.');
   if(new Set(cfg.paths.map(o=>o.id)).size!==cfg.paths.length)throw Error('Use unique path IDs.');
@@ -130,7 +135,8 @@ export async function inspectProject(folder,overrides={}){
     })]);
     errors.push(...await page.evaluate(()=>window.report.errors.map(e=>e.message)));
     if(errors.length)throw Error('Scene errors: '+errors.join(' ').slice(0,400));
+    report.quality=await reviewFrame(app,await page.screenshot(),report,undefined,cfg);
     if(cfg.timing)report.timing.elapsedMs=Math.round(performance.now()-started);
-    return {version,ticks:cfg.ticks,...summarize(report,cfg.limit)};
+    return {version,ticks:cfg.ticks,...summarize(report,cfg.limit),ui:await page.evaluate(auditUI)};
   }finally{clearTimeout(timeout);server.close();await app?.close();}
 }

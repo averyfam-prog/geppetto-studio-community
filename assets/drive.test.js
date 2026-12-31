@@ -156,3 +156,16 @@ test('dust and skids have bounded storage and restart cleanly',()=>{
     c.reset();assert.ok(batches.every(m=>m.count===0));c.dispose();
   }
 });
+
+import {raceSignals} from './drive/race.js';
+test('race feedback follows actual events once and releases its motor on restart',()=>{
+  const events=[],loops=[],v={speed:12,side:4,impact:4};
+  const signals=raceSignals({sound:{loop:(id,n)=>loops.push(n)},emit:type=>events.push(type)});
+  signals.update(v,1,null,0);signals.update(v,1,null,1);
+  signals.update(v,2,'victory',2);signals.update(v,2,'victory',3);
+  assert.deepEqual(events,['checkpoint','skid','impact','checkpoint','victory']);
+  assert.equal(loops.at(-1),0);
+  signals.reset();signals.update(v,1,null,0);
+  assert.equal(events.length,8);assert(loops.at(-1)>0);
+  signals.reset();assert.equal(loops.at(-1),0);
+});

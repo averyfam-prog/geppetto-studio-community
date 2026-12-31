@@ -26,7 +26,7 @@ export function playerInput(keys){
     activate:keys.has('KeyF'),grab:keys.has('KeyG'),drop:keys.has('KeyX')};
 }
 
-export function playerControls({touch=true,stick='turn',arrows=false,bindings={},
+export function playerControls({touch=true,stick='turn',stickSprint=true,arrows=false,bindings={},
   buttons=['jump','crouch','activate','grab','drop'],look=true,pointerLock=false,
   sensitivity=.003,touchSensitivity=.006,invertY=false}={}){
   if(!bindings||typeof bindings!=='object'||Array.isArray(bindings))throw Error('Invalid player bindings');
@@ -74,14 +74,14 @@ export function playerControls({touch=true,stick='turn',arrows=false,bindings={}
       }
       if(stick==='strafe'){
         if(Math.abs(p.dx)>.32)out.add(p.dx>0?'KeyD':'KeyA');
-        if(Math.hypot(p.dx,p.dy)>.84)out.add('ShiftLeft');
+        if(stickSprint&&Math.hypot(p.dx,p.dy)>.84)out.add('ShiftLeft');
       }else{
         const x=Math.abs(p.dx);
         if(x>.20){
           out.add(p.dx>0?'KeyE':'KeyQ');
           strength=Math.max(1,Math.min(100,Math.round((x-.20)*125)));
         }
-        if(Math.abs(p.dy)>.84)out.add('ShiftLeft');
+        if(stickSprint&&Math.abs(p.dy)>.84)out.add('ShiftLeft');
       }
       if(Math.abs(p.dy)>.32)out.add(p.dy>0?'KeyS':'KeyW');
     }

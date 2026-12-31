@@ -84,3 +84,29 @@ Use `init DIR TEMPLATE --description` for voyage, story, race or skirmish. Edit 
 For a new trading game use `init DIR voyage --description`. Edit game.json to choose ports, cargo, goals and weather. Use `brief voyage` and `compose NEW_DIR FILE.json` only for custom JavaScript. That path omits the visual editor and built-in voyage saves.
 
 Use studio_brief and studio_compile only for the JavaScript workflow. Preserve gameplay defaults and change one step at a time. Run balance DIR 42 for trusted skirmish projects. Keep scenario checks for narrative goals and replay failure cases.
+
+## Combining JavaScript world components
+
+Run `capabilities pirate trading duel HUD naval` or ask studio_capabilities before rebuilding a feature. Studio.exchange supplies prices, cargo and gold. Studio.encounter supplies the duel state machine. Studio.hud displays status bars. These work inside Studio.start. Studio.quest and Studio.voyage start their own loops. A missing search result means coverage is unknown.
+
+For a JavaScript world, list sibling files in studio.json with `"modules":["world.js","ui.js"]`. Use static relative imports with extensions, for example `import {mount} from './world.js'` in entry.js. Use 1 to 64 lowercase filenames starting with a letter, with digits, underscores or hyphens. The combined limit including entry.js is 2 MiB. Linked files, npm packages and outside imports are unsupported. Use `focus DIR --file=world.js --lines=1-4` or studio_focus with file and lines. Preview watches listed files. Keep the original sources alongside the playable export.
+
+## Extending a world safely
+
+Give a small model the relevant contract and one editable callback at a time. Retrieve only guides for the requested genre. Use validate DIR and a short browser scenario before asking for more code. Verify the proposed success path with actual positions, reach, time and key codes.
+
+- Studio.start(({scene,camera,actions,seed,random})=>{ ... }) receives the existing scene and camera. Return the tick function after setup. Use Studio.THREE.Mesh and the listed constructors. Studio.ui(actions) creates an optional overlay.
+- Studio.voyage owns the loop. Add setup({parts,actions,ledger,ui,ship,scene}) in its options. The voyage HUD differs from Studio.ui. Keep the handle returned by parts.use(id,{initial,step(api,dt,input,tick){...}}). Read api.state and input.keys, input.state. Persist JSON state only.
+- Voyage handles Space, Enter, F, T, M and R before custom systems run. Read input.state.mode and port after a transition. Choose separate bindings for additions. Keep ledger.gold read-only. Use layout:true for continuous travel. Review assets/WATER.md for combat, climates and docking. See assets/WORLDS.md for journal, residents and wildlife.
+
+### Changing controls
+
+For a project-wide keyboard change, merge `"defaults":{"keys":{"KeyF":["KeyH"],"Space":["Enter","KeyP"]}}` into studio.json. Keep other defaults intact. Keys on the left are the original keyboard codes. Values are physical alternatives. A replacement removes the previous physical shortcut unless you list it. A physical key can only belong to one replacement. Check the destination key was free or explicitly swap both. Rebuild and test key-down and release, touch, help, pause and replay. Keep controls metadata and authored tutorial text in sync.
+
+Use the `keyHint('KeyF')` function supplied in the Studio.start callback to show the effective shortcut. Use actions.define for new buttons. Keep simulation logic on logical codes. Never test the physical aliases again after the preset has mapped them. The project map applies to Studio.start keyboard state before preset bindings. It leaves touch, controller and previously recorded logical inputs alone. Direct DOM key listeners bypass the map.
+
+### Composing a world
+
+- Call Studio.voyage(options) alone or return Studio.mountVoyage(ctx,options) from a single Studio.start callback. For a trading game keep Voyage and add setup({parts,ledger,hero,ship}) for new systems. Read assets/WATER.md and assets/WORLDS.md. Register fights with parts.track and damage state with parts.entity.
+- Use ctx.actions.define for semantic actions. Edit defaults.actions in studio.json for keyboard, controller, label or touch overrides. Use defaults.keys for preset aliases. See assets/CONTROLS.md.
+- For wildlife use seabirds, fish, insects or rabbits. Run capabilities and assets context for the requested mechanic before writing a new helper. Verify the exported game through restart, load and retry.

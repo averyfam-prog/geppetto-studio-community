@@ -1,7 +1,9 @@
+import {capabilities} from './capabilities.mjs';
 import {gameSchema,describe,gameTemplates} from './description.mjs';
 import {brief,compile} from './compose.mjs';
 import {start,lookup,plan,changes,validate,review} from './author.mjs';
 import {specialists,specialist,teamSetup,roleSchema,teamSchema} from './specialists.mjs';
+import {projectSources} from './local-js.mjs';
 import {focus} from './focus.mjs';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -67,6 +69,7 @@ export async function serve(project,inspect=false,canPlan=false,canEdit=false){
   },a=>gameSchema(a.template,a.field));
   tool('studio_brief','Get a short JSON example for one game type.',{template:z.enum(gameTemplates)},a=>brief(a.template));
   tool('studio_compile','Validate a short JSON string and return the generated entry.js without writing files.',{json:z.string().max(65536)},a=>compile(JSON.parse(a.json)));
+  tool('studio_capabilities','Find available, partial and custom world features with public names and limits.',{query:query.query.optional()},a=>capabilities(a.query));
   tool('studio_recipe','Get a tested gameplay function, dependencies and examples. Omit query for the list.',{query:query.query.optional()},a=>lookup('recipes',a.query));
   tool('studio_api','Look up an exact Studio API card or guide passage.',query,a=>lookup('api',a.query));
   tool('studio_info','Show toolkit release, starter names and CLI commands.',{},()=>({
@@ -113,15 +116,19 @@ export async function serve(project,inspect=false,canPlan=false,canEdit=false){
       return journeyCommand(zone?'zone':'check',folder,zone);
     });
     tool('studio_focus','Read a project handoff and optionally one source range plus a short guide excerpt.',{
-      ...help,query:query.query.optional(),lines:z.string().regex(/^\d+-\d+$/).optional()
+      ...help,query:query.query.optional(),file:z.string().max(66).optional(),lines:z.string().regex(/^\d+-\d+$/).optional()
     },a=>{
       checkProject();
       plan(folder);
       const args=a.query?options(a):[];
+      if(a.file)args.push('--file='+a.file);
       if(!a.lines)return focus(folder,...args);
       const [from,to]=a.lines.split('-').map(Number);
-      const source=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8')).source==='game.json'?'game.json':'entry.js';
-      const lines=readFileSync(join(folder,source),'utf8').replace(/^\uFEFF/,'').split(/\r?\n/);
+      const config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
+      const source=a.file||(config.source==='game.json'?'game.json':'entry.js');
+      const files=config.modules===undefined?null:projectSources(folder,config);
+      if(a.file&&(!files||!Object.hasOwn(files,source)))throw Error('Unknown project module');
+      const lines=(files?files[source]:readFileSync(join(folder,source),'utf8')).replace(/^\uFEFF/,'').split(/\r?\n/);
       if(from<1||from>lines.length||to<from)throw Error(source+' has '+lines.length+' lines. Request a range starting within 1-'+lines.length);
       let end=from-1,size=0;
       while(end<Math.min(to,lines.length)&&size+lines[end].length<=2400){

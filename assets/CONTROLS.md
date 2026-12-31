@@ -44,6 +44,8 @@ Turn is the maximum heading change in radians per second, bank is radians, climb
 
 ## Boat
 
+Use the boat preset to steer a boat with the keyboard or touch stick. The boat controller supplies inputs. The boat simulation owns speed and heading.
+
 To navigate a boat, ship or other vessel, match steering to speed. Check turns close to shore and reverse away from a dock.
 
 Use a navigation heading measured rightward from -Z. Keep the model bow pointing along local -Z. A Three.js mesh turns in the opposite angular convention, so use meshYaw only when orienting it. For a +Z bow add π to meshYaw. Use the same direction for motion, the wake and the camera.
@@ -69,3 +71,34 @@ For independent walking actors see [Studio.npc](ENVIRONMENT.md). For an NPC or i
 ## Verify
 
 Run `node --test assets/controls.test.js`. Then test the packed game with real inputs. Compare a short tap, a held turn and a reversal. Check the nose, wake and camera relative to travel. Check manual altitude above a terrain floor, restart, independent brake, a complete route and touch release. Repeat with each supported binding. Record custom choices in the handoff.
+
+## Semantic actions and modal choices
+
+In a JavaScript world, register once at setup. Triggered action IDs are recorded in the existing tick trace. Keyboard and standard gamepad buttons trigger on a rising edge. Remap with actions.remap('fire',{keyboard:'KeyF'}). Buttons can also queue an intent with actions.queue('fire').
+
+    Studio.start(({actions})=>{
+      let ammo=3
+      actions.define('fire',{label:'Fire',keyboard:'Space',controller:7,
+        available:()=>ammo>0,execute:()=>ammo--})
+      const ui=Studio.ui(actions,{accent:'#ffeeaa'})
+      ui.card('Controls','Fire when ready')
+      return ()=>{ui.refresh()}
+    },{controls:false})
+
+Use ui.show('Market',['One item'],[{label:'Buy',action:'buy'}]) for native modal choices, ui.help() for bindings, ui.notify(text) for a message or an empty string to clear it. Use ui.paused to suspend game-specific timers as desired. Dispose the overlay at teardown. Reuse Assets.sound when the project has an active music mixer.
+
+## One keyboard map per project
+
+Merge `"defaults":{"keys":{"KeyF":["KeyH"],"KeyR":["KeyP","Digit1"]}}` into studio.json. Preserve other defaults. The left side is the existing code. Each array replaces its physical shortcuts. Assign a free key or swap two bindings explicitly. Repeated physical keys in this map fail the build. The engine translates physical codes before preset controls and recording. Read the original logical codes in the game. Touch, standard gamepad actions and recorded inputs are unaffected. Direct DOM listeners and custom text need separate review. Use the callback's keyHint('KeyF') for dynamic labels. Rebuild and verify both press and release.
+
+## Reusable views
+
+Use ui.meter('Health',hp,10) in an update and pass null for hp to remove it. The view clamps the display only. ui.tutorial([{title:'Steer',text:'Drag the stick.'}]) provides page navigation. ui.map('Trail to camp',canvas=>drawMap(canvas)) provides a square map and accessible caption. Supply an array of directions as the third argument for a text alternative.
+
+Use ui.market(lines,choices), ui.settings(choices) or ui.result('Try again',lines,'retry') with registered action IDs. The first two use choices such as [{label:'Buy rope',action:'buy'}]. Make each label distinct within the dialog and reserve Close for dismissal. Keep prices, settings and retry state in the project or the system that owns them. Page navigation does not alter the simulation.
+
+Project action overrides in studio.json let an agent edit the label, keyboard code, gamepad button index and touch visibility of an existing action together. These apply to ctx.actions.define registrations. Keep defaults.keys for preset key aliases. Keyboard null or controller null unbinds that input. Keyboard aliases apply after choosing the logical action key. Refresh the UI after runtime remaps.
+
+~~~json
+{"defaults":{"actions":{"strike":{"keyboard":"KeyF","controller":2,"touch":true,"label":"Strike"}}}}
+~~~

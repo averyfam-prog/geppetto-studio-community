@@ -1,3 +1,5 @@
+import {reviewFrame} from './quality.mjs';
+import {auditUI} from './ui-audit.mjs';
 import {z} from 'zod';
 import {inspectionSettings,probe,summarize} from './inspect.mjs';
 import {runFolder,priorRun,checkMatch,pixelDiff} from './visual.mjs';
@@ -22,6 +24,7 @@ const step=z.object({
   press:keyCode.optional(),
   keys:z.array(keyCode).max(8).optional(),
   ticks:z.number().int().min(0).max(3600).optional(),
+  action:z.string().regex(/^[a-z][a-zA-Z0-9_-]{0,63}$/).optional(),
   button:z.string().min(1).max(96).optional(),
   tap:z.tuple([bounded,bounded]).optional(),
   reload:z.boolean().optional(),navigate:z.boolean().optional(),capture:z.boolean().optional(),
@@ -39,7 +42,7 @@ export function parseScenario(input){
   for(const [i,a] of spec.steps.entries()){
     const fail=why=>{throw Error('Step '+(i+1)+' '+why);};
     if(a.keys?.length===0)delete a.keys;
-    if([a.press,a.keys,a.button,a.tap,a.reload].filter(Boolean).length>1)fail('choose one input type');
+    if([a.press,a.keys,a.action,a.button,a.tap,a.reload].filter(Boolean).length>1)fail('choose one input type');
     if(a.press&&(a.ticks!==undefined||a.navigate))fail('press uses one down tick and one release tick. Use keys with ticks:1 for navigation');
     if(a.keys&&!a.ticks)fail('keys require positive ticks');
     if(a.navigate&&!(a.keys||a.button||a.tap))fail('navigate needs an action');
@@ -136,6 +139,9 @@ export async function scenario(folder,input,replayId){
       const act=async()=>{
         if(a.reload){await page.reload();await ready();}
         if(a.tap)await page.touchscreen.tap(...a.tap);
+        if(a.action)await page.evaluate(id=>{
+          if(!window.studioAction(id))throw Error('Unavailable action '+id);
+        },a.action);
         if(a.button){
           const button=page.getByRole('button',{name:a.button,exact:true});
           if(spec.mobile)await button.tap();else await button.click();
@@ -153,13 +159,23 @@ export async function scenario(folder,input,replayId){
       if(a.navigate)await ready();
       const observed=await sample();
       if(a.inspect){
-        const scene=await page.evaluate(config=>window.__studioAnalyze(config),cfg);
+        observed.ui=await page.evaluate(auditUI);
+        const scene=await page.evaluate(config=>{
+          const data=window.__studioAnalyze(config);
+          if(config.timing){
+            const samples=[];
+            for(let i=0;i<5;i++){window.studioStep(0);samples.push(window.report.frames.at(-1).cpu)}
+            data.timing={medianSubmitMs:samples.sort((a,b)=>a-b)[2]};
+          }
+          return data;
+        },cfg);
         observed.scene={...summarize(scene,cfg.limit),codes:[...new Set(scene.issues.map(i=>i.code))]};
       }
       let image;
       if(a.inspect||a.pixels){
         image=join(out,'step-'+current+'.png');
         const png=await page.screenshot({path:image});
+        if(a.inspect)observed.quality=await reviewFrame(app,png,observed.scene,report.steps.at(-1)?.observed.scene,cfg);
         const prior=a.pixels?priorRun(folder,a.pixels.runId):previous?.report.steps[i]?.image?previous:null;
         if(prior){
           checkMatch(prior,spec,i,viewport,observed);

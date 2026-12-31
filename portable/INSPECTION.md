@@ -58,3 +58,11 @@ Run `./studio connect valley --inspect` and install the generated server configu
 Try this agent prompt.
 
 > Inspect the project at seed 42 and tick 60. Summarize coverage first. Identify the most important warning, propose a small change and repeat the same check after editing. Tell me what still needs a human playtest.
+
+## Browser control checks
+
+Inspect and inspected scenario steps report ui.problems in CSS pixels. Check overlap, names, focus and hit targets in the current modal or page. The browser samples the control center and up to 200 controls. Review deliberate overlays by hand. For semantic actions use {"action":"fire","ticks":1}. A button or action alone queues input without advancing time. Use mobile:true to exercise touch at 390 by 844.
+
+## Visual review
+
+Inspect reports quality.warnings and scenarios return observed.quality on inspected steps. These advisory measurements do not fail gameplay. Flag very dark or washed out frames, a uniform middle band, tiny focused targets, low brightness contrast at the center and possible center-ray obstruction by declared solids. HUD and intentional silhouettes can affect these estimates. Compare nearby inspected views for geometry jumps, then review the images. Use named focus, grounded and solid objects in inspection.json. Set geometry budgets and use --timing for expensive viewpoints. Submission time does not measure GPU frame cost.

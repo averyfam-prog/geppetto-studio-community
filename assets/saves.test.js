@@ -40,3 +40,15 @@ test('upgrades keep both generations and can still read pre-versioned slots',()=
   assert.equal(slot(2).load(true),50);
   assert.equal(map.get('geppetto:trail:one:1'),legacy);
 });
+
+test('a rejected write preserves both checkpoints',()=>{
+  let raw,blocked=false;
+  const storage={getItem:()=>raw,setItem:(key,value)=>{
+    if(blocked)throw Error('Storage unavailable');
+    raw=value;
+  }};
+  const slot=saveSlots({storage,gameId:'harbor',validate:Number})('one',1);
+  slot.save(1);slot.save(2);blocked=true;
+  assert.throws(()=>slot.save(3),/unavailable/);
+  assert.equal(slot.load(),2);assert.equal(slot.load(true),1);
+});

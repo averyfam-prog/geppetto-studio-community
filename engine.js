@@ -8,6 +8,7 @@ import {room} from './assets/room.js';
 import {npc} from './assets/npc.js';
 import * as T from 'three/webgpu';
 import { random, scatter, clock } from './simulation.js';
+import {actionSet,keymap} from './assets/actions.js';
 import {controls,flight,boat,chase} from './assets/controls.js';
 
 const query = new URLSearchParams(location.search);
@@ -80,21 +81,32 @@ async function start(build, options = {}) {
     addEventListener('resize',resize);
   }
   resize();
-  const update = build({scene,camera,seed,random:random(seed),scatter});
+  const layout=keymap(window.Studio.defaults?.keys);
+  const actions=actionSet(layout,window.Studio.defaults?.actions);
+  const buildStart=performance.now();
+  const update = build({scene,camera,seed,actions,keyHint:layout.hint,random:random(seed),scatter});
+  report.sceneBuildMs=performance.now()-buildStart;
   // Benchmark inputs follow simulation ticks even when display delivery varies.
   const route = ['ArrowRight','ArrowUp','ArrowLeft','ArrowDown'];
   const script = query.has('benchmark') ? Array.from({length: 4200}, (_,i) =>
     i < 120 || i % 240 >= 120 ? [] : [route[Math.floor(i / 240)%4]]) : options.replay;
-  const sim = clock(update, script);
+  const sim = clock((dt,keys,tick)=>{
+    actions.dispatch(keys,tick);
+    update(dt,keys,tick);
+  }, script);
+  if(query.has('inspect'))window.studioAction=id=>actions.queue(id);
   const keys = new Set();
   const input = controls(options.controls);
   input.attach(renderer.domElement);
   function sample(){
-    const held=input.read(keys);
+    const held=input.read(layout.read(keys));
     input.consume?.();
-    return held;
+    const modal=!!document.querySelector('dialog[data-studio-ui][open]');
+    if(!actions.size)return modal?new Set():held;
+    return actions.sample(held,Array.from(navigator.getGamepads?.()??[]),modal);
   }
   addEventListener('keydown', e => {
+    if(actions.size&&e.target?.closest?.('dialog[data-studio-ui],button')&&['Enter','Space'].includes(e.code))return;
     if(e.target?.isContentEditable||e.target?.matches?.('input,textarea,select'))return;
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     keys.add(e.code);
@@ -110,14 +122,24 @@ async function start(build, options = {}) {
     report.style?artPipeline(renderer,scene,camera,quality.tier,report.style):null;
   const timer = device ? new T.GPUTimer(renderer) : null;
   device?.pushErrorScope('validation');
+  const compileStart=performance.now();
   await renderer.compileAsync(scene,camera);
+  report.compileMs=performance.now()-compileStart;
+  const profile=query.has('profile');
+  if(profile)renderer.info.autoReset=false;
   const error = await device?.popErrorScope();
   if (error) throw Error(error.message);
   function draw(cpuStart, interval) {
     report.detail=quality.detail;
+    if(profile)renderer.info.reset();
     timer?.begin();
     if(pipeline)pipeline.render(sim.trace.length/60,quality.detail);else renderer.render(scene,camera);
     const timing = {cpu:performance.now()-cpuStart,interval};
+    if(profile){
+      const {render,memory}=renderer.info;
+      Object.assign(timing,{draws:render.drawCalls,triangles:render.triangles,
+        estimatedBytes:memory.total,textureBytes:memory.texturesSize});
+    }
     report.frames.push(timing);
     if (report.frames.length > 10000) report.frames.splice(0,1000);
     timer?.end().then(t => timing.gpu = t?.delta);

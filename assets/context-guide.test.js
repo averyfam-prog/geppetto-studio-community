@@ -2,6 +2,20 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {guide,passages} from './context-guide.js';
 const pairs=[
+  ['salvo wreck','battle.poseWreck'],
+  ['swordtrail','trail.update(player)'],
+  ['harborcrew','Studio.harborCrew('],
+  ['nautical landmarks','Chart landmarks'],
+  ['persistence hydrate','parts.entity('],
+  ['action overrides','Project action overrides'],
+  ['soundscape','Assets.sound.mood('],
+  ['broadside cannon','Studio.navalCombat('],
+  ['remap shortcut','defaults'],
+  ['alpine-dawn','Studio.environment('],
+  ['duelist parry','Studio.duelist('],
+  ['feedback cues','Studio.feedback('],
+  ['props palm','Studio.scenery('],
+  ['journal dialogue','Studio.journal('],
   ['physics puzzle',"The Bridge Keeper's Debt",'games/bridge-keeper/entry.js','!b.carried'],
   ['pressure plate','looseR','Math.hypot(b.x'],
   ['fire rescue','fire.extinguished','fire.burning.size'],

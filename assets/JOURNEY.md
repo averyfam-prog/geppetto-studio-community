@@ -1,6 +1,6 @@
 # Journey authoring
 
-Use Studio init DIR journey for an ordered campaign with generated environments and keyboard controls. Author only journey.json. No JavaScript or imports required. The renderer and test runner use the same fixed tick rules.
+Use Studio init DIR journey for an ordered campaign with generated environments, keyboard controls and touch controls. Author only journey.json. No JavaScript or imports required. The renderer and test runner use the same fixed tick rules.
 
 ## Journey schema
 
@@ -29,3 +29,5 @@ Run journey check DIR before journey test DIR. The latter executes trusted proje
 ## Focused repairs
 
 Use journey zone DIR ID to read one zone and the current revision. Use journey replace DIR REVISION FILE with a corrected zone JSON object, then repeat the checks. Use journey restore DIR REVISION to recover the most recent passing journey.json in this project. Version history covers the journey document only. Review custom entry.js changes separately.
+
+Touch devices use a full-height perspective view with a movement stick. Push up to start a moving course. Horizontal movement steers and vertical movement changes altitude when gliding. Tap Use, Strike or the numbered lamps when shown. Hold Guard during an attack, then release and tap Strike. Retry restores the last checkpoint. Continue advances or replays a completed journey. Desktop arrow inputs and existing traces remain supported.

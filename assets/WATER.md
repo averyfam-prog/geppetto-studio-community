@@ -116,3 +116,56 @@ For custom world games Studio.sailingShip({flag:'#952830',seed:7}) returns a gro
 Studio.exchange(ports,goods,capacity=8) supplies price(portIndex,itemIndex), gold, cargo, used(), reset() and trade(portIndex,itemIndex,signedAmount). Positive buys and negative sells. Failed trades return false without changing state.
 
 Open ocean refines the grid when fitting short waves. Call water.userData.surfaceAt(x,z,tick) for actual triangle height, heightAt for continuous height and surfaceInfo() for grid spacing and crestLimit. Keep dry areas above crestLimit. Use inspect('depth'), inspect('normal'), inspect('foam') or inspect('reflection') to isolate artifacts and inspect('beauty') to return.
+
+## Compose a voyage with custom rules
+
+Use editable SOURCE NEW_DIR to copy a matching game.json project to JavaScript. Keep the original description for the editor and undo. Add setup to the existing options. Keep the original saveIdentity for compatible slots and choose a new schema when adding required state.
+
+    Studio.voyage({setup({parts,ledger,ship}){
+      parts.use('goal',{initial:{arrived:false},validate:s=>typeof s?.arrived==='boolean',
+        event({state},{type,data}){
+          if(type==='mode' && data.from==='sea' && data.to==='port')state.arrived=true
+        }})
+    }})
+
+Use Studio.mountVoyage(ctx,options) inside Studio.start for a custom wrapper. Supply open-ocean and boat-wake and player controls. Replace hud, marketView, steer, follow, route, canBoard, canLand, createShip or createPort selectively. Defaults are Studio.voyageHUD, voyageMarket, sail, voyageCamera, cyclic port order, quay and destination checks, sailingShip and harbor. The default shop and HUD work together. Use Studio.exchange for independent markets.
+
+Studio.systems(seed,context) runs components in registration order. A step receives (api,dt,input,tick). Read api.state afresh after reset or restore. Use api.random() and api.emit(type,data). Events emitted during event handlers are delivered next tick. Store JSON data and validate each state shape. snapshot and restore retain stream position and pending events. Call dispose on removal. Coordinates are metres, Y up, forward along negative Z at heading zero.
+
+## Harbor laboratory and material families
+
+Use init DIR harborlab, then preview DIR. Select original, rich or light. Apply restarts the same seeded camera. Compare the same view and backend. WebGL 2 omits the WebGPU postprocessing passes. Rich uses 256 pixel maps with normal and roughness detail. Light uses 128 pixel color maps and a smaller render target. GPU timing needs timestamp queries. An unmeasured result is not zero.
+
+Studio.materialLibrary({seed:42,age:.6,salt:.3,moisture:.2,damage:.1}) caches shared materials. Values are 0 to 1. Use library.get('oak') on a UV mesh or pass materials:library to Studio.sailingShip or Studio.harbor. Studio.materialFamilies lists names. Dispose the library only after retiring all consumers. The normal comes from wrapped height differences. Dominant face projection avoids stretching on flat walls but changes direction across corners. Check a close view for seams. Use environment:{preset:'twilight-harbor'} with Studio.voyage. Other presets are tropical-noon and storm-squall. For independent scenes use Studio.environment(ctx,options) before the cinematic pass, then step(tick,Assets.sound). Keep one climate per scene.
+
+## Continuous archipelagos
+
+Use Studio.voyage({layout:true}) with open-ocean and boat-wake. Sail forward from the first of the two default ports, dock, explore, then board and sail back. M enlarges the chart. Custom layout entries use {x,z,angle,radius} in metres and radians. Local +Z points out to sea. Space operates the nearest dock. Keep port footprints separate and navigable. The chart and berth checks use Studio.archipelago(ports,layout). Docking is a short transition within the ring. The finite ocean and rectangular shore collision are approximate. Each region keeps both detail levels in memory. Studio.regions uses projected radius and hysteresis to switch visibility.
+
+Run init DIR props and preview DIR for adjustable seeded prop families and batch counts. Studio.scenery([{kind:'palm',id:'tree',x:4,z:2,solid:true}],{seed:42,wind:.6}) returns group, sockets, coarse solids, update(tick) and dispose(). Use Studio.propKinds for names. Solids are simple proxies and do not conform to hollow props. Supply exact bounds for gameplay. Large distributed batches can defeat frustum culling. Group nearby props by region.
+
+## Broadside combat, duels and cosmetic effects
+
+Studio.navalCombat({range:120,reload:2}) exposes fire(ship,targets,side), shots, step(dt,targets), pose(mesh,target,level) and reset(). Give vessels distinct id, x, y, z, yaw in radians, hp and radius. Heading zero faces negative Z. Side 1 fires to starboard and -1 to port. Call step with all vessels and cover spheres before moving them. Optional vx and vz describe velocity in metres per second. The first impact consumes a projectile. Sinking emits loot once. Reset vessel state separately. For arbitrary launchers use Studio.projectiles({water:0}) and fire({origin,target,speed,owner}). Handle splash by calling a pooled water-splash burst with the event x and z and current tick.
+
+Studio.duelist({patrol:[{x:0,z:4}]}) accepts step(dt,{player,guard,facing,contact}) where player is the position and contact is playerRig.melee.contact. State exposes hp, health, event, phase and flash. Studio.combatMarker({max:3}) supplies group and update(state,camera). Studio.bursts({seed:42}) supplies group, emit(kind,position,count), step(dt) and dispose(). Use flash, smoke, splinters, sparks, dust, fire, magic, splash, slash or debris. Author scoring in simulation code. Pooled effects can drop particles at capacity.
+
+Studio.shotView({capacity:128,radius:.14}) creates one instanced mesh. Add its group to the scene once, then call update(pool.shots) after stepping the projectile simulation. Pass each impact to Studio.feedback and supply the desired burst and caption handlers. Dispose the view at teardown. A visual capacity limit never removes simulated projectiles.
+
+Voyage blends between the projected region levels over 24 ticks. Custom Studio.regions calls accept blendTicks from 0 to 600, defaulting to an immediate switch. The blend draws both levels briefly. Budget for that peak and keep important collision and state separate from detail meshes.
+
+Optional duelist settings guardReduction and parryWindow control defense. The defaults are full guard reduction and no timed parry. With guardReduction .75 and parryWindow .12, a held facing guard takes a quarter point of damage while a guard raised in the last .12 seconds negates the hit and emits parry. Use fractional health displays when enabling chip damage.
+
+## Continuing a voyage
+
+Use Studio.voyage(options) by itself. Inside Studio.start return Studio.mountVoyage(ctx,options) instead. Use setup({parts,order,ledger,story,settlement}) to extend the running template. Supply createExchange, docking, transitionCamera, steer, follow, marketView or hud to replace a single behavior. The defaults are Studio.exchange, Studio.voyageDock, Studio.voyageTransition, Studio.sail, Studio.voyageCamera, Studio.voyageMarket and Studio.voyageHUD. onMode receives from, mode, port, ship, hero and ui. The mode, buy, sell and dock events reach parts. Save at sea or in town. Legacy port saves resume at the pier.
+
+Chart landmarks and routes use one layout in both game.json and JavaScript. For ports named Bay and Cape use the following object as layout. The ports array follows project order. Each route references existing ports or landmarks. The map draws the current walker or ship. Settlements retain their own villagers. Use settlement(index) for the corresponding village. Keep state independent of render visibility.
+
+~~~json
+{"ports":[{"x":0,"z":0},{"x":0,"z":260,"angle":3.14159265}],"landmarks":[{"id":"Beacon","x":55,"z":145}],"routes":[["Bay","Beacon","Cape"]]}
+~~~
+
+Use battle.salvo(ship,targets,side,count,spacing) on a Studio.navalCombat instance. Count defaults to four. The whole salvo must fit and intercept at the given speed. A refused shot consumes no reload. Call battle.poseWreck(mesh,id,level) to place a separate wreck, then battle.salvage(id) when collected. Register parts.track('battle',battle) and save each ship separately with parts.entity. Use stable vessel IDs. Advance all shots before moving targets. Register a duel the same way.
+
+Studio.swordTrail({samples:10}) follows player.bladeTip. Add trail.group to the scene root, call trail.update(player) immediately after player.step and dispose it at shutdown. The ribbon brightens on melee.contact. Use the same climate settings.wind for scenery.update(tick,wind), ship.userData.wind(tick,wind) and Studio.bursts({wind}). Harborlab accepts pixels=1080p for fixed internal resolution and pose=route for a moving camera.
