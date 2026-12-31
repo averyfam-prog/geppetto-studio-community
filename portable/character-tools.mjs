@@ -40,10 +40,12 @@ export function characterTool(operation,input={}){
       for(const clip of file.clips)for(const f of clip.frames)for(const id of Object.keys(f.pose))
         if(!joints.includes(id))throw Error('Unknown pose joint '+id+'. Choose '+joints.join(', '));
       if(operation==='test'){
+        const clip=input.clip===undefined?file.clips[0]:file.clips.find(c=>c.name===input.clip);
+        if(input.clip!==undefined&&!clip)throw Error('Choose a saved clip');
         for(let i=0;i<180;i++){
           if(file.kind==='creature')rig.update(i);
           else rig.step(1/60,{});
-          applyPose(rig.joints,samplePose(file.clips[0]?.frames,i));
+          applyPose(rig.joints,samplePose(clip?.frames,i));
           rig.group.updateMatrixWorld(true);
           rig.group.traverse(node=>{if(!node.matrixWorld.elements.every(Number.isFinite))throw Error('Nonfinite transform at '+node.name)});
         }

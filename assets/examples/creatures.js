@@ -43,14 +43,14 @@ function creaturePanel({ui,scene,camera}){
   function edit(){
     const data={};
     for(const [id,node] of Object.entries(fields)){
-      if(id==='motion')continue;
+      if(!Object.hasOwn(current,id))continue;
       data[id]=node.type==='number'?node.valueAsNumber:['moves','abilities','roles'].includes(id)?
         node.value.split(',').map(s=>s.trim()).filter(Boolean):node.value;
     }
     try{render(data)}catch(e){status.textContent=e.message}
   }
   for(const node of Object.values(fields))node.onchange=edit;
-  body.onchange=()=>{packageData={};load({body:body.value,species:body.value,...(Object.hasOwn(plans,body.value)?{}:{moves:['idle'],legs:0,wings:0})})};
+  body.onchange=()=>{packageData={};refreshClips();load({body:body.value,species:body.value,...(Object.hasOwn(plans,body.value)?{}:{moves:['idle'],legs:0,wings:0})})};
   load({species:'seabird'});
   const row=document.createElement('div');row.className='column';panel.prepend(row);
   const libraryKey='studio.creatures.v1';
@@ -60,7 +60,7 @@ function creaturePanel({ui,scene,camera}){
     const next=Studio.characterFile(data);
     if(next.extension&&Studio.extensions?.describe(next.extension.id)?.version!==next.extension.version)throw Error('Install the pinned project extension before loading.');
     if(next.kind!=='creature')throw Error('Import a legacy body under Library.');
-    load(next.definition);packageData=next;
+    load(next.definition);packageData=next;refreshClips();
   }
   function button(text,fn){
     const b=document.createElement('button');b.textContent=text;
@@ -73,7 +73,7 @@ function creaturePanel({ui,scene,camera}){
     list.replaceChildren(new Option('Saved creatures',''),...entries().map((v,i)=>new Option(v.name+' #'+(i+1),String(i))));
   }
   row.append(list);
-  list.onchange=()=>{if(list.value!=='')open(entries()[Number(list.value)])};
+  list.onchange=()=>{try{if(list.value!=='')open(entries()[Number(list.value)])}catch(e){status.textContent=e.message}};
   try{refresh()}catch{status.textContent='Browser storage unavailable. Use Export.'}
   const save=button('Save creature copy',()=>{
     localStorage.setItem(libraryKey,JSON.stringify([...entries(),file()]));
@@ -103,13 +103,31 @@ function creaturePanel({ui,scene,camera}){
   const tools=document.createElement('div');tools.className='row';panel.append(tools);
   let tick=0,adjusted=false,previousRig;
   const radians=()=>angles.map(n=>n.valueAsNumber*Math.PI/180);
-  const frames=()=>packageData.clips?.[0]?.frames??[];
+  const clip=control('clip','select',[]);
+  const clipName=control('name','text');
+  clipName.maxLength=80;
+  function refreshClips(index=0){
+    const names=packageData.clips?.map(c=>c.name)??[];
+    if(!names.length)names.push('motion');
+    clip.replaceChildren(...names.map((name,i)=>new Option(name,String(i))));
+    clip.selectedIndex=Math.min(index,names.length-1);
+  }
+  const frames=()=>packageData.clips?.[clip.selectedIndex]?.frames??[];
   const show=()=>{
     const pose=Studio.samplePose(frames(),tick)[joint.value]??[0,0,0];
     angles.forEach((n,i)=>n.value=Math.round(pose[i]*180/Math.PI));
     adjusted=false;
   };
   joint.onchange=show;
+  clip.onchange=()=>{show();keysLabel()};
+  poseButton('Add clip',()=>{
+    const name=clipName.value.trim();
+    const clips=packageData.clips??=[];
+    if(!name||clips.some(c=>c.name===name))throw Error('Give the clip a unique name');
+    if(clips.length>=64)throw Error('Use up to 64 clips');
+    clips.push({name,frames:[]});clipName.value='';
+    refreshClips(clips.length-1);show();keysLabel();
+  });
   for(const n of angles)n.oninput=()=>{adjusted=true};
   function poseButton(text,fn){
     const b=button(text,fn);tools.append(b);
@@ -118,7 +136,7 @@ function creaturePanel({ui,scene,camera}){
     if(angles.some(n=>!n.checkValidity()||!Number.isFinite(n.valueAsNumber)))throw Error('Use degrees from -180 to 180');
     const clips=structuredClone(packageData.clips??[]);
     if(!clips.length)clips.push({name:'motion',frames:[]});
-    const keys=clips[0].frames;
+    const keys=clips[clip.selectedIndex].frames;
     let frame=keys.find(f=>f.tick===tick);
     if(!frame){frame={tick,pose:{}};keys.push(frame);keys.sort((a,b)=>a.tick-b.tick)}
     frame.pose[joint.value]=radians();packageData.clips=clips;
@@ -176,6 +194,7 @@ function creaturePanel({ui,scene,camera}){
   function previewPose(frame){
     tick=Math.floor(frame)%180;
     if(previousRig!==rig){
+      if(!previousRig)refreshClips();
       previousRig=rig;const old=joint.value;
       joint.replaceChildren(...Object.keys(rig.joints).map(k=>new Option(k,k)));
       if(rig.joints[old])joint.value=old;
@@ -199,6 +218,6 @@ function creaturePanel({ui,scene,camera}){
     camera.position.set(d*Math.cos(tilt)*Math.sin(angle),current.scale*y+d*Math.sin(tilt),-d*Math.cos(tilt)*Math.cos(angle));
     camera.lookAt(0,current.scale*y,0);
   }
-  draw.take=()=>{group.visible=false;return {file:file(),move:move.value}};
+  draw.take=()=>{group.visible=false;return {file:file(),move:move.value,clip:clip.selectedIndex}};
   return draw;
 }

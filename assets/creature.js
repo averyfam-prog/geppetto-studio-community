@@ -85,7 +85,8 @@ export function creature(input={}){
     const phase=t*(move==='run'?12:6);
     root.position.y=air?.45+.07*Math.sin(t*3):walk?.04*Math.abs(Math.sin(phase)):0;
     for(const [j,tip,s] of fans){
-      j.rotation.z=s*(air?(move==='fly'?.65*Math.sin(t*8):.15):-.78);
+      j.rotation.y=air?0:-s*1.13;
+      j.rotation.z=s*(air?(move==='fly'?.65*Math.sin(t*8):.15):-.25/span);
       tip.rotation.z=s*(move==='fly'?.35*Math.sin(t*8-.8):-.08);
     }
     feet.forEach((j,i)=>j.rotation.x=air?-1.1:walk?.55*Math.sin(phase+Math.PI*(i%2+Math.floor(i/2))):0);

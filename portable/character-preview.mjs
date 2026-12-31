@@ -12,6 +12,8 @@ export async function characterPreview(input){
   const checked=characterTool('validate',input);
   if(!checked.valid)throw Error(checked.reason);
   if(checked.file.extension)throw Error('Preview a custom provider in its trusted project.');
+  const clip=input.clip===undefined?0:checked.file.clips.findIndex(c=>c.name===input.clip);
+  if(clip<0)throw Error('Choose a saved clip');
   const tick=input.tick??0;
   if(!Number.isInteger(tick)||tick<0||tick>=180)throw Error('Choose tick 0 to 179');
   const tmp=mkdtempSync(join(tmpdir(),'Studio-rig-'));
@@ -27,7 +29,7 @@ export async function characterPreview(input){
       const sun=new T.DirectionalLight(0xfff1cc,2);sun.position.set(-2,5,-4);scene.add(sun);
       scene.background=new T.Color('#273847');
       if(rig.update)rig.update(${tick});else for(let i=0;i<=${tick};i++)rig.step(1/60,{});
-      Studio.applyPose(rig.joints,Studio.samplePose(file.clips[0]?.frames,${tick}));
+      Studio.applyPose(rig.joints,Studio.samplePose(file.clips[${clip}]?.frames,${tick}));
       const h=file.kind==='rig'?file.definition.height??1.8:file.definition.scale;
       const d=h*(file.kind==='rig'?2.4:Math.max(3.5,file.definition.span*1.8));
       camera.position.set(d*.44,h*.75,-d);

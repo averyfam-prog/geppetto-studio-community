@@ -144,3 +144,7 @@ In Workshop Creatures select a joint, edit XYZ angles in degrees and key a pose 
 ## Check an unsaved draft
 
 Pipe one JavaScript entry into studio response or pass text to studio_response. A single plain or JavaScript fence is accepted. Split or mixed replies need a new single entry. Locations refer to the original reply. The checker never runs or saves code. Inspect guidance, then check saved files together with studio_diagnostics for module and project context. Preserve custom species and capabilities.
+
+## Workshop animation clips
+
+Choose a clip under Pose and motion, or name and add another. Key and remove poses independently. The selected clip follows the creature onto the ground trail. Use clip with an exact name for character preview or test. The default is the first clip. Trail collision uses a ground player proxy. Motion previews do not supply flight or swimming controls.

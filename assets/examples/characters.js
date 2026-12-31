@@ -244,7 +244,7 @@ Studio.start(({scene,camera,random,seed})=>{
       if(spec?.file){
         const {file,move}=spec;
         const model=Studio.creature(file.definition);
-        guest={file,model,move};
+        guest={file,model,move,clip:spec.clip??0};
         spec={...fox,height:Math.max(.65,Math.min(2.4,model.spec.scale))};
         scene.add(model.group);
       }
@@ -293,7 +293,7 @@ Studio.start(({scene,camera,random,seed})=>{
         active.group.visible=false;model.group.visible=!first;
         model.group.position.copy(pos);model.group.rotation.copy(active.group.rotation);
         model.update(tick,move);
-        Studio.applyPose(model.joints,Studio.samplePose(file.clips[0]?.frames,tick%180));
+        Studio.applyPose(model.joints,Studio.samplePose(file.clips[guest.clip]?.frames,tick%180));
       }
       const compact=matchMedia('(pointer:coarse)').matches;
       const message=pos.z>-2.2?(compact?'Drag to look · Push stick fully to run':'WASD move / V view · Drag to look · Shift run · Space jump · C duck'):

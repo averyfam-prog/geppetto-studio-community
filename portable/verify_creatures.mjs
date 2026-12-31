@@ -36,6 +36,12 @@ try{
     await page.selectOption('#creature-joint','wing0');
     await page.fill('#creature-roll','45');
     await page.getByText('Key pose',{exact:true}).click();
+    await page.fill('#creature-name','Landing');
+    await page.getByText('Add clip',{exact:true}).click();
+    await page.fill('#creature-roll','-30');
+    await page.getByText('Key pose',{exact:true}).click();
+    await page.selectOption('#creature-clip','0');
+    assert.equal(await page.inputValue('#creature-roll'),'45');
     await page.selectOption('#creature-behavior','guard');
     for(const label of ['forest','aquarium','flight','arena','trail','lighting','village','studio'])await page.selectOption('#creature-environment',label);
     const saved=page.waitForEvent('download');
@@ -45,11 +51,15 @@ try{
     assert.equal(pkg.definition.body,'bird');
     assert.equal(pkg.clips[0].frames[0].pose.wing0[2],Math.PI/4);
     assert.equal(pkg.behavior.mode,'guard');
+    assert.equal(pkg.clips[1].name,'Landing');
+    assert.equal(pkg.clips[1].frames[0].pose.wing0[2],-Math.PI/6);
     await page.selectOption('#creature-body','snake');
     await page.locator('#creatures input[type=file]').setInputFiles(path);
     await page.waitForFunction(()=>document.querySelector('#creature-body').value==='bird');
     await page.click('#save');
     assert.equal(await page.locator('#creatures select[aria-label] option').count(),2);
+    await page.selectOption('#creature-clip','1');
+    assert.equal(await page.inputValue('#creature-roll'),'-30');
     await page.click('#trail');
     await page.keyboard.down('w');
     await page.waitForTimeout(300);
