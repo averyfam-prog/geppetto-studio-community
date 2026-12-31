@@ -35,7 +35,7 @@ test('static modules share revisions and compile offline with file diagnostics',
   assert.throws(()=>projectEntry(dir,cfg),/unlinked/);
 });
 test('discovery distinguishes supported, partial and custom mechanics',()=>{
-  const rows=capabilities('duel trading naval HUD').matches;
+  const rows=capabilities('duel trading multiplayer HUD').matches;
   assert.deepEqual(rows.map(x=>x.status),['available','partial','available','custom']);
   assert.equal(capabilities('fire').matches[0].name,'combustion');
   assert.deepEqual(capabilities('unlisted').matches,[]);

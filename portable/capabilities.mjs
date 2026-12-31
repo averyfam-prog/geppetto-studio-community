@@ -5,11 +5,12 @@ const rows=[
  ['pirate port dock harbor','available','harbor','scene.add(Studio.harbor({seed}))','Geometry only. Supply docking and collision.'],
  ['duel sword melee block guard combat','partial','encounter','Studio.encounter({hits:3})','Step per tick with near, facing, guard and player.melee.contact as contact. Read state.phase and state.event. Supply movement and effects.'],
  ['hud status bars health','available','hud',"Studio.hud({title:'Voyage',labels:['Hull']}).update({values:[80]})",'Text and percentage bars. Call dispose on removal.'],
- ['naval broadside cannon projectiles','custom',null,null,'Supply targeting, ballistic collision and damage. Internal intercept is not a public Studio API.'],
+ ['naval broadside cannon projectiles','available','navalCombat','Studio.navalCombat({reload:2})','Call fire(ship,targets,side), then step(dt,targets). Use stable IDs and hp. Render the shots and handle loot events.'],
  ['quests quest journal dialogue story','partial','quest','Studio.quest(({goal})=>{goal("Find the pier");return {}})','Owns a village and starts the loop. Do not nest in Studio.start.'],
  ['save saves persistence','available','saveSlots',null,'Check assets/WATER.md for identity and schema. Supply custom state validation.'],
  ['pirate ocean sea water waves','available','open-ocean',null,'Select open-ocean in studio.json assets. See assets/examples/voyage.js.'],
- ['treasure chest','custom',null,null,'Supply geometry and collection rules.'],
+ ['treasure chest','partial','scenery',"Studio.scenery([{kind:'chest'}])",'Add group to scene. Supply collection rules.'],
+ ['multiplayer','custom',null,null,'Supply networking and synchronization separately.'],
  ['fire flame combustion','available','combustion','Studio.combustion(Studio.physics())','Step the simulation independently of rendering.']
 ];
 export function capabilities(query=''){

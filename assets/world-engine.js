@@ -1,4 +1,6 @@
 import './water-engine.js';
+import * as combat from './combat.js';
+Object.assign(window.Studio,combat);
 import {scenery,propKinds} from './scenery.js';
 Object.assign(window.Studio,{scenery,propKinds});
 import {archipelago,regions} from './archipelago.js';
