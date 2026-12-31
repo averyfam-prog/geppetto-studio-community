@@ -16,3 +16,7 @@ The offline pairing command includes qrcode-generator 2.0.4 by Kazuhiko Arase (c
 - JavaScript package versions and integrity values are in package-lock.json. Notices are retained in each package directory under node_modules, including the esbuild MIT text in esbuild/LICENSE.md and Playwright's LICENSE, NOTICE and ThirdPartyNotices.txt in playwright-core.
 - ABrain 0.6.1 includes its own MIT license inside the wheel. The bundled [Potion Base 8M](https://huggingface.co/minishlab/potion-base-8M/tree/bf8b056651a2c21b8d2565580b8569da283cab23) model and tokenizer are from MinishLab. The model card declares MIT. See models/potion-base-8M for the upstream model card, pinned files, digests and Model2Vec license.
 - The source repository stores the runtime manifest and notices in portable/runtimes.json and portable/notices. The model manifest is portable/model.json. Binary runtimes and model weights are in the desktop downloads.
+
+## Acorn
+
+Acorn 8.19.2 parses authoring sources locally. The MIT license is included in node_modules/acorn/LICENSE in desktop kits. Game exports omit this parser.

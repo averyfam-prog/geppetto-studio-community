@@ -120,3 +120,7 @@ Use one coherent source per file. Strip Markdown fences before saving. If a resp
 Call studio_contract with a case-sensitive path such as Studio.wildlife, Studio.character, ctx.actions.define, parts.use or Assets.make/open-ocean. Match the returned kit version and engine layer. Use studio_api and ABrain to discover terms. Confirm them against the contract. An exported name alone gives no signature. Unverified can be a valid local extension. Inspect its source before changing it.
 
 For creatures, distinguish decorative groups from articulated rigs and separate body, movement, abilities and role. Keep a requested species in a project module if no built-in fits. Never silently substitute a generic animal.
+
+## Review source locations
+
+Run validate DIR or studio_validate on saved code. Check findings against the file and revision, including line and column. A method outside the sampled API can be a project extension. Use Studio.character for supported rig styles and a local module for original anatomy.

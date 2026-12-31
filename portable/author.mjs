@@ -1,3 +1,5 @@
+import {analyze} from '../assets/diagnostics.js';
+import {projectSources} from './local-js.mjs';
 import {projectEntry} from './description.mjs';
 import {readFileSync,lstatSync,writeFileSync,renameSync} from 'node:fs';
 import {join} from 'node:path';
@@ -45,12 +47,13 @@ export function validate(folder){
   if(config.version!==version)errors.push('Use the pinned toolkit '+config.version);
   if(!['world','drive'].includes(config.mode)||!Array.isArray(config.assets))errors.push('Check studio.json mode and assets');
   try{entry=projectEntry(folder,config);new Script(entry,{filename:'entry.js'});if(['campaign','journey'].includes(config.template))campaignFiles(folder,config.template==='journey');}catch(e){errors.push(e.message);}
-  const warnings=[...methodHints(entry),...worldWarnings(entry)];
+  const report=analyze(config.modules&&!errors.length?projectSources(folder,config):{'entry.js':entry});
+  const warnings=[...methodHints(entry),...report.findings.map(f=>f.file+' Line '+f.line+' '+f.reason+' '+f.repair)];
   if(!errors.length&&['campaign','journey'].includes(config.template)){
     for(const [name,script] of Object.entries(campaignFiles(folder,config.template==='journey').scripts))
       warnings.push(...worldWarnings(script).map(w=>name+' '+w));
   }
-  return {valid:errors.length===0,errors,warnings:warnings.slice(0,8),omitted:Math.max(0,warnings.length-8),coverage:'Static checks only. Build and exercise actual controls.'};
+  return {...report,valid:errors.length===0,errors,warnings:warnings.slice(0,8),omitted:Math.max(0,warnings.length-8),coverage:'Static checks only. Build and exercise actual controls.'};
 }
 
 const planFields=['goal','part','contracts','verified','next','revision'];

@@ -1,4 +1,4 @@
-# Geppetto Studio v0.72.0
+# Geppetto Studio v0.73.0
 
 Games automatically try WebGPU and then WebGL 2. Both paths run offline with the same controls and simulation. WebGL 2 keeps lighting, animated water and shadows but skips expensive screen effects. Use built-in materials for portability. Custom WGSL-only effects still require WebGPU. Older exports keep the player they shipped with. To update, rebuild and test a copy of the project with this version.
 
@@ -431,3 +431,7 @@ Run `contract` for the inventory. Use `contract Studio.wildlife`, `contract Stud
 A documented result includes a sample and selected constraints. An exported name or a sampled member confirms presence only. A guide card gives context and may assume existing variables. Unsupported applies to a specific stock operation and includes a replacement. Unverified means inspect the pinned source or project bindings. Never reject a user module just because a name is absent. Base, shader, water, world and drive layers are cumulative. Include the required assets in your project.
 
 Use `api` or `studio_api` for suggestions. For detailed records, search local ABrain for the full path, for example `brain search Studio.wildlife`. Check the exact path and version in the cited contract before relying on a search hit. A related guide alone cannot establish that a method exists.
+
+## Review source locations
+
+Run validate DIR or studio_validate on saved code. Check findings against the file and revision, including line and column. A method outside the sampled API can be a project extension. Use Studio.character for supported rig styles and a local module for original anatomy.
