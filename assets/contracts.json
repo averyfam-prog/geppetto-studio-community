@@ -337,6 +337,18 @@
       "layer": "world",
       "type": "function"
     },
+    "Studio.creature": {
+      "layer": "world",
+      "type": "function"
+    },
+    "Studio.creaturePlans": {
+      "layer": "world",
+      "type": "object"
+    },
+    "Studio.creatureSpec": {
+      "layer": "world",
+      "type": "function"
+    },
     "Studio.damage": {
       "layer": "world",
       "type": "function"
@@ -434,6 +446,10 @@
       "type": "function"
     },
     "Studio.regions": {
+      "layer": "world",
+      "type": "function"
+    },
+    "Studio.registry": {
       "layer": "world",
       "type": "function"
     },

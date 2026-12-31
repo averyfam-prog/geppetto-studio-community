@@ -1,4 +1,7 @@
 import './water-engine.js';
+import {registry} from './extensions.js';
+import {creature,creaturePlans,creatureSpec} from './creature.js';
+Object.assign(window.Studio,{registry,creature,creaturePlans,creatureSpec});
 import {journal,interactions} from './journal.js';
 import {harborCrew,resident,wildlife} from './living.js';
 Object.assign(window.Studio,{journal,interactions,harborCrew,resident,wildlife});

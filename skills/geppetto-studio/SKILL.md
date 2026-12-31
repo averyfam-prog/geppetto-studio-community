@@ -124,3 +124,7 @@ For creatures, distinguish decorative groups from articulated rigs and separate 
 ## Review source locations
 
 Run validate DIR or studio_validate on saved code. Check findings against the file and revision, including line and column. A method outside the sampled API can be a project extension. Use Studio.character for supported rig styles and a local module for original anatomy.
+
+## Project extensions and Workshop creatures
+
+Use the Creatures tab in a fresh workshop to select anatomy, species, movement, abilities and roles. The default movement sets are editable. A role such as livestock can apply to any body. For JavaScript worlds declare studio.json extensions as an array, for example [{"id":"ridge.flier","version":1,"kind":"animal","methods":["soar"],"parameters":{"size":{"type":"number","default":1}}}]. Register once in the project with Studio.extensions.register("ridge.flier", options => ({soar(){return options.size}})). Use Studio.extensions.create("ridge.flier",{size:2}).soar(). Declare dependencies as requires with exact integer versions. Use validate for local declarations. Ordinary project functions and imports require no registration.

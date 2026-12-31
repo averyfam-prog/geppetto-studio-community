@@ -1,3 +1,4 @@
+import {extensionCatalog} from '../assets/extensions.js';
 import {bundleLocal,moduleNames} from './local-js.mjs';
 import {expand,readData} from './modules.mjs';
 import {styles} from '../assets/village/building.js';
@@ -197,6 +198,7 @@ export function projectEntry(folder,config){
   if(saveSchemaVersion!==undefined&&(!Number.isSafeInteger(saveSchemaVersion)||saveSchemaVersion<1))
     throw Error('studio.json saveSchemaVersion must be a positive safe integer');
   moduleNames(config);
+  if(config.extensions!==undefined&&(config.mode!=='world'||config.source!==undefined))throw Error('Use a JavaScript world for extensions');
   if(config.source==='game.json'){
     const {schemaVersion,template,seed,...options}=describe(folder,true,config);
     if(template==='voyage'&&config.gameId)
@@ -206,6 +208,7 @@ export function projectEntry(folder,config){
   }
   if(config.source!==undefined||existsSync(join(folder,'game.json')))
     throw Error('Ambiguous source. Choose entry.js or declare source game.json in studio.json');
-  if(config.modules!==undefined)return bundleLocal(folder,config);
-  return readFileSync(join(folder,'entry.js'),'utf8');
+  const declared=extensionCatalog(config.extensions);
+  const prelude=declared.length?'Studio.extensions=Studio.registry('+JSON.stringify(declared.map(({description,example,...runtime})=>runtime))+');\n':'';
+  return prelude+(config.modules!==undefined?bundleLocal(folder,config):readFileSync(join(folder,'entry.js'),'utf8'));
 }

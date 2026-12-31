@@ -1,0 +1,41 @@
+import {chromium} from 'playwright-core';
+import {browser} from './config.mjs';
+import {build,init} from './project.mjs';
+import {join} from 'node:path';
+import {mkdtempSync,writeFileSync,readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+const dir=mkdtempSync('evidence/creature-');
+console.log(dir);
+const app=await chromium.launch({executablePath:browser()});
+try{
+  const page=await app.newPage({offline:true,viewport:{width:1150,height:780}});
+  const errors=[];
+  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
+  for(const name of ['world','workshop']){
+    const folder=join(dir,name);
+    init(folder,name);
+    if(name==='world'){
+      const json=join(folder,'studio.json'),config=JSON.parse(readFileSync(json));
+      config.extensions=[{id:'sample.test',version:1,kind:'object',methods:['read']}];
+      writeFileSync(json,JSON.stringify(config));
+      writeFileSync(join(folder,'entry.js'),"Studio.extensions.register('sample.test',()=>({read:()=>42}));window.answer=Studio.extensions.create('sample.test').read();Studio.start(()=>()=>{})");
+    }
+    const {directory}=build(folder);
+    await page.goto(pathToFileURL(join(directory,'index.html')).href);
+    await page.waitForFunction(()=>window.report?.ready||window.report?.errors.length,null,{timeout:8000});
+    assert.deepEqual(await page.evaluate(()=>report.errors),[]);
+    if(name==='world'){assert.equal(await page.evaluate(()=>window.answer),42);continue}
+    await page.click('#creatureTab',{timeout:3000});
+    for(const body of ['fish','insect','snake','quadruped','humanoid','bird']){
+      await page.selectOption('#creature-body',body);
+      assert.equal(await page.inputValue('#creature-species'),body);
+      await page.waitForTimeout(180);
+      await page.screenshot({path:join(dir,body+'.png')});
+    }
+    await page.click('#createTab');
+    assert.deepEqual(await page.evaluate(()=>report.errors),[]);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS');
+}finally{await app.close()}

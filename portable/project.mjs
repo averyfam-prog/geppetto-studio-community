@@ -25,7 +25,7 @@ export function init(folder,template='village',{description=false}={}){
     ]},null,2)+'\n');
   }else if(template==='campaign')initCampaign(folder);
   else if(template==='workshop'){
-    const sources=['assets/examples/sketchpad.js',templates.workshop,templates.characters];
+    const sources=['assets/examples/sketchpad.js','assets/examples/creatures.js',templates.workshop,templates.characters];
     writeFileSync(join(folder,'entry.js'),sketchTools.toString()+'\n'+sources.map(file=>readFileSync(join(root,file),'utf8')).join('\n'),{flag:'wx'});
   }else copyFileSync(join(root,templates[template]),join(folder,'entry.js'));
   if(template==='adventure')for(const file of ['focus.json','playtest.json'])copyFileSync(join(root,'games/bridge-keeper',file),join(folder,file));

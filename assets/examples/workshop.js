@@ -88,6 +88,10 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       #workshop #tools {top:2px}
     }
     #workshop #createTab{order:-1}
+    #workshop #creatures input[type=number]{background:#233943;color:#fff;border:1px solid #54727e;border-radius:8px;padding:9px;width:100%}
+    #workshop nav{gap:3px}
+    #workshop nav button{min-width:0;padding:0 2px;font-size:12px}
+    #workshop nav #creatureTab{flex:1.4}
     #workshop #create{gap:10px}
     #workshop #create .row>*{min-width:0;padding-inline:4px}
     #workshop #create button {padding-inline:8px;touch-action:manipulation}
@@ -140,7 +144,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       <span id="time"></span><button id="step" aria-label="Next frame">Step</button></footer>
   </main>
   <aside>
-    <nav><button>Body</button><button>Motion</button><button>Library</button><button id="createTab">Create</button></nav>
+    <nav><button>Body</button><button>Motion</button><button>Library</button><button id="createTab">Create</button><button id="creatureTab">Creatures</button></nav>
     <section>
       <div class="row"><button id="biped">Two legs</button><button id="quadruped">Four legs</button></div>
       <div class="row" id="modelTools"><button id="compare" aria-pressed="false">Compare side by side</button><button id="portrait" aria-pressed="false">Face view</button></div>
@@ -224,6 +228,7 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       <small id="drawingHint">Draw one full figure with separate feet on plain paper. People face forward, animals face sideways. Fit sketch runs on this device. Crop to one pose from a sheet.</small>
       <small>Concept keeps game styling. Literal follows the drawing’s proportions and ink. Use Edit for details.</small>
     </section>
+    <section hidden id="creatures"></section>
   </aside>`;
   document.body.classList.add('workshop','editing');
   document.body.append(ui);
@@ -235,9 +240,11 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
       button.onclick=()=>tab(i);
     });
     all('section').forEach((el,i)=>el.hidden=index!==i);
+    for(const id of ['trail','save','meshMode','bones'])$('#'+id).disabled=index===4;
     $('aside').scrollTop=0;
   }
   tab(3);
+  const drawCreature=creaturePanel({ui,scene,camera});
   const stage=new T.Group();
   scene.add(stage);
   const platform=new T.Mesh(new T.CylinderGeometry(1.42,1.46,.13,72),
@@ -644,7 +651,10 @@ function characterWorkshop(scene,camera,tryRig,closeTrail){
     const time=(frame/60).toFixed(2)+'s';
     if($('#time').textContent!==time)$('#time').textContent=time;
     view();
-    if(ghost.visible)skeleton();
+    const custom=!$('#creatures').hidden;
+    stage.visible=!custom;
+    drawCreature(frame,angle,tilt,zoom,ratio);
+    if(!custom&&ghost.visible)skeleton();
     return true;
   };
 }
