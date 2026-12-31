@@ -116,3 +116,9 @@ For a fresh browser load of a packed player use `python -B assets/route.py <fold
 The Studio test interpreter includes websockets and Pillow. Use preflight.browser and its connection arguments. For a page connection pass max_size=16000000 to websockets.sync.client.connect because a PNG capture can exceed 1 MiB. Use a receive timeout on every call. If opening the control websocket yourself, DevToolsActivePort gives the port on the first line and the browser path on the second. Avoid persistent HTTP servers.
 
 For long-run memory checks, pack assets/examples/traverse.js with the world command and run `python -B assets/stream_probe.py <folder> --tiles 360`. Use the Studio Python interpreter. This accelerated test runs separate from `assets/route.py` real-time timing. Dispose every retired mesh even when sharing its material. Geometry disposal alone can retain the object in the WebGPU renderer.
+
+## Combining JavaScript world components
+
+Run `capabilities pirate trading duel HUD naval` or ask studio_capabilities before rebuilding a feature. Studio.exchange supplies prices, cargo and gold. Studio.encounter supplies the duel state machine. Studio.hud displays status bars. These work inside Studio.start. Studio.quest and Studio.voyage start their own loops. A missing search result means coverage is unknown.
+
+For a JavaScript world, list sibling files in studio.json with `"modules":["world.js","ui.js"]`. Use static relative imports with extensions, for example `import {mount} from './world.js'` in entry.js. Use 1 to 64 lowercase filenames starting with a letter, with digits, underscores or hyphens. The combined limit including entry.js is 2 MiB. Linked files, npm packages and outside imports are unsupported. Use `focus DIR --file=world.js --lines=1-4` or studio_focus with file and lines. Preview watches listed files. Keep the original sources alongside the playable export.

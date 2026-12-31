@@ -1,3 +1,4 @@
+import {projectSources} from './local-js.mjs';
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -32,10 +33,15 @@ export function focus(folder,...args){
   const read=file=>readFileSync(join(folder,file),'utf8').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   const config=JSON.parse(read('studio.json'));
   if(config.version!==version)throw Error('Use the pinned toolkit '+config.version);
-  const source=config.source==='game.json'?'game.json':'entry.js';
-  const entry=read(source),lines=entry.split('\n');
-  const revision=source==='game.json'?getGame(folder).revision.slice(0,16):createHash('sha256').update(JSON.stringify(config)).update('\0').update(entry).digest('hex').slice(0,16);
+  const files=config.modules===undefined?null:projectSources(folder,config);
+  const selectedFile=args.find(a=>a.startsWith('--file='))?.slice(7);
+  args=args.filter(a=>!a.startsWith('--file='));
+  if(selectedFile&&(!files||!Object.hasOwn(files,selectedFile)))throw Error('Unknown project module');
+  const source=selectedFile||(config.source==='game.json'?'game.json':'entry.js');
+  const entry=files?files[source]:read(source),lines=entry.split('\n');
+  const revision=source==='game.json'?getGame(folder).revision.slice(0,16):createHash('sha256').update(JSON.stringify(config)).update('\0').update(files?JSON.stringify(files):entry).digest('hex').slice(0,16);
   const parts=['Project '+version+' | '+lines.length+' lines | revision '+revision];
+  if(files)parts.push('Modules: '+Object.keys(files).join(', ')+' | viewing '+source);
   if(existsSync(join(folder,'focus.json'))){
     const notes=JSON.parse(read('focus.json'));
     if(!notes||Array.isArray(notes)||typeof notes!=='object'||Object.keys(notes).some(k=>![...fields,'revision'].includes(k)||typeof notes[k]!=='string'))

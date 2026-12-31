@@ -1,3 +1,4 @@
+import {bundleLocal,moduleNames} from './local-js.mjs';
 import {expand,readData} from './modules.mjs';
 import {styles} from '../assets/village/building.js';
 import {z} from 'zod';
@@ -165,6 +166,7 @@ export function projectEntry(folder,config){
     throw Error('studio.json gameVersion must use major.minor.patch');
   if(saveSchemaVersion!==undefined&&(!Number.isSafeInteger(saveSchemaVersion)||saveSchemaVersion<1))
     throw Error('studio.json saveSchemaVersion must be a positive safe integer');
+  moduleNames(config);
   if(config.source==='game.json'){
     const {schemaVersion,template,seed,...options}=describe(folder,true,config);
     if(template==='voyage'&&config.gameId)
@@ -174,5 +176,6 @@ export function projectEntry(folder,config){
   }
   if(config.source!==undefined||existsSync(join(folder,'game.json')))
     throw Error('Ambiguous source. Choose entry.js or declare source game.json in studio.json');
+  if(config.modules!==undefined)return bundleLocal(folder,config);
   return readFileSync(join(folder,'entry.js'),'utf8');
 }
