@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const view=$('view');
-let data,selected,agentList,session,noticeTimer,previewTimer;
+let data,session,noticeTimer,previewTimer;
 const token=location.hash.slice(1)||sessionStorage.getItem('studio');
 if(token)sessionStorage.setItem('studio',token);
 history.replaceState(null,'','/');
@@ -46,7 +46,7 @@ async function home(){
     <div class="actions"><button class="btn gold" data-action="${resume?'preview':'design'}">${resume?'Resume tutorial':'Start tutorial'} ${arrow}</button>
     <a class="ghost" target="_blank" rel="noopener" href="${data.library}games/wrenlow/">▷ &nbsp;Play original</a></div>
     </section><section class="cards">
-    ${card('agents',plug,'Connect your agent','Give your coding agent access to Studio tools and ABrain’s game guides.','Set up an agent')}
+    ${card('connection',plug,'MCP Connection','Check the local Studio tools and ABrain knowledge library or copy settings for your agent.','View connection')}
     ${card('library',books,'Game library','Revisit your local builds or download a complete game to play offline.', 'Open library · '+data.count+(data.count===1?' game':' games'),true)}
     </section>`,'home');
 }
@@ -59,33 +59,23 @@ function check(){
 }
 const promptFor=folder=>'Read skills/geppetto-studio/SKILL.md. Use the bundled launcher and ABrain guides. '+(folder?'Open projects/'+folder+' and explain the village settings. Suggest three ways to change the adventure. Keep the published copy intact.':'Run doctor, then help me plan a small game. Ask what I want the player to do before building.');
 function copyBox(text){return '<textarea id="copyText" aria-label="Text to copy" readonly>'+esc(text)+'</textarea><button class="btn secondary" data-action="copy">Copy to clipboard</button>';}
-async function agents(){
-  agentList=await api('agents');
-  selected=selected||agentList.agents.find(a=>a.state==='configured')?.id||'codex';
-  agentPage();
-}
-function agentPage(saved){
-  const all=agentList.agents;
-  const agent=all.find(a=>a.id===selected);
-  render(`<h1>Connect your agent</h1><p>Pick the app you use to write games. Studio adds a read-only MCP server for toolkit and ABrain lookups.</p>
-    <div class="split"><section>${[...all,{id:'other',label:'Other agent',scope:'Manual'}].map(a=>`<button class="choice ${selected===a.id?'selected':''}" aria-pressed="${selected===a.id}" data-action="choose" data-id="${a.id}">${a.label}<small>${a.state==='configured'?'Configured':a.scope}</small></button>`).join('')}</section><section class="panel" id="settings"></section></div>`,'agents');
-  const panel=$('settings');
-  if(!agent){
-    panel.innerHTML='<h2>Manual connection</h2><p>Merge the server entry into your agent’s MCP settings and restart the agent. If it only supports files, ask it to read skills/geppetto-studio/SKILL.md.</p>'+copyBox(JSON.stringify(agentList.manual,null,2));
-    return;
-  }
-  const done=agent.state==='configured';
-  panel.innerHTML=`<div class="kicker">${agent.scope==='User'?'User profile · all projects':'This Studio folder only'}</div>
-    <h2>${agent.label}</h2><pre>${esc(agent.file)}</pre>`+
-    (done?`<p class="success">${saved?'Settings saved · '+saved.tools+' tools verified':'Geppetto entry present'}</p>
-      ${saved?.backup?'<details><summary>Backup location</summary><pre>'+esc(saved.backup)+'</pre></details>':''}
-      <p>Reopen ${agent.label} in the folder below. Approve the connection if prompted, then ask the agent to call studio_info.</p>
-      <pre>${esc(data.root)}</pre><p class="tight">Try this prompt next.</p>${copyBox(promptFor(session?.id))}`:
-     agent.state==='available'?`<p>Studio will check the tools, back up any existing file and add one server named <b>geppetto</b>. Your model and credentials stay unchanged.</p>
-       <button class="btn" data-action="configure">Configure ${agent.label} ${arrow}</button>
-       <p class="note">The agent may ask you to trust this folder or approve the connection. You can also use Studio without an agent.</p>`:
-       `<p>${agent.state==='conflict'?'A different Geppetto entry already exists.':'Studio could not safely update this file.'} Your settings are unchanged. Review the file and use the manual connection if needed.</p><button class="btn secondary" data-action="choose" data-id="other">Show manual setup</button>`)+
-    '<div class="space"><button class="link" data-action="home">← Back to Studio</button></div>';
+async function connectionPage(){
+  const config=await api('connection');
+  render(`<h1>MCP Connection</h1>
+    <p>Use any coding agent that can launch a local MCP server over stdio.</p>
+    <div class="split"><section>
+    <div class="kicker">Local diagnostics</div><h2>Test Studio and ABrain</h2>
+    <p>Start a temporary server, check its tools and read a guide from a local search result.</p>
+    <button class="btn" data-action="verify-mcp">Run diagnostics</button>
+    <p id="diagnostic" role="status"></p>
+    <h2>Confirm agent access</h2>
+    <p>Ask your agent to call <code>studio_info</code> and search for village with <code>abrain_search</code>. Only the agent can confirm it has access.</p>
+    </section><section class="panel"><div class="kicker">Read-only tools</div>
+    <h2>Local server settings</h2>
+    <p>The install prompt asks your agent to register <b>geppetto</b>. For manual setup, use the command and arguments below in your client. Keep each argument separate.</p>
+    ${copyBox(JSON.stringify(config,null,2))}
+    <p class="note">Reload your client if needed. Update the paths if you move Studio.</p>
+    </section></div>`,'connection');
 }
 function steps(i){
   return '<div class="steps">'+['Personalize','Playtest','Publish'].map((name,k)=>'<span class="pill '+(i===k?'on':'')+'"><b>'+(i>k?'✓':k+1)+'</b>'+name+'</span>').join('')+'<small>First game tutorial</small></div>';
@@ -136,7 +126,7 @@ async function publish(){
     <div class="actions"><a class="btn" target="_blank" rel="noopener" href="${url}">Play game ↗</a><a class="btn secondary" download="${session.id}.zip" href="${url}offline.zip">Download ZIP</a></div>
     <p class="note">Your editable project</p><pre>${esc(session.folder)}</pre><button class="link" data-action="home">← Back to Studio</button></section>
     <section class="panel"><h2>Make it yours</h2><p>Open the Studio folder in your agent. Try this prompt to go beyond scenery and music.</p>
-    ${copyBox(promptFor(session.id))}<div class="space"><button class="link" data-action="agents">Set up an agent ${arrow}</button></div></section></div>`);
+    ${copyBox(promptFor(session.id))}<div class="space"><button class="link" data-action="connection">MCP Connection ${arrow}</button></div></section></div>`);
 }
 async function task(b,label,fn){
   const old=b.innerHTML;
@@ -152,18 +142,20 @@ document.addEventListener('click',async e=>{
     if(action==='library')$('library').click();
     if(action==='check')check();
     if(action==='close')$('modal').close();
-    if(action==='agents')await agents();
-    if(action==='choose'){selected=b.dataset.id;agentPage();}
-    if(action==='configure'){
-      const id=selected;
-      await task(b,'Verifying tools…',async()=>{
-        const saved=await api('configure',{id});
-        agentList.agents.find(a=>a.id===id).state=saved.state;
-        if(selected===id&&$('settings'))agentPage(saved);
-      });
-    }
+    if(action==='connection')await connectionPage();
+    if(action==='verify-mcp')await task(b,'Checking...',async()=>{
+      const status=$('diagnostic');
+      status.className='';status.textContent='Checking the local server and ABrain...';
+      try{
+        const {tools}=await api('verify-mcp');
+        status.className='success';
+        status.textContent='Local check passed. '+tools+' tools available. ABrain search and read verified.';
+      }catch(err){status.textContent='Local check failed. '+err.message;}
+    });
     if(action==='copy'){
-      $('copyText').select();await navigator.clipboard.writeText($('copyText').value);b.textContent='Copied';
+      $('copyText').select();
+      try{await navigator.clipboard.writeText($('copyText').value);b.textContent='Copied';}
+      catch{b.textContent='Text selected. Use Copy to finish.';}
     }
     if(action==='design')design();
     if(action==='preview')preview();

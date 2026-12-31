@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {connection} from './mcp.mjs';
+import {execFileSync} from 'node:child_process';
+import {root,version} from './config.mjs';
+import {join} from 'node:path';
 import {teamSetup,specialists,specialist} from './specialists.mjs';
-import {version} from './config.mjs';
 
 test('read-only MCP session with cited retrieval',async t=>{
   const client=new Client({name:'studio-tests',version:'1.0.0'});
-  await client.connect(new StdioClientTransport(connection().mcpServers.geppetto));
+  const setup=JSON.parse(execFileSync(process.execPath,[join(root,'portable','studio.mjs'),'install-agent']));
+  await client.connect(new StdioClientTransport(setup.mcpServers.geppetto));
   t.after(()=>client.close());
   const names=(await client.listTools()).tools.map(t=>t.name);
   for(const tool of ['studio_start','studio_recipe','studio_api','studio_info','studio_assets','studio_context','abrain_search','abrain_read'])assert(names.includes(tool));

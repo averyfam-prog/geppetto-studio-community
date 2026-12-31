@@ -1,4 +1,4 @@
-# Geppetto Studio v0.59.0
+# Geppetto Studio v0.60.0
 
 Games automatically try WebGPU and then WebGL 2. Both paths run offline with the same controls and simulation. WebGL 2 keeps lighting, animated water and shadows but skips expensive screen effects. Use built-in materials for portability. Custom WGSL-only effects still require WebGPU. Older exports keep the player they shipped with. To update, rebuild and test a copy of the project with this version.
 
@@ -254,7 +254,9 @@ Windows users can double-click **studio.cmd**. On macOS or Linux run **./studio*
 
 ### Automatic setup
 
-Choose **Connect your agent**, select your client and review the destination. Click **Configure** to check the bundled server and save its five read-only tools. Codex and Hermes use your user settings. Claude Code, VS Code and Cursor use settings inside the extracted folder. Studio backs up existing files beside the original with a .before-geppetto- suffix and unique ID. Keep backups private. Conflicting entries or unreadable settings need manual review. Choose **Other agent** for a configuration to copy. If you move Studio, update the paths in your existing entry.
+The install prompt works with clients that launch local MCP servers over stdio. After checking the kit, the agent runs `install-agent` without arguments. Studio tests a local ABrain search and reads the matching guide, then returns the verified server definition under `mcpServers.geppetto`. This step leaves settings unchanged. The agent registers the command, argument list and environment through its own client. Clients that require interactive approval may need you to finish setup.
+
+Open **MCP Connection** and choose **Run diagnostics** to test the local server independently of your agent. For manual setup, copy the settings and add the geppetto server in your client. Preserve existing entries. If you move Studio, update the paths in your client. Studio does not read or write client settings.
 
 Restart your agent, open the Studio folder, review any trust prompt and ask the agent to call studio_info. Give it permission to edit your project and run the launcher. Try this prompt.
 

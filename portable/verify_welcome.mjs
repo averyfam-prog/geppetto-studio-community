@@ -1,8 +1,8 @@
-/** Run the whole browser flow against temporary profiles and a copy of the sample shelf. */
+/** Run the whole browser flow against the local MCP server and a copy of the sample shelf. */
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
-import {mkdtempSync,cpSync,readFileSync,readdirSync,existsSync} from 'node:fs';
+import {mkdtempSync,cpSync,readFileSync,readdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 
@@ -11,11 +11,9 @@ const kit=resolve(process.argv[2]||'.');
 const load=name=>import(pathToFileURL(join(kit,'portable',name+'.mjs')));
 const {start}=await load('desktop');
 const {browser}=await load('config');
-const {profiles}=await load('agents');
-const agents=profiles(base,join(base,'test-user'),{});
 cpSync(resolve(process.argv[3]||join(kit,'library')),join(base,'library'),{recursive:true});
 const original=JSON.parse(readFileSync(join(base,'library/catalog.json'))).games;
-const app=await start({open:false,base,agents});
+const app=await start({open:false,base});
 let chrome;
 try{
   const origin=new URL(app.url).origin;
@@ -37,17 +35,28 @@ try{
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.setViewportSize({width:1320,height:890});
   await action('check');await action('close');
-  await action('agents');
-  await page.waitForSelector('#settings');
-  await shot('agents');
-  for(const p of agents){
-    await page.locator('[data-id="'+p.id+'"]').click();
-    await action('configure');
-    await page.waitForSelector('.success');
-    assert(existsSync(p.file));
-    console.log('Saved',p.label);
+  for(const action of ['agents','configure']){
+    const status=await page.evaluate(async action=>(await fetch('/api',{method:'POST',
+      headers:{'Content-Type':'application/json','X-Studio-Key':sessionStorage.getItem('studio')},
+      body:JSON.stringify({action})})).status,action);
+    assert.equal(status,400);
   }
-  await action('home');await action('design');await shot('tutorial');
+  await action('connection');
+  const box=page.locator('#copyText');
+  const config=await box.inputValue();
+  assert.equal(JSON.parse(config).mcpServers.geppetto.args.at(-1),'mcp');
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}}));
+  await action('copy');
+  assert.equal(await page.evaluate(()=>window.copied),config);
+  await action('verify-mcp');
+  await page.getByText('ABrain search and read verified.',{exact:false}).waitFor();
+  await shot('connection');
+  await page.setViewportSize({width:390,height:844});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await shot('connection-phone');
+  await page.setViewportSize({width:1320,height:890});
+  await action('home');
+  await action('design');await shot('tutorial');
   await page.fill('[name=name]','A walk in the woods');
   await page.click('#project button');
   await page.waitForSelector('#publish:enabled',{timeout:40000});
