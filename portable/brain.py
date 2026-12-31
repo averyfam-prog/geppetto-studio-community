@@ -172,11 +172,17 @@ def retrieve(records, digest, term, mode, cfg):
             hits = [asdict(hit) for hit in snapshot.search(term, limit=5)]
             if snapshot.retrieval != 'lexical-fallback':
                 engine=provider if snapshot.retrieval=='hybrid' else 'lexical'
+                # Prefer a documented binding over incidental shortcut examples.
+                binding = term.strip().lower()
+                is_code = re.fullmatch(r'(?:key[a-z]|digit[0-9]|arrow(?:up|down|left|right)|space|enter|shift(?:left|right))', binding)
                 # Prefer exact card IDs over fuzzy neighbours.
                 key=term.lower().removeprefix('studio.').removesuffix('()')
                 for r in records:
                     if ((r.id.startswith(('api-','recipes-')) and r.text.splitlines()[0]=='id: '+key)
-                            or r.id.startswith('asset-') and r.text.split(' ')[0]==key):
+                            or r.id.startswith('asset-') and r.text.split(' ')[0]==key
+                            or is_code and r.id.startswith('controls-') and any(
+                                line.startswith('|') and line.lower().rstrip().endswith('| '+binding+' |')
+                                for line in r.text.splitlines())):
                         direct=asdict(snapshot.search(r.id,limit=1)[0])
                         hits=([direct]+[h for h in hits if h['citation']['record_id']!=r.id])[:5]
                         break
