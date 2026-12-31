@@ -116,3 +116,18 @@ For custom world games Studio.sailingShip({flag:'#952830',seed:7}) returns a gro
 Studio.exchange(ports,goods,capacity=8) supplies price(portIndex,itemIndex), gold, cargo, used(), reset() and trade(portIndex,itemIndex,signedAmount). Positive buys and negative sells. Failed trades return false without changing state.
 
 Open ocean refines the grid when fitting short waves. Call water.userData.surfaceAt(x,z,tick) for actual triangle height, heightAt for continuous height and surfaceInfo() for grid spacing and crestLimit. Keep dry areas above crestLimit. Use inspect('depth'), inspect('normal'), inspect('foam') or inspect('reflection') to isolate artifacts and inspect('beauty') to return.
+
+## Compose a voyage with custom rules
+
+Use editable SOURCE NEW_DIR to copy a matching game.json project to JavaScript. Keep the original description for the editor and undo. Add setup to the existing options. Keep the original saveIdentity for compatible slots and choose a new schema when adding required state.
+
+    Studio.voyage({setup({parts,ledger,ship}){
+      parts.use('goal',{initial:{arrived:false},validate:s=>typeof s?.arrived==='boolean',
+        event({state},{type,data}){
+          if(type==='mode' && data.from==='sea' && data.to==='port')state.arrived=true
+        }})
+    }})
+
+Use Studio.mountVoyage(ctx,options) inside Studio.start for a custom wrapper. Supply open-ocean and boat-wake and player controls. Replace hud, marketView, steer, follow, route, canBoard, canLand, createShip or createPort selectively. Defaults are Studio.voyageHUD, voyageMarket, sail, voyageCamera, cyclic port order, quay and destination checks, sailingShip and harbor. The default shop and HUD work together. Use Studio.exchange for independent markets.
+
+Studio.systems(seed,context) runs components in registration order. A step receives (api,dt,input,tick). Read api.state afresh after reset or restore. Use api.random() and api.emit(type,data). Events emitted during event handlers are delivered next tick. Store JSON data and validate each state shape. snapshot and restore retain stream position and pending events. Call dispose on removal. Coordinates are metres, Y up, forward along negative Z at heading zero.

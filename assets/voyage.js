@@ -1,3 +1,4 @@
+import {systems} from './systems.js';
 import * as T from 'three/webgpu';
 import {voyageSaves} from './saves.js';
 import {sailingShip,harbor} from './maritime.js';
@@ -35,7 +36,7 @@ export function inReach(point,a,b,radius){
   return Math.hypot(point.x-a.x-t*x,point.z-a.z-t*z)<=radius;
 }
 
-function overlay(title,action){
+export function voyageHUD(title,action){
   const root=document.createElement('section');
   root.style.cssText='position:fixed;inset:0;pointer-events:none;color:#fff2da;z-index:5;font:500 clamp(12px,1.25vw,17px)/1.42 system-ui';
   document.body.append(root);
@@ -76,175 +77,202 @@ function overlay(title,action){
     ctx.rotate(yaw);ctx.fillStyle='#7ff2e0';ctx.beginPath();ctx.moveTo(0,-17);
     ctx.lineTo(10,12);ctx.lineTo(0,7);ctx.lineTo(-10,12);ctx.fill();ctx.restore();
   }
-  return {info,nav,shop,prompt,market,button,compass,chart,banner};
+  return {dispose:()=>root.remove(),info,nav,shop,prompt,market,button,compass,chart,banner};
 }
 
-export function voyage({title='Salt Passage',ports=['Amber Bay','Cape Rose'],goods=['Tea','Linen'],
-  captain='Morgan',goal=360,flag='#892739',mood='sunset',economy={},ocean={},saveIdentity}={}){
-  const S=window.Studio,ledger=exchange(ports,goods,economy.capacity,economy.startingGold);
-  return S.start(({scene,camera,seed})=>{
-    const sea=window.Assets.make('open-ocean',seed,{swell:.035,ripples:1.25,foam:1.3,
-      reflection:.85,clarity:.6,shallow:'#387580',deep:'#132d48'});
-    const water=sea.userData;
-    water.fit({width:640,length:640,units:6,level:-1.35});
-    water.configure({wavelength:2.6,heading:234,foamWidth:.16,glint:.7,sunlight:'#ffd4a0'});
-    const bottom=new T.Mesh(new T.PlaneGeometry(650,650),new T.MeshBasicMaterial({color:0x10394b}));
-    bottom.rotation.x=-Math.PI/2;bottom.position.y=-14;scene.add(bottom);
-    const wake=window.Assets.make('boat-wake',seed+1,{spread:3,length:12,width:.76});
-    const ship=sailingShip({seed,flag}),coast=new T.Group();
-    const town=S.village({seed,landscape:false,rows:3,residents:8,kinds:['inn','smithy','cottage','hall']});
-    const sky=new T.Mesh(new T.SphereGeometry(650,48,24),new T.MeshBasicMaterial({side:T.BackSide}));
-    sky.userData.studioSky='coast';sky.renderOrder=-100;
-    scene.add(sky);
-    const portsArt=new Map();
-    const colors=[0x973734,0x245e98,0x257865,0x704067,0x926321];
-    const bunting=new T.MeshStandardMaterial({side:T.DoubleSide});
-    for(const s of [-1,1])for(let i=0;i<4;i++){
-      const flag=new T.Mesh(new T.PlaneGeometry(.86,1.62),bunting);
-      flag.position.set(s*4.33,2.35,17-14*i);coast.add(flag);
-      const pole=new T.Mesh(new T.CylinderGeometry(.05,.078,3.36,6),new T.MeshStandardMaterial({color:0x482921}));
-      pole.position.set(s*4.76,1.68,17-14*i);coast.add(pole);
-    }
-    coast.add(town.group);
-    function dress(index){
-      if(!portsArt.has(index))portsArt.set(index,harbor({seed:seed+index*59,roof:[0x824630,0x334d67,0x357368,0x8a3847,0x795944][index]}));
-      for(const [id,g] of portsArt)if(id!==index)coast.remove(g);
-      coast.add(portsArt.get(index));
-      bunting.color.setHex(colors[index]);
-    }
-    const sunlight=new T.DirectionalLight(mood==='dawn'?0xffcdad:0xffdfb0,mood==='daylight'?2.3:1.35);
-    sunlight.position.set(-40,34,27);
-    scene.add(sea,ship,wake,coast,new T.HemisphereLight(0xffead3,0x7b7990,mood==='daylight'?2.1:1.32),sunlight);
-    scene.fog=new T.FogExp2(0xe5b897,.0038);
-    const merchant=S.villager({seed:seed+77,trade:'merchant',x:1.8,z:23.5,yaw:Math.PI});
-    coast.add(merchant.group);
-    const bounds=town.playerOptions();
-    for(const s of [-1,1])for(let i=0;i<4;i++)
-      bounds.solids.push({x:s*4.76,z:17-14*i,w:.16,d:.16,bottom:0,top:3.36});
-    const hero=S.player({...bounds,worldRadius:65,walk:4.5,run:7,
-      character:{skeleton:'biped',style:'explorer',meshMode:'adventure'}});
-    scene.add(hero.group);
-    const p=hero.group.position;
-    let port=0,mode='intro',prev=new Set(),orders=[],x=0,z=0,yaw=0,speed=0,visited=0;
-    const ui=overlay(title,cmd=>orders.push(cmd));
-    const log=saveIdentity?voyageSaves(saveIdentity,ports,goods,ledger.capacity,
-      ()=>({port:ports[port],visited,gold:ledger.gold,goods,cargo:ledger.cargo}),
-      state=>orders.push({load:state})):null;
-    const saves=log?ui.button(ui.nav,'Saves','saves'):null;
-    const contact=new T.Mesh(new T.CircleGeometry(.45,24),new T.MeshBasicMaterial({
-      color:0x150f20,transparent:true,opacity:.34,depthWrite:false}));
-    contact.rotation.x=-Math.PI/2;scene.add(contact);
-    ui.shop.style.zIndex='33';
-    const next=()=> (port+1)%ports.length;
-    function setMode(value){
-      mode=value;ui.shop.hidden=true;
-      const sailing=mode==='sea';
-      dress(sailing?next():port);
-      hero.group.visible=mode==='port';ship.userData.sails(sailing);wake.visible=sailing;
-      wake.userData.reset();
-      water.tune({swell:sailing?(ocean.swell??.105):.035,foam:sailing?(ocean.foam??1.95):1.3});
-      speed=0;yaw=0;x=sailing?0:-4.65;z=sailing?214:38;
-      if(!sailing){hero.reset();p.set(0,.04,38);}
-      ui.banner.hidden=mode!=='intro';
-      ui.chart.hidden=!sailing;ui.nav.hidden=mode==='intro';ui.info.hidden=mode==='intro';
+export function sail(state,input,dt){
+  let {yaw,speed,x,z}=state;
+  yaw+=dt*1.45*Math.max(-1,Math.min(1,input.steer+input.right));
+  speed+=(input.forward*(input.forward>0?17:8)-speed)*(1-Math.exp(-dt*2));
+  return {yaw,speed,x:x+Math.sin(yaw)*speed*dt,z:z-Math.cos(yaw)*speed*dt};
+}
+export function voyageCamera(camera,{x,z,yaw}){
+  camera.position.set(x-18*Math.sin(yaw)+5*Math.cos(yaw),9,z+18*Math.cos(yaw)+5*Math.sin(yaw));
+  camera.lookAt(x+12*Math.sin(yaw),2,z-12*Math.cos(yaw));
+}
+export function voyage(options={}){
+  return window.Studio.start(ctx=>mountVoyage(ctx,options),{style:'cinematic',controls:{preset:'player',arrows:true,buttons:[]}});
+}
 
-    }
-    function market(){
-      const el=ui.shop;el.hidden=false;el.replaceChildren();
-      const line=document.createElement('strong');
-      line.textContent=ports[port]+'   \u00b7   '+ledger.gold+' gold   \u00b7   Hold '+ledger.used()+'/'+ledger.capacity;
-      el.append(line);
-      const guide=document.createElement('div');
-      guide.style.color='#9de5d8';
-      const best=goods.findIndex((_,i)=>ledger.price(next(),i)>ledger.price(port,i));
-      guide.textContent=best<0?'Sell your cargo here. Wait for a better price to buy.':
-        'Harbor trader: '+goods[best]+' earns more at '+ports[next()]+'.';
-      el.append(guide);
-      goods.forEach((name,i)=>{
-        const row=document.createElement('div');row.style.marginTop='.6em';
-        row.textContent=name+' \u00d7 '+ledger.cargo[i]+'   \u00b7   '+ledger.price(port,i)+' gold   \u00b7   '+ledger.price(next(),i)+' at '+ports[next()]+'\n';
-        ui.button(row,'Buy','buy'+i).disabled=ledger.used()===ledger.capacity||ledger.gold<ledger.price(port,i);
-        ui.button(row,'Sell','sell'+i).disabled=!ledger.cargo[i];for(const button of row.querySelectorAll('button'))if(button.disabled)button.style.opacity='.46';
-        el.append(row);
-      });
-      ui.button(el,'Leave market','market');
-    }
-    setMode('intro');
-    const touch=window.matchMedia?.('(pointer: coarse)').matches;
-    return (dt,keys,tick)=>{
-      if(log?.active())return;
-      const pressed=k=>keys.has(k)&&!prev.has(k);
-      if(pressed('KeyR'))orders.push('reset');
-      if(pressed('Space')||pressed('Enter')||pressed('KeyF'))orders.push('use');
-      if(pressed('KeyT')||pressed('Escape')&&!ui.shop.hidden)orders.push('market');
-      const board=()=>inReach(p,{x:0,z:30},{x:0,z:45},2.25);
-      const land=()=>Math.hypot(x,z-41)<23;
-      for(const cmd of orders){
-        if(cmd.load){
-          ledger.restore(cmd.load);port=ports.indexOf(cmd.load.port);visited=cmd.load.visited;setMode('port');break;
-        }
-        if(cmd==='saves'&&mode==='port'){log.open();break;}
-        if(cmd==='reset'){ledger.reset();port=visited=0;setMode('port');break;}
-        if(mode==='intro'){setMode('port');break;}
-        if(mode==='port'&&cmd==='market'){if(ui.shop.hidden)market();else ui.shop.hidden=true;continue;}
-        if(!ui.shop.hidden){
-          if(cmd==='use')ui.shop.hidden=true;
-          else if(/^(buy|sell)\d$/.test(cmd)){ledger.trade(port,+cmd.at(-1),cmd.startsWith('buy')?1:-1);market();}
-          continue;
-        }
-        if(cmd==='use'){
-          if(mode==='sea'&&land()){port=next();visited++;setMode('port');}
-          else if(mode==='port'&&board())setMode('sea');
-          else if(mode==='port')market();
-        }
+export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape Rose'],goods=['Tea','Linen'],
+  captain='Morgan',goal=360,flag='#892739',mood='sunset',economy={},ocean={},saveIdentity,
+  setup,hud=voyageHUD,steer=sail,follow=voyageCamera,marketView,route,canBoard,canLand,
+  createShip=sailingShip,createPort=harbor}={}){
+  const S=window.Studio,ledger=exchange(ports,goods,economy.capacity,economy.startingGold);
+  const {scene,camera,seed}=ctx;
+  const sea=window.Assets.make('open-ocean',seed,{swell:.035,ripples:1.25,foam:1.3,
+    reflection:.85,clarity:.6,shallow:'#387580',deep:'#132d48'});
+  const water=sea.userData;
+  water.fit({width:640,length:640,units:6,level:-1.35});
+  water.configure({wavelength:2.6,heading:234,foamWidth:.16,glint:.7,sunlight:'#ffd4a0'});
+  const bottom=new T.Mesh(new T.PlaneGeometry(650,650),new T.MeshBasicMaterial({color:0x10394b}));
+  bottom.rotation.x=-Math.PI/2;bottom.position.y=-14;scene.add(bottom);
+  const wake=window.Assets.make('boat-wake',seed+1,{spread:3,length:12,width:.76});
+  const ship=createShip({seed,flag}),coast=new T.Group();
+  const town=S.village({seed,landscape:false,rows:3,residents:8,kinds:['inn','smithy','cottage','hall']});
+  const sky=new T.Mesh(new T.SphereGeometry(650,48,24),new T.MeshBasicMaterial({side:T.BackSide}));
+  sky.userData.studioSky='coast';sky.renderOrder=-100;
+  scene.add(sky);
+  const portsArt=new Map();
+  const colors=[0x973734,0x245e98,0x257865,0x704067,0x926321];
+  const bunting=new T.MeshStandardMaterial({side:T.DoubleSide});
+  for(const s of [-1,1])for(let i=0;i<4;i++){
+    const flag=new T.Mesh(new T.PlaneGeometry(.86,1.62),bunting);
+    flag.position.set(s*4.33,2.35,17-14*i);coast.add(flag);
+    const pole=new T.Mesh(new T.CylinderGeometry(.05,.078,3.36,6),new T.MeshStandardMaterial({color:0x482921}));
+    pole.position.set(s*4.76,1.68,17-14*i);coast.add(pole);
+  }
+  coast.add(town.group);
+  function dress(index){
+    if(!portsArt.has(index))portsArt.set(index,createPort({seed:seed+index*59,roof:[0x824630,0x334d67,0x357368,0x8a3847,0x795944][index]}));
+    for(const [id,g] of portsArt)if(id!==index)coast.remove(g);
+    coast.add(portsArt.get(index));
+    bunting.color.setHex(colors[index]);
+  }
+  const sunlight=new T.DirectionalLight(mood==='dawn'?0xffcdad:0xffdfb0,mood==='daylight'?2.3:1.35);
+  sunlight.position.set(-40,34,27);
+  scene.add(sea,ship,wake,coast,new T.HemisphereLight(0xffead3,0x7b7990,mood==='daylight'?2.1:1.32),sunlight);
+  scene.fog=new T.FogExp2(0xe5b897,.0038);
+  const merchant=S.villager({seed:seed+77,trade:'merchant',x:1.8,z:23.5,yaw:Math.PI});
+  coast.add(merchant.group);
+  const bounds=town.playerOptions();
+  for(const s of [-1,1])for(let i=0;i<4;i++)
+    bounds.solids.push({x:s*4.76,z:17-14*i,w:.16,d:.16,bottom:0,top:3.36});
+  const hero=S.player({...bounds,worldRadius:65,walk:4.5,run:7,
+    character:{skeleton:'biped',style:'explorer',meshMode:'adventure'}});
+  scene.add(hero.group);
+  const p=hero.group.position;
+  let port=0,mode='intro',prev=new Set(),orders=[],x=0,z=0,yaw=0,speed=0,visited=0;
+  const order=cmd=>orders.push(cmd);
+  const ui=hud(title,order);
+  const parts=systems(seed,{...ctx,ledger,hero,ship,water,town,coast,ui,order});
+  const log=saveIdentity?voyageSaves(saveIdentity,ports,goods,ledger.capacity,
+    ()=>({port:ports[port],visited,gold:ledger.gold,goods,cargo:ledger.cargo,...(parts.size?{systems:parts.snapshot()}:{})}),
+    state=>orders.push({load:state}),parts.validate):null;
+  const saves=log?ui.button(ui.nav,'Saves','saves'):null;
+  const contact=new T.Mesh(new T.CircleGeometry(.45,24),new T.MeshBasicMaterial({
+    color:0x150f20,transparent:true,opacity:.34,depthWrite:false}));
+  contact.rotation.x=-Math.PI/2;scene.add(contact);
+  ui.shop.style.zIndex='33';
+  const next=()=>route?route(port,ports):(port+1)%ports.length;
+  function setMode(value){
+    if(parts.size)parts.emit('mode',{from:mode,to:value,port:ports[port]});
+    mode=value;ui.shop.hidden=true;
+    const sailing=mode==='sea';
+    dress(sailing?next():port);
+    hero.group.visible=mode==='port';ship.userData.sails(sailing);wake.visible=sailing;
+    wake.userData.reset();
+    water.tune({swell:sailing?(ocean.swell??.105):.035,foam:sailing?(ocean.foam??1.95):1.3});
+    speed=0;yaw=0;x=sailing?0:-4.65;z=sailing?214:38;
+    if(!sailing){hero.reset();p.set(0,.04,38);}
+    ui.banner.hidden=mode!=='intro';
+    ui.chart.hidden=!sailing;ui.nav.hidden=mode==='intro';ui.info.hidden=mode==='intro';
+
+  }
+  function market(){
+    (marketView??voyageMarket)({ui,ledger,ports,goods,port,next});
+  }
+  setup?.({...ctx,parts,ledger,hero,ship,water,town,coast,ui,order,ports,goods});
+  setMode('intro');
+  const touch=window.matchMedia?.('(pointer: coarse)').matches;
+  const update=(dt,keys,tick)=>{
+    if(log?.active())return;
+    const pressed=k=>keys.has(k)&&!prev.has(k);
+    if(pressed('KeyR'))orders.push('reset');
+    if(pressed('Space')||pressed('Enter')||pressed('KeyF'))orders.push('use');
+    if(pressed('KeyT')||pressed('Escape')&&!ui.shop.hidden)orders.push('market');
+    const board=()=>canBoard?canBoard(p,port):inReach(p,{x:0,z:30},{x:0,z:45},2.25);
+    const land=()=>canLand?canLand({x,z,yaw,speed},next()):Math.hypot(x,z-41)<23;
+    for(const cmd of orders){
+      if(cmd.load){
+        parts.restore(cmd.load.systems);ledger.restore(cmd.load);port=ports.indexOf(cmd.load.port);visited=cmd.load.visited;setMode('port');break;
       }
-      orders=[];prev=new Set(keys);
-      const input=hero.input(keys),sailing=mode==='sea';
-      if(sailing){
-        yaw+=dt*1.45*Math.max(-1,Math.min(1,input.steer+input.right));
-        speed+=(input.forward*(input.forward>0?17:8)-speed)*(1-Math.exp(-dt*2));
-        x=Math.max(-110,Math.min(110,x+Math.sin(yaw)*speed*dt));
-        z=Math.max(45,Math.min(245,z-Math.cos(yaw)*speed*dt));
-        if(land()&&speed>0)speed*=.88;
-        camera.position.set(x-18*Math.sin(yaw)+5*Math.cos(yaw),9,z+18*Math.cos(yaw)+5*Math.sin(yaw));
-        camera.lookAt(x+12*Math.sin(yaw),2,z-12*Math.cos(yaw));
-        ui.compass(x,z,yaw);
-      }else if(mode==='port'){
-        const oldX=p.x,oldZ=p.z;
-        hero.step(dt,ui.shop.hidden?{...input,jump:false}:{});
-        if(Math.abs(p.x)>22||p.z< -38||p.z>45.6||(p.z>25.45&&Math.abs(p.x)>1.72)){
-          p.x=oldX;p.z=oldZ;
-        }
-        hero.follow(camera,dt);
-      }else{
-        camera.position.set(15+Math.sin(tick/260)*4,10.3,58);
-        camera.lookAt(-3,4,21);
+      if(cmd==='saves'&&mode==='port'){log.open();break;}
+      if(cmd==='reset'){parts.reset();ledger.reset();port=visited=0;setMode('port');break;}
+      if(mode==='intro'){setMode('port');break;}
+      if(mode==='port'&&cmd==='market'){if(ui.shop.hidden)market();else ui.shop.hidden=true;continue;}
+      if(!ui.shop.hidden){
+        if(cmd==='use')ui.shop.hidden=true;
+        else if(/^(buy|sell)\d$/.test(cmd)){ledger.trade(port,+cmd.at(-1),cmd.startsWith('buy')?1:-1);market();}
+        continue;
       }
-      contact.visible=hero.group.visible;contact.position.set(p.x,.064,p.z);
-      town.step(dt,sailing?ship.position:p);merchant.step(dt,()=>0);
-      // Flag the actual style and surface bounds for automated inspection.
-      water.update(tick);
-      water.floatAt(ship,x,z,tick,{yaw:-yaw,radius:4});
-      if(sailing)wake.userData.follow(x-6*Math.sin(yaw),z+6*Math.cos(yaw),tick,sea);
-      ui.nav.hidden=mode==='intro'||!ui.shop.hidden;
-      ui.prompt.hidden=sailing&&!land();
-      const prompt=sailing?'Disembark':board()?'Board ship':'Visit trader';
-      ui.market.hidden=sailing||!board();
-      if(saves)saves.hidden=sailing;
-      if(ui.prompt.textContent!==prompt)ui.prompt.textContent=prompt;
-      const target=ports[next()],progress=ledger.gold>=goal?'Fortune made!':ledger.gold+' / '+goal+' gold';
-      const status=sailing?'Sail to '+target+'   \u00b7   '+Math.round(Math.hypot(x,z-41))+' m':
-        ports[port]+'   \u00b7   Captain '+captain+'   \u00b7   '+progress;
-      const hint=touch?
-        (sailing?(land()?'Tap Disembark':'Steer with the stick  /  Follow the chart'):
-          board()?'Trade or board for '+target+'  /  Drag to look':'Walk with the stick  /  Drag to look'):
-        sailing?(land()?'Space to land':'\u2191 Sail   \u2190 \u2192 Steer   \u00b7   Follow the chart'):
-        board()?'T Trade   \u00b7   Space to sail for '+target+'   \u00b7   \u2191 Walk':'Arrows to explore   \u00b7   Return to the pier to sail';
-      const label=status+'\n'+hint;
-      if(ui.info.textContent!==label)ui.info.textContent=label;
-      window.gameState={mode,water:water.surfaceInfo(),buildingStyle:town.group.userData.storybook?'storybook':'classic',port:ports[port],destination:target,visited,gold:ledger.gold,cargo:ledger.cargo.slice(),
-        x:sailing?x:p.x,z:sailing?z:p.z,heading:sailing?yaw:-hero.group.rotation.y,
-        board:mode==='port'&&board(),land:sailing&&land(),market:!ui.shop.hidden,won:ledger.gold>=goal};
-    };
-  },{style:'cinematic',controls:{preset:'player',arrows:true,buttons:[]}});
+      if(cmd==='use'){
+        if(mode==='sea'&&land()){port=next();visited++;setMode('port');}
+        else if(mode==='port'&&board())setMode('sea');
+        else if(mode==='port')market();
+      }
+    }
+    orders=[];prev=new Set(keys);
+    const input=hero.input(keys),sailing=mode==='sea';
+    if(sailing){
+      ({yaw,speed,x,z}=steer({yaw,speed,x,z},input,dt));
+      x=Math.max(-110,Math.min(110,x));z=Math.max(45,Math.min(245,z));
+      if(land()&&speed>0)speed*=.88;
+      follow(camera,{x,z,yaw,speed});
+      ui.compass(x,z,yaw);
+    }else if(mode==='port'){
+      const oldX=p.x,oldZ=p.z;
+      hero.step(dt,ui.shop.hidden?{...input,jump:false}:{});
+      if(Math.abs(p.x)>22||p.z< -38||p.z>45.6||(p.z>25.45&&Math.abs(p.x)>1.72)){
+        p.x=oldX;p.z=oldZ;
+      }
+      hero.follow(camera,dt);
+    }else{
+      camera.position.set(15+Math.sin(tick/260)*4,10.3,58);
+      camera.lookAt(-3,4,21);
+    }
+    contact.visible=hero.group.visible;contact.position.set(p.x,.064,p.z);
+    town.step(dt,sailing?ship.position:p);merchant.step(dt,()=>0);
+    // Flag the actual style and surface bounds for automated inspection.
+    water.update(tick);
+    water.floatAt(ship,x,z,tick,{yaw:-yaw,radius:4});
+    if(sailing)wake.userData.follow(x-6*Math.sin(yaw),z+6*Math.cos(yaw),tick,sea);
+    ui.nav.hidden=mode==='intro'||!ui.shop.hidden;
+    ui.prompt.hidden=sailing&&!land();
+    const prompt=sailing?'Disembark':board()?'Board ship':'Visit trader';
+    ui.market.hidden=sailing||!board();
+    if(saves)saves.hidden=sailing;
+    if(ui.prompt.textContent!==prompt)ui.prompt.textContent=prompt;
+    const target=ports[next()],progress=ledger.gold>=goal?'Fortune made!':ledger.gold+' / '+goal+' gold';
+    const status=sailing?'Sail to '+target+'   \u00b7   '+Math.round(Math.hypot(x,z-41))+' m':
+      ports[port]+'   \u00b7   Captain '+captain+'   \u00b7   '+progress;
+    const hint=touch?
+      (sailing?(land()?'Tap Disembark':'Steer with the stick  /  Follow the chart'):
+        board()?'Trade or board for '+target+'  /  Drag to look':'Walk with the stick  /  Drag to look'):
+      sailing?(land()?'Space to land':'\u2191 Sail   \u2190 \u2192 Steer   \u00b7   Follow the chart'):
+      board()?'T Trade   \u00b7   Space to sail for '+target+'   \u00b7   \u2191 Walk':'Arrows to explore   \u00b7   Return to the pier to sail';
+    const label=status+'\n'+hint;
+    if(ui.info.textContent!==label)ui.info.textContent=label;
+    window.gameState={mode,water:water.surfaceInfo(),buildingStyle:town.group.userData.storybook?'storybook':'classic',port:ports[port],destination:target,visited,gold:ledger.gold,cargo:ledger.cargo.slice(),
+      x:sailing?x:p.x,z:sailing?z:p.z,heading:sailing?yaw:-hero.group.rotation.y,
+      board:mode==='port'&&board(),land:sailing&&land(),market:!ui.shop.hidden,won:ledger.gold>=goal};
+    if(parts.size){
+      parts.step(dt,{keys,state:window.gameState},tick);
+      window.gameState.systems=parts.snapshot();
+    }
+  };
+  update.parts=parts;
+  update.dispose=()=>{parts.dispose();ui.dispose?.();log?.dispose();};
+  return update;
+}
+
+export function voyageMarket({ui,ledger,ports,goods,port,next}){
+  const el=ui.shop;el.hidden=false;el.replaceChildren();
+  const line=document.createElement('strong');
+  line.textContent=ports[port]+'   \u00b7   '+ledger.gold+' gold   \u00b7   Hold '+ledger.used()+'/'+ledger.capacity;
+  el.append(line);
+  const guide=document.createElement('div');
+  guide.style.color='#9de5d8';
+  const best=goods.findIndex((_,i)=>ledger.price(next(),i)>ledger.price(port,i));
+  guide.textContent=best<0?'Sell your cargo here. Wait for a better price to buy.':
+    'Harbor trader: '+goods[best]+' earns more at '+ports[next()]+'.';
+  el.append(guide);
+  goods.forEach((name,i)=>{
+    const row=document.createElement('div');row.style.marginTop='.6em';
+    row.textContent=name+' \u00d7 '+ledger.cargo[i]+'   \u00b7   '+ledger.price(port,i)+' gold   \u00b7   '+ledger.price(next(),i)+' at '+ports[next()]+'\n';
+    ui.button(row,'Buy','buy'+i).disabled=ledger.used()===ledger.capacity||ledger.gold<ledger.price(port,i);
+    ui.button(row,'Sell','sell'+i).disabled=!ledger.cargo[i];for(const button of row.querySelectorAll('button'))if(button.disabled)button.style.opacity='.46';
+    el.append(row);
+  });
+  ui.button(el,'Leave market','market');
 }

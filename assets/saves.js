@@ -39,14 +39,15 @@ export function saveSlots({gameId,schema=1,validate,storage}){
   return slot;
 }
 
-export function voyageSaves(identity,ports,goods,capacity,read,apply){
+export function voyageSaves(identity,ports,goods,capacity,read,apply,validateSystems){
   const slots=saveSlots({...identity,validate:s=>{
     if(!s||!Number.isSafeInteger(s.gold)||s.gold<0||!Number.isSafeInteger(s.visited)||s.visited<0||
        !ports.includes(s.port)||!Array.isArray(s.goods)||JSON.stringify(s.goods)!==JSON.stringify(goods)||
        !Array.isArray(s.cargo)||s.cargo.length!==goods.length||
        s.cargo.some(x=>!Number.isSafeInteger(x)||x<0)||s.cargo.reduce((a,b)=>a+b,0)>capacity)
       throw Error('Incompatible port, cargo or balance');
-    return {port:s.port,visited:s.visited,gold:s.gold,goods,cargo:s.cargo.slice()};
+    const systems=validateSystems?.(s.systems);
+    return {port:s.port,visited:s.visited,gold:s.gold,goods,cargo:s.cargo.slice(),...(systems?{systems}:{})};
   }});
   const dialog=document.createElement('dialog');
   dialog.style.cssText='background:#102632;color:#ffeccb;border:1px solid #b98d53;border-radius:14px;font:16px system-ui;padding:1.4em;width:min(84vw,390px)';
@@ -113,5 +114,5 @@ export function voyageSaves(identity,ports,goods,capacity,read,apply){
     }catch(e){status.textContent=e.message;}
   };
   profile.onchange=index.onchange=show;
-  return {open(){show();dialog.showModal();},active:()=>dialog.open};
+  return {dispose(){dialog.remove();style.remove()},open(){show();dialog.showModal();},active:()=>dialog.open};
 }
