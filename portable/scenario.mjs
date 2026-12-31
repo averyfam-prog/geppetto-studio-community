@@ -1,3 +1,4 @@
+import {reviewFrame} from './quality.mjs';
 import {auditUI} from './ui-audit.mjs';
 import {z} from 'zod';
 import {inspectionSettings,probe,summarize} from './inspect.mjs';
@@ -166,6 +167,7 @@ export async function scenario(folder,input,replayId){
       if(a.inspect||a.pixels){
         image=join(out,'step-'+current+'.png');
         const png=await page.screenshot({path:image});
+        if(a.inspect)observed.quality=await reviewFrame(app,png,observed.scene,report.steps.at(-1)?.observed.scene);
         const prior=a.pixels?priorRun(folder,a.pixels.runId):previous?.report.steps[i]?.image?previous:null;
         if(prior){
           checkMatch(prior,spec,i,viewport,observed);
