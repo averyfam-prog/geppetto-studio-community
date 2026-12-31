@@ -1,4 +1,7 @@
 import './water-engine.js';
+import {journal,interactions} from './journal.js';
+import {resident,wildlife} from './living.js';
+Object.assign(window.Studio,{journal,interactions,resident,wildlife});
 import * as combat from './combat.js';
 Object.assign(window.Studio,combat);
 import {scenery,propKinds} from './scenery.js';

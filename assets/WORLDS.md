@@ -122,3 +122,18 @@ For long-run memory checks, pack assets/examples/traverse.js with the world comm
 Run `capabilities pirate trading duel HUD naval` or ask studio_capabilities before rebuilding a feature. Studio.exchange supplies prices, cargo and gold. Studio.encounter supplies the duel state machine. Studio.hud displays status bars. These work inside Studio.start. Studio.quest and Studio.voyage start their own loops. A missing search result means coverage is unknown.
 
 For a JavaScript world, list sibling files in studio.json with `"modules":["world.js","ui.js"]`. Use static relative imports with extensions, for example `import {mount} from './world.js'` in entry.js. Use 1 to 64 lowercase filenames starting with a letter, with digits, underscores or hyphens. The combined limit including entry.js is 2 MiB. Linked files, npm packages and outside imports are unsupported. Use `focus DIR --file=world.js --lines=1-4` or studio_focus with file and lines. Preview watches listed files. Keep the original sources alongside the playable export.
+
+## Journal, conditions, factions and residents
+
+Use the parts supplied by Voyage setup, or create Studio.systems(seed) and call parts.step(dt,input,tick). Register one journal per distinct id. Plain data in parts.snapshot() travels with a compatible save. Use a distinct save schema for changed requirements.
+
+    const book=Studio.journal(parts,{nodes:{inn:[
+      {when:{needs:{key:1}},text:'The vault is east.'},
+      {text:'Take the chart?',choices:[{label:'Accept',items:{key:1},once:'chart',note:'Found the key'}]}
+    ]},rules:{rescued:{once:'rescue',standing:{crew:1},flags:{safe:true},objectives:{rescue:'done'}}}})
+    const panel=book.bind(actions,Studio.ui(actions))
+    panel.talk('inn')
+
+Select the first matching line with book.read(name). Use book.choose(name,index) or the bound UI. Named actions must be registered in the same order for replay. Positive and negative item changes are atomic. Use book.apply({ending:'Home'}) for an ending or parts.emit('rescued') to trigger the rule. Studio.interactions() registers labelled sites with add(id,{x,z,radius,activate}) and activates the nearest enabled site.
+
+Studio.resident(parts,'worker',{routine:'patrol',route:[{x:3,z:8},{x:4,z:2}]}) returns a handle. Use state.x, state.z and state.yaw for the visible rig. Use move for collision and watch for player coordinates. Pass hostile to switch between pursuit and attack. Routines include idle, wander, follow, flee, guard, investigate (set state.goal), trade and return. Use interval up to 30 for distant residents. Studio.wildlife({kind:'seabirds',count:12,height:8}) provides group, update(tick) and dispose. Fish, insects and rabbits use lowercase names and explicit heights.
