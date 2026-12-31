@@ -152,3 +152,7 @@ Choose a clip under Pose and motion, or name and add another. Key and remove pos
 ## Creature Workshop
 
 Use assets context creature for a runnable rig example and contract Studio.creature for supported options. Specify species independently of body plan. Use roles for livestock. Workshop can save and import creature JSON. Treat motion, backdrop and behavior previews as studies. Verify collision, navigation, state and gameplay in the destination project. Keep dependencies with the project.
+
+## Repair built-in calls without changing the brief
+
+Keep the full ctx passed to Studio.start. Return Studio.mountVoyage(ctx, options) from that callback. A creature update takes a simulation tick and a motion string. Apply joint offsets after updating the base pose. For an action without a keyboard shortcut, omit keyboard. Check the first warning and revalidate. A clean draft still needs a playable objective and reset test.

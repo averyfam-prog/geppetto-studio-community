@@ -23,3 +23,30 @@ test('incomplete replies receive a focused retry instruction',()=>{
   assert.match(response('const model=build(').findings[0].repair,/truncation/);
   assert.match(response('// no code').hint,/only comments/);
 });
+
+test('follow unmodified aliases and locate the reversed start, motion and key arguments',()=>{
+  const r=response(`var kit=Studio;
+kit.mountVoyage(kit.start(ctx=>{
+  let actions=ctx.actions;
+  actions.define('use',{label:'Use',keyboard:'',execute(){}});
+  const rig=kit.creature();
+  rig.update(2,{speed:1});
+}));`);
+  assert.deepEqual(r.findings.map(f=>[f.id,f.line]),[['GS115',2],['GS133',4],['GS207',6]]);
+  assert.ok(r.findings[0].expression.startsWith('kit.start('));
+  assert.equal(r.findings[1].expression,"''");
+  assert.equal(r.findings[2].expression,'{speed:1}');
+  assert.ok(r.findings.every(f=>f.example&&f.signature));
+});
+test('reassigned, shadowed and custom methods remain available',()=>{
+  for(const code of [
+    'let kit=Studio; kit=local; kit.custom();',
+    'var kit=Studio; ({kit}=project); kit.custom();',
+    'let kit=Studio; for (kit of providers) kit.custom();',
+    'let kit=Studio; function use(kit){kit.custom()}',
+    'function make(Studio){var kit=Studio; kit.custom()}',
+    'const rig=project.creature(); rig.update(3,{drift:1});',
+    "Studio.creature().update(5,'flutter');",
+    'var kit=Studio; kit.start(ctx=>kit.mountVoyage(ctx,{}));'
+  ])assert.deepEqual(response(code).findings,[],code);
+});

@@ -32,6 +32,7 @@ const dimensions={shoulders:[.85,1.15],waist:[.85,1.15],hips:[.85,1.15],headSize
 export function analyze(files,{offset=0,original,extensions=[]}={}){
   const revision=createHash('sha256').update(JSON.stringify([files,extensions])).digest('hex').slice(0,16);
   const findings=[],exports=new Map(),units=[];
+  let emptyDraft=false;
   for(const [file,code] of Object.entries(files)){
     const text=original??code;
     function report(node,id,reason,repair,path,confidence='high'){
@@ -48,7 +49,21 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
       report({start:e.pos??0,end:(e.pos??0)+1},'JS001',e.message,'Check syntax in the original file.');
       continue;
     }
-    const scopes=new WeakMap();
+    if(original!==undefined&&!tree.body.length)emptyDraft=true;
+    const scopes=new WeakMap(),writes=[];
+    // Defer invalidation until all declarations and shadowing scopes are known.
+    function invalidate(n,scope){
+      if(!n)return;
+      if(n.type==='Identifier'){
+        while(scope&&!scope.map.has(n.name))scope=scope.parent;
+        scope?.map.set(n.name,null);
+      }else if(n.type==='ObjectPattern'){
+        for(const p of n.properties)invalidate(p.type==='RestElement'?p.argument:p.value,scope);
+      }else if(n.type==='ArrayPattern'){
+        for(const p of n.elements)invalidate(p,scope);
+      }else if(n.type==='AssignmentPattern')invalidate(n.left,scope);
+      else if(n.type==='RestElement')invalidate(n.argument,scope);
+    }
     function bind(pattern,value,scope){
       if(!pattern)return;
       if(pattern.type==='Identifier')scope.map.set(pattern.name,value);
@@ -91,11 +106,15 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
         bind(n.param,null,s);
       }
       scopes.set(n,s);
+      if(n.type==='AssignmentExpression'||n.type==='ForOfStatement'||n.type==='ForInStatement')
+        writes.push([n.left,s]);
+      if(n.type==='UpdateExpression')writes.push([n.argument,s]);
       if(n.type==='VariableDeclaration'){
         let target=s;
         if(n.kind==='var')while(!target.local)target=target.parent;
         for(const d of n.declarations){
-          bind(d.id,n.kind==='const'?()=>resolve(d.init):null,target);
+          const alias=d.id.type==='Identifier'&&['Identifier','MemberExpression'].includes(d.init?.type)&&!target.map.has(d.id.name);
+          bind(d.id,n.kind==='const'||alias?()=>resolve(d.init):null,target);
           if(parent?.type==='ExportNamedDeclaration'&&d.id.type==='Identifier'&&n.kind==='const')
             exports.set(file+':'+d.id.name,()=>resolve(d.init));
         }
@@ -107,6 +126,7 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
       for(const c of children(n))index(c,s,n);
     }
     index(tree);
+    for(const [node,scope] of writes)invalidate(node,scope);
     units.push(()=>{
       function visit(n,loop=false){
         const call=n.type==='CallExpression'||n.type==='NewExpression';
@@ -123,6 +143,11 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
           if(replacement)warn('GS102','Unsupported built-in '+path,'Use '+replacement+' in its documented context.',replacement);
           else if(path==='Studio.voyage'&&loop)warn('GS110','Studio.voyage owns its loop.','Return Studio.mountVoyage(ctx,options) from Studio.start.','Studio.mountVoyage');
           else if(path==='Studio.voyage.ship')warn('GS113','Voyage does not expose a ship constructor.','Access ship in the setup callback of Studio.voyage or Studio.mountVoyage.','Studio.voyage');
+          else if(path==='Studio.mountVoyage'&&obj?.type==='CallExpression'&&resolve(obj.callee)==='Studio.start')
+            report(obj,'GS115','Studio.start does not return the start context.','Return Studio.mountVoyage(ctx,options) from the Studio.start callback.','Studio.mountVoyage');
+          else if(path==='Studio.creature().update'&&args[0]?.type!=='SpreadElement'&&
+            (['ObjectExpression','ArrayExpression'].includes(args[1]?.type)||args[1]?.type==='Literal'&&typeof args[1].value!=='string'))
+            report(args[1],'GS207','Creature motion must be a name.','Pass a motion string from the rig moves. Apply joint offsets after update.','Studio.creature().update','advisory');
           else if(path==='Studio.mountVoyage'&&(!obj||obj.type==='ObjectExpression'||obj.type==='Literal')&&!args.some(a=>a.type==='SpreadElement'))
             warn('GS114','Expected the complete start context.','Keep ctx in Studio.start(ctx=>Studio.mountVoyage(ctx,options)).','Studio.mountVoyage','advisory');
           else if(path==='ctx.random'&&args.length)warn('GS111','random is already seeded.','Use random() or Studio.random(seed).');
@@ -171,6 +196,9 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
           }
           if(['ctx.actions.define','setup.actions.define'].includes(path)){
             const b=args[1];
+            const keyboard=field(b,'keyboard'),code=literal(keyboard);
+            if(obj?.type!=='SpreadElement'&&code!=null&&(typeof code!=='string'||!/^[A-Z][A-Za-z0-9]{0,39}$/.test(code)))
+              report(keyboard,'GS133','Invalid keyboard binding.','Use a KeyboardEvent.code such as KeyE or omit keyboard.','ctx.actions.define');
             if(!args.some(a=>a.type==='SpreadElement')&&(!b||b.type==='ObjectExpression'&&b.properties.every(p=>key(p)!=null)&&(!field(b,'label')||!field(b,'execute'))))
               warn('GS131','Action needs an id, label and execute callback.','Supply both binding fields.','ctx.actions.define');
           }
@@ -190,7 +218,7 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
     });
   }
   for(const run of units)run();
-  return {version,revision,findings};
+  return {version,revision,findings,...(emptyDraft?{hint:'The draft is empty or contains only comments. Request one complete JavaScript entry.'}:{})};
 }
 
 import {extract} from './response.js';
@@ -201,9 +229,5 @@ export function response(text){
   const first=report.findings[0];
   if(first?.id==='JS001'&&(first.start===r.code.length+r.offset||first.reason.startsWith('Unterminated')))
     first.repair='Check for truncation or an unclosed construct. Request a shorter complete entry. Keep extra modules separate.';
-  if(!first){
-    const tree=parse(r.code,{ecmaVersion:'latest',sourceType:'module',allowHashBang:true});
-    if(!tree.body.length)report.hint='The draft is empty or contains only comments. Request one complete JavaScript entry.';
-  }
   return report;
 }
