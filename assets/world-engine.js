@@ -1,4 +1,8 @@
 import './water-engine.js';
+import {scenery,propKinds} from './scenery.js';
+Object.assign(window.Studio,{scenery,propKinds});
+import {archipelago,regions} from './archipelago.js';
+Object.assign(window.Studio,{archipelago,regions});
 import {environment,climate} from './climate.js';
 Object.assign(window.Studio,{environment,climate});
 import {materialLibrary,surfaces as materialFamilies} from './materials.js';

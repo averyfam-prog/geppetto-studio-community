@@ -142,9 +142,32 @@ export function sailingShip({flag='#933129',canvas='#efe1bf',seed=42,materials}=
 }
 
 // A quay with a navigable central lane and layered distant architecture.
-export function harbor({seed=42,roof=0x814533,materials}={}){
+export function harbor({seed=42,roof=0x814533,materials,distant=false}={}){
   const rng=random(seed),root=new T.Group(),{box,part,beam,finish}=workshop(root,materials,'masonry');
   const stone=0x827773;
+  if(distant){
+    box(stone,0,-3,-8,60,6,68);
+    box(oak,0,-.25,36,4,.5,21);
+    for(const side of [-1,1]){
+      for(let i=0;i<6;i++)
+        part(new T.DodecahedronGeometry(1).scale(30,13+rng()*27,31),0x435360,side*(53+i*14),-7,-rng()*90);
+      for(let i=0;i<4;i++){
+        const z=14-14*i;
+        box(0xc6a687,side*11,3,z,9,6,10);
+        part(new T.ConeGeometry(7,4,4),roof,side*11,8,z,0,Math.PI/4);
+      }
+    }
+    for(let i=0;i<7;i++){
+      box(0x625958,0,i*3.5-16,-48-i*8,98,38,10);
+      for(let j=-4;j<=4;j++){
+        const h=5+rng()*4;
+        box(0xb69b84,j*10,3+i*3.5+h/2,-48-i*8,9,h,8);
+        part(new T.ConeGeometry(6,3,4),roof,j*10,3+i*3.5+h,-48-i*8,0,Math.PI/4);
+      }
+    }
+    for(let j=-2;j<=2;j++)box(stone,j*10,32,-101,10,j%2?18:10,10);
+    return finish();
+  }
   box(stone,0,-3,-8,58,5.96,68);
   for(let i=-14;i<=14;i++){
     box(0xa79b87,i*2,-.24,25.95,1.98,.51,.72);

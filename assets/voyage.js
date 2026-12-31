@@ -1,3 +1,4 @@
+import {archipelago,regions} from './archipelago.js';
 import {systems} from './systems.js';
 import * as T from 'three/webgpu';
 import {voyageSaves} from './saves.js';
@@ -96,7 +97,7 @@ export function voyage(options={}){
 
 export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape Rose'],goods=['Tea','Linen'],
   captain='Morgan',goal=360,flag='#892739',mood='sunset',economy={},ocean={},saveIdentity,
-  setup,environment,materials,hud=voyageHUD,steer=sail,follow=voyageCamera,marketView,route,canBoard,canLand,
+  setup,environment,materials,layout,decorate,hud=voyageHUD,steer=sail,follow=voyageCamera,marketView,route,canBoard,canLand,
   createShip=sailingShip,createPort=harbor}={}){
   const S=window.Studio,ledger=exchange(ports,goods,economy.capacity,economy.startingGold);
   const {scene,camera,seed}=ctx;
@@ -114,6 +115,23 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   sky.userData.studioSky='coast';sky.renderOrder=-100;
   scene.add(sky);
   const portsArt=new Map();
+  const chart=layout?archipelago(ports,layout):null;
+  const view=camera.clone(),lastEye=camera.position.clone(),lastRotation=camera.quaternion.clone();
+  let transition=0;
+  const islands=chart&&regions(scene,chart.sites,(site,i,near)=>{
+    const root=createPort({materials:near?materials:null,distant:!near,seed:seed+i*59,roof:[0x824630,0x334d67,0x357368,0x8a3847,0x795944][i]});
+    if(!near){
+      // Reuse the actual skyline and omit lit details and the walkable street at distance.
+      for(const child of root.children)if(child.userData.lantern)child.visible=false;
+    }
+    decorate?.(root,site,i,near);
+    return root;
+  });
+  if(chart){
+    const span=Math.max(640,...chart.sites.map(s=>2*Math.max(Math.abs(s.x),Math.abs(s.z))+420));
+    water.fit({width:span,length:span,units:6,level:-1.35});
+    bottom.scale.setScalar(span/650);
+  }
   const colors=[0x973734,0x245e98,0x257865,0x704067,0x926321];
   const bunting=new T.MeshStandardMaterial({side:T.DoubleSide});
   for(const s of [-1,1])for(let i=0;i<4;i++){
@@ -124,6 +142,11 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   }
   coast.add(town.group);
   function dress(index){
+    if(chart){
+      const site=chart.sites[index];
+      coast.position.set(site.x,0,site.z);coast.rotation.y=site.angle;
+      return;
+    }
     if(!portsArt.has(index))portsArt.set(index,createPort({materials,seed:seed+index*59,roof:[0x824630,0x334d67,0x357368,0x8a3847,0x795944][index]}));
     for(const [id,g] of portsArt)if(id!==index)coast.remove(g);
     coast.add(portsArt.get(index));
@@ -156,16 +179,30 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     color:0x150f20,transparent:true,opacity:.34,depthWrite:false}));
   contact.rotation.x=-Math.PI/2;scene.add(contact);
   ui.shop.style.zIndex='33';
+  if(chart){
+    coast.add(hero.group,contact);
+    const toggle=ui.button(ui.nav,'Map','map');
+    toggle.setAttribute('aria-pressed','false');
+    ui.chart.style.pointerEvents='none';
+  }
+  let fullMap=false;
   const next=()=>route?route(port,ports):(port+1)%ports.length;
   function setMode(value){
     if(parts.size)parts.emit('mode',{from:mode,to:value,port:ports[port]});
+    if(chart&&mode!=='intro')transition=36;
+    if(chart)coast.userData.location=port;
     mode=value;ui.shop.hidden=true;
     const sailing=mode==='sea';
-    dress(sailing?next():port);
+    dress(sailing&&!chart?next():port);
+    coast.visible=!chart||!sailing;
     hero.group.visible=mode==='port';ship.userData.sails(sailing);wake.visible=sailing;
     wake.userData.reset();
     water.tune({swell:sailing?(ocean.swell??.105):.035,foam:sailing?(ocean.foam??1.95):1.3});
     speed=0;yaw=0;x=sailing?0:-4.65;z=sailing?214:38;
+    if(chart){
+      const site=chart.sites[port];
+      x=site.berth.x;z=site.berth.z;yaw=site.heading;
+    }
     if(!sailing){hero.reset();p.set(0,.04,38);}
     ui.banner.hidden=mode!=='intro';
     ui.chart.hidden=!sailing;ui.nav.hidden=mode==='intro';ui.info.hidden=mode==='intro';
@@ -174,18 +211,28 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   function market(){
     (marketView??voyageMarket)({ui,ledger,ports,goods,port,next});
   }
-  setup?.({...ctx,parts,ledger,hero,ship,water,town,coast,ui,order,ports,goods});
+  setup?.({...ctx,parts,ledger,hero,ship,water,town,coast,ui,order,ports,goods,chart,islands});
   setMode('intro');
   const touch=window.matchMedia?.('(pointer: coarse)').matches;
   const update=(dt,keys,tick)=>{
     if(log?.active())return;
+    if(chart){lastEye.copy(camera.position);lastRotation.copy(camera.quaternion)}
     const pressed=k=>keys.has(k)&&!prev.has(k);
     if(pressed('KeyR'))orders.push('reset');
     if(pressed('Space')||pressed('Enter')||pressed('KeyF'))orders.push('use');
     if(pressed('KeyT')||pressed('Escape')&&!ui.shop.hidden)orders.push('market');
+    if(chart&&pressed('KeyM'))orders.push('map');
     const board=()=>canBoard?canBoard(p,port):inReach(p,{x:0,z:30},{x:0,z:45},2.25);
-    const land=()=>canLand?canLand({x,z,yaw,speed},next()):Math.hypot(x,z-41)<23;
+    const arrival=()=>chart?.nearest(x,z);
+    const land=()=>chart?arrival().distance(x,z)<=arrival().radius:canLand?canLand({x,z,yaw,speed},next()):Math.hypot(x,z-41)<23;
     for(const cmd of orders){
+      if(cmd==='map'&&chart){
+        fullMap=!fullMap;
+        ui.chart.width=ui.chart.height=fullMap?520:240;
+        ui.chart.style.width=fullMap?'min(72vw,62vh)':'min(25vw,21vh,156px)';
+        ui.nav.querySelector('[aria-pressed]')?.setAttribute('aria-pressed',String(fullMap));
+        continue;
+      }
       if(cmd.load){
         parts.restore(cmd.load.systems);ledger.restore(cmd.load);port=ports.indexOf(cmd.load.port);visited=cmd.load.visited;setMode('port');break;
       }
@@ -199,7 +246,11 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
         continue;
       }
       if(cmd==='use'){
-        if(mode==='sea'&&land()){port=next();visited++;setMode('port');}
+        if(mode==='sea'&&land()){
+          const destination=chart?chart.sites.indexOf(arrival()):next();
+          if(destination!==port)visited++;
+          port=destination;setMode('port');
+        }
         else if(mode==='port'&&board())setMode('sea');
         else if(mode==='port')market();
       }
@@ -207,21 +258,47 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     orders=[];prev=new Set(keys);
     const input=hero.input(keys),sailing=mode==='sea';
     if(sailing){
+      const before={x,z};
       ({yaw,speed,x,z}=steer({yaw,speed,x,z},input,dt));
-      x=Math.max(-110,Math.min(110,x));z=Math.max(45,Math.min(245,z));
-      if(land()&&speed>0)speed*=.88;
+      if(chart){
+        const limit=Math.min(sea.scale.x*4,sea.scale.z*3)-12;
+        if(chart.blocked(x,z)||Math.max(Math.abs(x),Math.abs(z))>limit){x=before.x;z=before.z;speed=0}
+      }else{x=Math.max(-110,Math.min(110,x));z=Math.max(45,Math.min(245,z))}
+      if(land()&&(!chart||arrival().id!==ports[port])&&speed>0)speed*=.88;
       follow(camera,{x,z,yaw,speed});
-      ui.compass(x,z,yaw);
+      if(!chart)ui.compass(x,z,yaw);
     }else if(mode==='port'){
       const oldX=p.x,oldZ=p.z;
       hero.step(dt,ui.shop.hidden?{...input,jump:false}:{});
       if(Math.abs(p.x)>22||p.z< -38||p.z>45.6||(p.z>25.45&&Math.abs(p.x)>1.72)){
         p.x=oldX;p.z=oldZ;
       }
-      hero.follow(camera,dt);
+      if(chart){
+        hero.follow(view,dt);
+        coast.updateMatrixWorld(true);
+        camera.position.copy(view.position).applyMatrix4(coast.matrixWorld);
+        camera.quaternion.copy(coast.quaternion).multiply(view.quaternion);
+      }else hero.follow(camera,dt);
     }else{
       camera.position.set(15+Math.sin(tick/260)*4,10.3,58);
       camera.lookAt(-3,4,21);
+    }
+    if(chart){
+      if(transition>0){
+        camera.position.lerp(lastEye,.84*transition/36);
+        camera.quaternion.slerp(lastRotation,.84*transition/36);
+        transition--;
+      }
+      const closest=arrival();
+      if(sailing){
+        const i=chart.sites.indexOf(closest);
+        if(coast.userData.location!==i){dress(i);coast.userData.location=i}
+        coast.visible=closest.distance(x,z)<120;
+      }else coast.userData.location=port;
+      sky.position.copy(camera.position);
+      islands.update(camera,sailing?null:ports[port]);
+      ui.chart.hidden=!sailing&&!fullMap;
+      if(!ui.chart.hidden)chart.draw(ui.chart,x,z,yaw,ports[next()],fullMap);
     }
     contact.visible=hero.group.visible;contact.position.set(p.x,.064,p.z);
     town.step(dt,sailing?ship.position:p);merchant.step(dt,()=>0);
@@ -238,7 +315,8 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     if(saves)saves.hidden=sailing;
     if(ui.prompt.textContent!==prompt)ui.prompt.textContent=prompt;
     const target=ports[next()],progress=ledger.gold>=goal?'Fortune made!':ledger.gold+' / '+goal+' gold';
-    const status=sailing?'Sail to '+target+'   \u00b7   '+Math.round(Math.hypot(x,z-41))+' m':
+    const distance=chart?chart.sites[next()].distance(x,z):Math.hypot(x,z-41);
+    const status=sailing?'Sail to '+target+'   \u00b7   '+Math.round(distance)+' m':
       ports[port]+'   \u00b7   Captain '+captain+'   \u00b7   '+progress;
     const hint=touch?
       (sailing?(land()?'Tap Disembark':'Steer with the stick  /  Follow the chart'):
@@ -250,13 +328,18 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
     window.gameState={mode,water:water.surfaceInfo(),buildingStyle:town.group.userData.storybook?'storybook':'classic',port:ports[port],destination:target,visited,gold:ledger.gold,cargo:ledger.cargo.slice(),
       x:sailing?x:p.x,z:sailing?z:p.z,heading:sailing?yaw:-hero.group.rotation.y,
       board:mode==='port'&&board(),land:sailing&&land(),market:!ui.shop.hidden,won:ledger.gold>=goal};
+    if(chart){
+      const pos=sailing?{x,z}:chart.sites[port].world(p.x,p.z);
+      Object.assign(window.gameState,{worldX:pos.x,worldZ:pos.z,nearest:arrival().id,fullMap,
+        inside:!sailing&&!!town.locate(p.x,p.z)});
+    }
     if(parts.size){
       parts.step(dt,{keys,state:window.gameState},tick);
       window.gameState.systems=parts.snapshot();
     }
   };
   update.parts=parts;
-  update.dispose=()=>{weather?.dispose();parts.dispose();ui.dispose?.();log?.dispose();};
+  update.dispose=()=>{islands?.dispose();weather?.dispose();parts.dispose();ui.dispose?.();log?.dispose();};
   return update;
 }
 
