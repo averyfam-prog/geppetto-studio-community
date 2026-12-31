@@ -41,6 +41,9 @@ export async function serve(project,inspect=false,canPlan=false,canEdit=false){
     server.registerTool(name,{description,inputSchema,annotations:{readOnlyHint,destructiveHint:false,openWorldHint:name==='abrain_search'}},async input=>{
       try{
         const value=await fn(input);
+        if(name==='studio_character_preview')return {content:[
+          {type:'text',text:JSON.stringify({revision:value.revision,tick:value.tick})},
+          {type:'image',mimeType:'image/png',data:value.png}]};
         if(name==='studio_scenario'){
           const content=[{type:'text',text:JSON.stringify(value)}];
           const image=value.failure?.image??value.images.at(-1);
@@ -161,6 +164,7 @@ export async function serve(project,inspect=false,canPlan=false,canEdit=false){
       return build(folder);
     },false);
     if(inspect){
+      tool('studio_character_preview','Render one supplied character package offline. PNG plus revision.',{input:z.record(z.string(),z.unknown())},async a=>(await import('./character-preview.mjs')).characterPreview(a.input));
       const {scenarioSchema,scenario,replayScenario}=await import('./scenario.mjs');
       tool('studio_scenario','Run an isolated, fixed-tick browser scenario in this trusted project. Read ok, failure and last. For visual checks set inspect:true on a step. Assert scene.total eq 0 plus required motion via scene.targets.NAME.x (world bounds center). Check scene.coverage. Replay reports pixels.changed, bounds and scene.changes. Require replayCheck.verified for a repair. See studio_testing for regions. Use {"press":"Space"} for a discrete press with release. Consecutive keys holds have no release tick. Wait with {"ticks":1}. Example step {"keys":["ArrowRight"],"ticks":60,"expect":[{"field":"state.x","op":"gte","value":1}]}. After editing, pass replayId with the earlier runId alone to repeat the exact test. Assert only stated rules. Preserve unspecified behavior. See studio_testing. Omit both for scenario.json. image returns the last screenshot.',{
         scenario:scenarioSchema.optional(),replayId:z.string().regex(/^run-[a-zA-Z0-9_-]{6}$/).optional(),image:z.boolean().optional()

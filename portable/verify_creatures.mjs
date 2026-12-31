@@ -33,11 +33,18 @@ try{
       await page.waitForTimeout(180);
       await page.screenshot({path:join(dir,body+'.png')});
     }
+    await page.selectOption('#creature-joint','wing0');
+    await page.fill('#creature-roll','45');
+    await page.getByText('Key pose',{exact:true}).click();
+    await page.selectOption('#creature-behavior','guard');
+    for(const label of ['forest','aquarium','flight','arena','trail','lighting','village','studio'])await page.selectOption('#creature-environment',label);
     const saved=page.waitForEvent('download');
     await page.getByText('Export creature',{exact:true}).click();
     const path=await (await saved).path();
     const pkg=JSON.parse(readFileSync(path));
     assert.equal(pkg.definition.body,'bird');
+    assert.equal(pkg.clips[0].frames[0].pose.wing0[2],Math.PI/4);
+    assert.equal(pkg.behavior.mode,'guard');
     await page.selectOption('#creature-body','snake');
     await page.locator('#creatures input[type=file]').setInputFiles(path);
     await page.waitForFunction(()=>document.querySelector('#creature-body').value==='bird');

@@ -136,3 +136,7 @@ In Creatures, save a copy in this browser or export JSON to transfer it. Use Stu
 ## Guided editing and character tools
 
 Run diagnostics DIR or studio_diagnostics after edits. Grouped warnings appear in preview and focus. Use the report revision to reject stale MCP checks. Run validate and browser tests before relying on the result. For character data, use character OP JSON or studio_character_OP with input. Operations are create, describe, edit, pose, animate, validate, test, library and export. Create takes name, kind and definition. For edit supply file, revision and patch. A pose uses clip, tick and pose with joint names mapped to XYZ radians. Animate uses frames. Library lists supplied items and available body plans. Export returns portable JSON. Tools leave your files untouched.
+
+## Pose preview and runtime feedback
+
+In Workshop Creatures select a joint, edit XYZ angles in degrees and key a pose on the timeline. Blend interpolated offsets with the built-in motion. Preview behavior and choose a test backdrop. These are study environments. Use actual gameplay tests for collision, dialogue and combat. Use character preview with a file and optional tick, or studio_character_preview on a trusted local connection with --inspect. Check window.studioAdvice in loopback preview for runtime hints. Static module calls use a preview-only position map when available. Unresolved locations refer to the generated scene. Exports do not include these hooks.

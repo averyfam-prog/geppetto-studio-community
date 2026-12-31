@@ -305,7 +305,15 @@
       "layer": "water",
       "type": "function"
     },
+    "Studio.applyPose": {
+      "layer": "world",
+      "type": "function"
+    },
     "Studio.archipelago": {
+      "layer": "world",
+      "type": "function"
+    },
+    "Studio.behaviorAt": {
       "layer": "world",
       "type": "function"
     },
@@ -466,6 +474,10 @@
       "type": "function"
     },
     "Studio.sailingShip": {
+      "layer": "world",
+      "type": "function"
+    },
+    "Studio.samplePose": {
       "layer": "world",
       "type": "function"
     },

@@ -1,3 +1,4 @@
+import {samplePose,applyPose} from '../assets/pose.js';
 import {characterFile} from '../assets/character-file.js';
 import {creature,creaturePlans} from '../assets/creature.js';
 import {character} from '../assets/character.js';
@@ -42,6 +43,7 @@ export function characterTool(operation,input={}){
         for(let i=0;i<180;i++){
           if(file.kind==='creature')rig.update(i);
           else rig.step(1/60,{});
+          applyPose(rig.joints,samplePose(file.clips[0]?.frames,i));
           rig.group.updateMatrixWorld(true);
           rig.group.traverse(node=>{if(!node.matrixWorld.elements.every(Number.isFinite))throw Error('Nonfinite transform at '+node.name)});
         }

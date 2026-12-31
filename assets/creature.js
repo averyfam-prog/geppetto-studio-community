@@ -80,6 +80,7 @@ export function creature(input={}){
     return [j,tip,side];
   });
   function update(tick,move=spec.moves[0]){
+    for(const joint of Object.values(joints))joint.rotation.set(0,0,0);
     const t=tick*spec.speed/60,air=['fly','glide'].includes(move),walk=['walk','run'].includes(move);
     const phase=t*(move==='run'?12:6);
     root.position.y=air?.45+.07*Math.sin(t*3):walk?.04*Math.abs(Math.sin(phase)):0;

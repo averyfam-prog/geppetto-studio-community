@@ -1,8 +1,9 @@
 import './water-engine.js';
+import {applyPose,samplePose,behaviorAt} from './pose.js';
 import {characterFile} from './character-file.js';
 import {registry} from './extensions.js';
 import {creature,creaturePlans,creatureSpec} from './creature.js';
-Object.assign(window.Studio,{registry,creature,creaturePlans,creatureSpec,characterFile});
+Object.assign(window.Studio,{registry,creature,creaturePlans,creatureSpec,characterFile,applyPose,samplePose,behaviorAt});
 import {journal,interactions} from './journal.js';
 import {harborCrew,resident,wildlife} from './living.js';
 Object.assign(window.Studio,{journal,interactions,harborCrew,resident,wildlife});

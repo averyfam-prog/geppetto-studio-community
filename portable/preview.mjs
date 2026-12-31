@@ -1,3 +1,5 @@
+import {methodPositions} from './method-positions.mjs';
+import {runtimeAdvice} from './runtime-advice.mjs';
 import {sourceReport,summarize} from './source-report.mjs';
 import {moduleNames} from './local-js.mjs';
 import {createHash,randomBytes} from 'node:crypto';
@@ -54,7 +56,11 @@ export async function preview({folders,port=0,watch=true}){
       const files=readGame(result.directory);
       const id=String(++serial);
       const base=prefix+id+'/';
-      for(const [name,data] of Object.entries(playerFiles(files))){
+      const moduleConfig=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
+      const first=files['scene.js'].toString().split('\n').findIndex(s=>s.startsWith('// Studio entry SHA256 '))+1+(moduleConfig.extensions?.length?1:0);
+      const positions=methodPositions(folder,moduleConfig,files['scene.js'].toString(),first);
+      const advice=';('+runtimeAdvice.toString()+')('+first+','+JSON.stringify(diagnostics.revision)+','+Boolean(moduleConfig.modules||moduleConfig.source)+','+JSON.stringify(positions)+');';
+      for(const [name,data] of Object.entries(playerFiles(files,advice))){
         routes.set(base+name,{type:name.split('.').pop(),data});
       }
       project.history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:diagnostics.findings.length?summarize(diagnostics.findings):result.warnings??[],revision:diagnostics.revision});
@@ -133,8 +139,8 @@ export function publishLan(folder,library){
   const url='https://'+catalog.ip+':'+port+'/preview/';
   return {url,id,hash,play:url+id+'/index.html',status:'published locally, verify-lan before sharing'};
 }
-function playerFiles(files){
-  return {...files,'engine.js':Buffer.concat([files['engine.js'],Buffer.from(replayHook)]),
+function playerFiles(files,advice=''){
+  return {...files,'engine.js':Buffer.concat([files['engine.js'],Buffer.from(replayHook+advice)]),
     'offline.zip':zipSync(files,{level:1})};
 }
 

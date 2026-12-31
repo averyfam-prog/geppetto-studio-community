@@ -94,10 +94,106 @@ function creaturePanel({ui,scene,camera}){
     }catch(e){status.textContent=e.message}finally{upload.value=''}
   };
   ui.querySelector('#save').addEventListener('click',()=>{if(!panel.hidden)save.click()});
+  const titleLine=text=>{const line=document.createElement('strong');line.textContent=text;panel.append(line)};
+  titleLine('Pose and motion');
+  const joint=control('joint','select',Object.keys(rig.joints));
+  const angles=['pitch','yaw','roll'].map(k=>control(k,'number'));
+  for(const n of angles){n.min=-180;n.max=180;n.step=1;n.value=0}
+  const weight=control('blend','number');weight.min=0;weight.max=1;weight.value=1;
+  const tools=document.createElement('div');tools.className='row';panel.append(tools);
+  let tick=0,adjusted=false,previousRig;
+  const radians=()=>angles.map(n=>n.valueAsNumber*Math.PI/180);
+  const frames=()=>packageData.clips?.[0]?.frames??[];
+  const show=()=>{
+    const pose=Studio.samplePose(frames(),tick)[joint.value]??[0,0,0];
+    angles.forEach((n,i)=>n.value=Math.round(pose[i]*180/Math.PI));
+    adjusted=false;
+  };
+  joint.onchange=show;
+  for(const n of angles)n.oninput=()=>{adjusted=true};
+  function poseButton(text,fn){
+    const b=button(text,fn);tools.append(b);
+  }
+  poseButton('Key pose',()=>{
+    if(angles.some(n=>!n.checkValidity()||!Number.isFinite(n.valueAsNumber)))throw Error('Use degrees from -180 to 180');
+    const clips=structuredClone(packageData.clips??[]);
+    if(!clips.length)clips.push({name:'motion',frames:[]});
+    const keys=clips[0].frames;
+    let frame=keys.find(f=>f.tick===tick);
+    if(!frame){frame={tick,pose:{}};keys.push(frame);keys.sort((a,b)=>a.tick-b.tick)}
+    frame.pose[joint.value]=radians();packageData.clips=clips;
+    adjusted=false;status.textContent='Keyed '+joint.value+' at '+tick;
+    keysLabel();
+  });
+  poseButton('Remove key',()=>{
+    const i=frames().findIndex(f=>f.tick===tick);
+    if(i>=0)frames().splice(i,1);
+    show();keysLabel();
+  });
+  const keysText=document.createElement('small');panel.append(keysText);
+  function keysLabel(){keysText.textContent='Pose ticks: '+(frames().map(f=>f.tick).join(', ')||'none')}
+  titleLine('Behavior preview');
+  const mode=control('behavior','select',['idle','patrol','follow','flee','guard']);
+  const behavior={};
+  for(const name of ['radius','awareness','pace']){
+    const n=control(name,'number');n.min=0;n.max=20;
+    behavior[name]=n;
+  }
+  const distance=control('distance','number');distance.min=0;distance.max=20;distance.value=1;
+  const readout=document.createElement('small');panel.append(readout);
+  const updateBehavior=()=>{
+    const b={...packageData.behavior,mode:mode.value};
+    for(const [k,n] of Object.entries(behavior))b[k]=n.valueAsNumber;
+    try{Studio.behaviorAt(0,b);packageData.behavior=b}
+    catch(e){readout.textContent=e.message}
+  };
+  for(const n of [mode,...Object.values(behavior)])n.onchange=updateBehavior;
+  const environment=control('environment','select',['studio','trail','forest','flight','aquarium','village','arena','lighting']);
+  const T=Studio.THREE,world=new T.Group();
+  group.add(world);
+  function setLab(){
+    for(const child of [...world.children]){
+      child.geometry.dispose();child.material.dispose();world.remove(child);
+    }
+    const preset=environment.value;
+    if(preset==='studio')return;
+    const box=(x,y,z,w,h,d,c)=>{
+      const item=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));
+      item.position.set(x,y,z);world.add(item);
+    };
+    box(0,-.08,0,12,.13,12,({forest:0x426c48,arena:0x904d39,aquarium:0x186a88,flight:0x739fbd,lighting:0x777777})[preset]??0x997854);
+    for(let i=-3;i<=3;i++){
+      if(preset==='forest'){box(i,.7,2,.2,1.4,.2,0x623b22);box(i,1.7,2,.9,1.25,.86,0x276045)}
+      if(preset==='village'){box(i,.55,2,.86,1.1,.85,0xe4c795);box(i,1.21,2,1,.23,1,0x933f32)}
+      if(preset==='aquarium')box(i*.66,.29,1,.08,.58,.1,0x8fd891);
+      if(preset==='flight')box(i,1.7,3,.86,.2,.5,0xeaf5ff);
+      if(preset==='trail')box(i,.09,1.1,.4,.18,.5,0x62482a);
+      if(preset==='arena')box(i,.4,2,.92,.8,.16,0xb2a090);
+      if(preset==='lighting')box(i,1,2,1,2,.2,(i+3)*0x262626);
+    }
+  }
+  environment.onchange=setLab;
+  function previewPose(frame){
+    tick=Math.floor(frame)%180;
+    if(previousRig!==rig){
+      previousRig=rig;const old=joint.value;
+      joint.replaceChildren(...Object.keys(rig.joints).map(k=>new Option(k,k)));
+      if(rig.joints[old])joint.value=old;
+      mode.value=packageData.behavior?.mode??'idle';
+      for(const [k,n] of Object.entries(behavior))n.value=packageData.behavior?.[k]??(k==='awareness'?2:1);
+      show();keysLabel();
+    }
+    const pose=Studio.samplePose(frames(),tick);
+    if(adjusted&&angles.every(n=>n.checkValidity()&&Number.isFinite(n.valueAsNumber)))pose[joint.value]=radians();
+    Studio.applyPose(rig.joints,pose,Math.max(0,Math.min(1,Number(weight.value))));
+    const state=Studio.behaviorAt(tick,packageData.behavior,Number(distance.value));
+    rig.group.position.x=state.x;
+    readout.textContent=state.attack?'Guard responds':state.alert?'Target detected':'At rest or outside awareness';
+  }
   return (frame,angle,tilt,zoom,ratio)=>{
     group.visible=!panel.hidden;
     if(!group.visible)return;
-    rig.update(frame,move.value);
+    rig.update(frame,move.value);previewPose(frame);
     const y=current.body==='humanoid'?.8:.65;
     const d=current.scale*Math.max(3.2,((current.wings?current.span*1.55:0)+1.6)/ratio,2+current.tail)*1.6/zoom;
     camera.position.set(d*Math.cos(tilt)*Math.sin(angle),current.scale*y+d*Math.sin(tilt),-d*Math.cos(tilt)*Math.cos(angle));
