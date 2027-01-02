@@ -1,5 +1,11 @@
 # Maintaining desktop bundles
 
+For a release, begin with [the six desktop targets](#build-desktop-bundles). Run the source checks and browser checks below from the repository root. Record native runs separately from archive inspection. The [author manual](README.md) covers the extracted kit.
+
+Keep RELEASE-NOTES.md current with STUDIO_VERSION. Use the same file for the public release. Keep the numbered ABrain topics stable, append new sections after existing ones and run portable/verify_index.py on an extracted kit.
+
+Before packaging, confirm that the source tree includes every new module, guide, skill and test intended for release. Check both copies of the desktop manual, the rebuilt offline index, a fresh install, the Wrenlow tutorial and a moved copy of the kit. Compare a trusted project before upgrade, after adoption and after rollback. Keep private fixtures and local profiles outside any distribution.
+
 ## Evaluate an AI repair workflow from source
 
 Use a trusted local checkout with dependencies installed and a WebGPU browser. These small fixtures evaluate logic repairs. Keep the grading code outside the agent workspace.
@@ -24,7 +30,7 @@ conversation, touch, combat input and restart in a WebGPU browser.
 
 Run `node portable/verify_renderers.mjs evidence/renderers` to build and
 start every game template offline. Check the screenshots and results.json
-in the new run directory. Each starter must select an enhanced renderer.
+in the new run directory. The props study must select its explicit Classic style and draw nonempty batches. Other starters must select an enhanced renderer.
 Repeat with `node portable/verify_renderers.mjs evidence/gl --webgl2` to hide WebGPU and check the WebGL 2 backend, phone-sized touch controls, unavailable adapter and missing graphics message. Run `node portable/verify_styles.mjs evidence/styles-gl --webgl2` for fallback styles. These browser checks do not replace physical Android testing.
 
 This checks initial rendering. Use the gameplay checks for interaction.

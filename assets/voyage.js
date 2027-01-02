@@ -210,7 +210,7 @@ export function mountVoyage(ctx,{title='Salt Passage',ports=['Amber Bay','Cape R
   const sunlight=new T.DirectionalLight(mood==='dawn'?0xffcdad:0xffdfb0,mood==='daylight'?2.3:1.35);
   sunlight.position.set(-40,34,27);
   scene.add(sea,ship,wake,coast,new T.HemisphereLight(0xffead3,0x7b7990,mood==='daylight'?2.1:1.32),sunlight);
-  scene.fog=new T.FogExp2(0xe5b897,.0038);
+  scene.fog=new T.FogExp2(0xe5b897,.0019);
   const weather=environment?S.environment(ctx,{coastal:true,...environment}):null;
   if(weather)water.tune({deep:"#092f3d",shallow:"#2b797a",ripples:weather.settings.roughness*2,reflection:1-weather.settings.roughness*.3});
   const merchant=S.villager({seed:seed+77,trade:'merchant',x:1.8,z:23.5,yaw:Math.PI});

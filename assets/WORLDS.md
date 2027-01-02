@@ -1,10 +1,25 @@
 # Procedural Worlds
 
+For a first scene, try `discover alpine-pass --example --thumbnail`. Place one actor and check its route to a landmark. Use [environment tools](ENVIRONMENT.md) for weather and [sockets](CHARACTERS.md) for attachments.
+
 ## Controls and handling
 
 Studio.start options default to WASD, arrows, R and touch. Keep the player in manual control without route assistance or centering. Read KeyW/KeyS for go/brake, KeyA/KeyD for left/right, KeyR for reset. Hold the canvas to go and drag to steer. Touch reveals Brake and Restart. Override with a second argument such as `{controls:{preset:'boat',bindings:{go:['Space']},touch:false}}`. Use controls:false for raw codes. See [controls](CONTROLS.md).
 
 Flight preset — pass `{controls:{preset:'flight'}}` to Studio.start. Up/down or E/Q become KeyE/KeyQ for climb/dive. W/S keep throttle/brake. Create `const pilot=Studio.flight()` once. After setting speed, call `pilot.step(state,keys,dt,{floor:(x,z)=>w.groundAt(x,z)+9})`. Mutates x,y,z,yaw and supplies bank,pitch,vy,steer,yawRate. Three.js -Z nose, YXZ rotation. Call pilot.reset() on restart.
+
+Flight camera example inside Studio.start after mounting the world. Keep one controller and camera per scene. The state object holds vertical speed. The second camera argument is a heading vector.
+
+```js
+const ship={x:0,y:120,z:0,yaw:0,speed:0};
+const pilot=Studio.flight(),follow=Studio.chase(camera,{distance:32,height:12,lead:4});
+return (dt,keys,tick)=>{
+  ship.speed=keys.has('KeyW')?20:0;
+  pilot.step(ship,keys,dt,{floor:(x,z)=>w.groundAt(x,z)+9});
+  follow(ship,{dx:-Math.sin(ship.yaw),dz:-Math.cos(ship.yaw)},dt);
+  w.update(tick,camera.position);
+};
+```
 
 Boat preset — create `const helm=Studio.boat()` and `const follow=Studio.chase(camera)` once. Use `s.yaw=helm.step(s.yaw,steer,dt)` with right positive from -Z. `const p=helm.pose(s.yaw)` gives dx,dz for motion and wake, meshYaw for floatAt on a -Z bow. Call follow(s,p,dt) each tick. On restart use helm.reset() and follow(s,p,dt,true).
 
@@ -14,7 +29,7 @@ Use the **world** command in this kit, not pack. Pass your entry file, a fresh f
 node assets/cli.js world evidence/entry.js evidence/first boat-wake
 ```
 
-The optional last argument `--next` chooses a fresh numbered sibling if that folder exists. Read the returned directory, kit, engineSHA256 and warnings. For a list of available constructors run `node assets/cli.js api` in the kit. For example use Studio.THREE.Float32BufferAttribute. The full Three.js module is unavailable. A failed startup reports its stack in report.errors and on screen. If the page stalls, use a bounded timeout on each browser call.
+The optional last argument `--next` chooses a fresh numbered sibling if that folder exists. Read the returned directory, kit, engineSHA256 and warnings. For a list of available constructors run `node assets/cli.js api` in the kit. For custom geometry use new Studio.THREE.BufferAttribute(new Float32Array(vertices),3) or new Studio.THREE.Float32BufferAttribute(vertices,3). The full Three.js module is unavailable. A failed startup reports its stack in report.errors and on screen. If the page stalls, use a bounded timeout on each browser call.
 
 ```js
 Studio.start(({scene,camera,seed})=>{

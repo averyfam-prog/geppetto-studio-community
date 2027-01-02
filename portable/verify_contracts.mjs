@@ -1,6 +1,7 @@
 // Source-only generator. Import only this checkout's engines, never a project.
 // Each entry imports the preceding layer. Record where a member first appears.
 import {readFileSync,writeFileSync} from 'node:fs';
+import {particleLimits,particleSizes,burstLimits,climateLimits,fogDistance,sizeHint} from '../assets/effect-limits.js';
 import {actionSet} from '../assets/actions.js';
 import {animals} from '../assets/quadruped.js';
 import {wildlifeKinds,controlPresets} from '../assets/api-enums.js';
@@ -24,6 +25,10 @@ for(const [layer,path] of Object.entries({base:'../engine.js',shader:'../assets/
 }
 
 const {Studio}=window;
+const vertex=new Studio.THREE.BufferAttribute(new Float32Array([1,2,3]),3);
+if(vertex.getZ(0)!==3)throw Error('Expected typed geometry attributes');
+const fog=Studio.fog(0xffffff,400);
+if(!fog.isFogExp2||Math.abs(Math.exp(-((fog.density*400)**2))-.5)>1e-10)throw Error('Incorrect fog distance');
 const parts=Studio.systems(42);
 const keys=o=>Object.keys(o).sort();
 const data={
@@ -31,6 +36,8 @@ const data={
   members:{
     'ctx.actions':keys(actionSet()),parts:keys(parts),
     system:keys(parts.use('beacon',{})),
+    'Studio.particles()':keys(Studio.particles('rain',{count:1})),
+    'Studio.bursts()':keys(Studio.bursts({capacity:1})),
     'Studio.controls()':keys(Studio.controls()),
     'Studio.wildlife()':keys(Studio.wildlife()),
     'Studio.character()':keys(Studio.character()),
@@ -40,6 +47,18 @@ const data={
     'Studio.behaviorAt()':keys(Studio.behaviorAt(0)),
   },
   contracts:{
+    'Studio.particles':{signature:'(kind?, options?)',call:"Studio.particles('rain',{width:88,height:40,count:900})",
+      returns:'Studio.particles()',options:particleLimits,presets:particleSizes,
+      use:sizeHint+' Preset max is the radius limit. Keep radius x stretch at most 2 m. Add mesh and call step(dt,camera.position) each tick.'},
+    'Studio.bursts':{signature:'(options?)',call:'Studio.bursts({capacity:128})',returns:'Studio.bursts()',options:burstLimits},
+    'Studio.distanceXZ':{signature:'(a,b)',call:'Studio.distanceXZ({x:0,z:0},{x:3,z:4})',returns:'number',use:'Finite ground positions in metres.'},
+    'Studio.distanceXYZ':{signature:'(a,b)',call:'Studio.distanceXYZ({x:0,y:0,z:0},{x:1,y:2,z:2})',returns:'number',use:'Finite space positions in metres.'},
+    'Studio.fog':{signature:'(color, distance=400)',call:'scene.fog=Studio.fog(0xaaccee,400)',returns:'THREE.FogExp2',
+      distance:fogDistance,use:'Distance in metres at 50% fog. Increase for clearer views. Set scene.fog=null to disable.'},
+    'Studio.climate':{signature:'(options?)',call:"Studio.climate({preset:'rainy-city',fogDistance:400})",
+      options:climateLimits,use:'Use fogDistance in metres at 50% fog or legacy fog density. Zero density disables haze.'},
+    'Studio.environment':{signature:'(ctx, options?)',call:'Studio.environment(ctx,{fogDistance:400})',
+      options:climateLimits,use:'Climate options. Choose either fogDistance in metres at 50% fog or fog density.'},
     'Studio.wildlife':{
       signature:'(options?)',call:"Studio.wildlife({kind:'seabirds',count:3})",
       options:{kind:{enum:wildlifeKinds,default:'seabirds'},count:{integer:true,min:1,max:1024,default:12},
@@ -49,6 +68,12 @@ const data={
         extend:'Compose a project module around the group and its update function.',
         custom:'Build a distinct mesh and motion in a project module. Preserve the requested species.'}
     },
+    'Studio.sockets':{signature:'(options?)',call:"Studio.sockets({rig:Studio.character()})",use:"Use named sockets to follow animated joints and change mounts without editing the skeleton."},
+    'Studio.transitions':{signature:'(options?)',call:"Studio.transitions({actor:rig})",use:"Play timed approach, reach, grasp, carry, mount, dismount, walk, run, bank, turn, crouch, jump, react and release with one active transition per rig."},
+    'Studio.company':{signature:'(options?)',call:"Studio.company({members:[{id:'cart',x:0,z:1}]})",use:"Command escort, recall, regroup, flank, follow, hold or patrol groups with stable IDs."},
+    'Studio.assembly':{signature:'(options?)',call:"Studio.assembly({design:{bodies:[],links:[]}})",use:"Use assembly for a tow, joint, counterweight pulley or rotating winch on the 60 Hz physics solver."},
+    'Studio.session':{signature:'(options?)',call:"Studio.session({gameId:'investigation',record:120})",use:"Coordinate player saves, dialogue, objectives and input through session, separate from author roadmaps."},
+    'Studio.setting':{signature:'(options?)',call:"Studio.setting({scene,camera,id:'alpine-pass'})",use:"Choose a seeded setting with a safe central walk, pose, climate, prop family and landmark."},
     'Studio.creature':{
       signature:'(definition?)',call:"Studio.creature({body:'bird',species:'penguin',moves:['walk','swim']})",
       options:{body:{presets:keys(Studio.creaturePlans)},legs:{integer:true,min:0,max:16},wings:{integer:true,min:0,max:16},

@@ -22,7 +22,32 @@ export function quality(data,width,height,scene,previous,{exceptions=[],maxSubmi
     const r=Math.max(2,Math.round(target.heightFraction*height*.6));
     if(x-r<0||x+r>=width||y-r<0||y+r>=height)continue;
     const contrast=Math.max(...[[r,0],[-r,0],[0,r],[0,-r]].map(([dx,dy])=>Math.abs(light(x+dx,y+dy)-light(x,y))));
+    let clipped=0,total=0;
+    const extent=Math.max(1,Math.floor(r/2));
+    for(let j=-extent;j<=extent;j++)for(let i=-extent;i<=extent;i++){
+      if(light(x+i,y+j)>.975)clipped++;
+      total++;
+    }
+    if(clipped/total>.8)warnings.push({code:'clipped-focus',id,fraction:clipped/total});
     if(contrast<.04)warnings.push({code:'low-local-contrast',id,contrast});
+  }
+  // Count contrast edges across the frame rather than judging detail by triangle count alone.
+  const tiles=new Set();
+  for(let y=1;y<height;y++)for(let x=1;x<width;x++){
+    const v=light(x,y);
+    if(Math.max(Math.abs(v-light(x-1,y)),Math.abs(v-light(x,y-1)))>.07)
+      tiles.add(Math.floor(6*x/width)+6*Math.floor(4*y/height));
+  }
+  const composition={detailedTiles:tiles.size,totalTiles:24};
+  if(scene.counts?.inFrustum>0&&tiles.size<=4)
+    warnings.push({code:'sparse-frame',tiles:tiles.size,tip:'Check visible surroundings, contrast and camera direction.'});
+  for(const [id,target] of Object.entries(scene.targets??{})){
+    if(!target.framed)continue;
+    if(target.simpleShape)warnings.push({id,code:'simple-subject',shape:target.simpleShape,
+      tip:'Review silhouette, materials and detail at gameplay distance.'});
+    const r=target.screenBounds;
+    if(r&&(r[2]-r[0])*(r[3]-r[1])>.65)
+      warnings.push({id,code:'dominant-subject',tip:'Check that the action and surroundings are readable.'});
   }
   const a=previous?.counts?.triangles,b=scene.counts?.triangles;
   if(a>0&&b>0&&Math.max(a/b,b/a)>2)warnings.push({code:'geometry-jump',from:a,to:b});
@@ -34,7 +59,7 @@ export function quality(data,width,height,scene,previous,{exceptions=[],maxSubmi
     if(match)accepted.push({...warning,reason:match.reason});
     else review.push(warning);
   }
-  return {warnings:review.slice(0,40),accepted:accepted.slice(0,40),limits:'Submit timing measures CPU submission only. Approximate projected bounds, center rays against declared solids and a low resolution image including HUD. Compare adjacent poses to investigate detail switches.'};
+  return {composition,warnings:review.slice(0,40),accepted:accepted.slice(0,40),limits:'Submit timing measures CPU submission only. Approximate projected bounds, center rays against declared solids and a low resolution image including HUD. Compare adjacent poses to investigate detail switches.'};
 }
 
 export async function reviewFrame(app,png,scene,previous,config){

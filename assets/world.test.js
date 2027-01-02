@@ -358,10 +358,10 @@ test('atlas sentences round trip without executing user input',()=>{
   }
 });
 test('world pack flags unavailable constructors and double seeding without evaluating scripts',()=>{
-  const code='Studio.start(({random,seed})=>{const T=Studio.THREE;new T.BufferAttribute();new T.Mesh();random(seed);});';
+  const code='Studio.start(({random,seed})=>{const T=Studio.THREE;new T.BufferAttribute(new Float32Array(3),3);new T.MissingMesh();new T.Mesh();random(seed);});';
   const warnings=worldWarnings(code);
   assert.equal(warnings.length,2);
-  assert.match(warnings[0],/Float32BufferAttribute/);
+  assert.match(warnings[0],/MissingMesh/);
   assert.match(warnings[1],/already seeded/);
   assert.deepEqual(worldWarnings('// '+code+'\nnew Studio.THREE.Float32BufferAttribute();Studio.random(seed);'),[]);
 });

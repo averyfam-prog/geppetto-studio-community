@@ -1,5 +1,7 @@
 # Game specialists and multi-agent assistance
 
+Start with one author. Use the roles below to decide what needs review, then agree on permissions and costs before involving additional workers. See the [game design guide](../assets/DESIGN.md).
+
 Ask your AI to use these Markdown prompts with any host. No extra service or profile is required. Try this request.
 
 > Help me build a bridge rescue puzzle. Check which team features you actually have. Suggest the least expensive setup that can test the puzzle fairly. Explain the tradeoffs and agree with me before delegating. If working alone, keep a written test plan and label your own review.

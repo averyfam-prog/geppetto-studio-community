@@ -3,10 +3,20 @@ name: geppetto-studio
 description: Create, modify, test and export procedural WebGPU games with Geppetto Studio. Use for Studio projects, Character Workshop, third-person players, animated bipeds and quadrupeds, physics puzzles, destructible environments, game specialists, multi-agent team planning, toolkit assets, ABrain guide lookups or the local game library.
 ---
 
+Use abrain_read for one RELEASE-NOTES.md topic. Use release-0 for topics, release-1 for requirements, release-2 for remote play, release-6/7 for kit and game upgrades, release-9 for ZIPs and release-10 for portable saves. Players need only the self-contained export and browser. Check certificate trust for private LAN play. Keep the original project until the user approves adoption.
+
+For a new brief, choose the project format by the actions the player needs. A description can express built-in options. Use a JavaScript project for custom simulation or physical interactions. A dialogue choice that describes a journey cannot demonstrate sailing it.
+
 Default to Automatic unless the user chooses a team. For team assistance check the host's actual delegation capabilities. Read specialists/README.md or use studio_team_setup. Explain costs and agree on the team and limits before delegating. Use studio_specialists and studio_specialist to retrieve only the required roles. With automatic selection start solo. Revisit studio_team_setup after tests using only current signals. Pass repeated-failure after two unsuccessful attempts, regression for a broken passing check, independent-check for required QA, visual for rendering defects and playability for unclear controls or pacing. Reserve complex for multi-system games with separate workstreams. Reuse active reviewers within approved limits, report deferred checks and close resolved reviews. Keep QA separate and replay failures. With one context, follow the roles in sequence and label self-review.
 
 Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` in Windows PowerShell or `./studio` on macOS/Linux) for the commands below. Run `doctor` first. Do not install dependencies in a desktop ZIP. In a developer checkout use `node portable/studio.mjs` instead. For MCP start with studio_start then studio_info. Check START-HERE.md. A file editor is required for authoring.
 
+- When installing, use the verified install-agent result. Follow freshSession to install persistent instructions after approval, including when reusing a kit. Read portable/README.md for client roots, conflicts, rollback and fresh-chat acceptance. For Hermes check the workspace and configured extra skill roots. Stop on duplicates. Use --retire-legacy only with explicit approval. After restart verify exactly one active geppetto-studio and neither geppetto-toolkit nor geppetto-game-building. Never assume an MCP handshake verifies future chats.
+- On a new game request discover deferred geppetto tools first. Check studio_start and studio_info, search abrain_search and studio_assets for the player idea and check exact APIs with studio_contract before coding. Avoid reading compiled engine.js. Use studio_testing and exercise real inputs early.
+- Call studio_start on connection. It includes an image challenge. Answer using studio_vision_check. A file path or MEDIA marker does not prove you received pixels. If necessary, request a fresh challenge. In Hermes check model.supports_vision and agent.image_input_mode for a known multimodal model. Ask before changing profile settings. If the test fails, use scene measurements and label visual review unverified.
+- After init, check inspection.server. Use a separate session connection for that one trusted project only with permission for local browser execution. Confirm studio_info.interface.mode is inspect. Never make the global entry writable. Use the CLI scenario command if the client cannot attach a project.
+- Run the intact starter first and keep its screenshot. Extend it in small patches. For a flying world keep Assets.world, mount, terrain, lighting and update. Check contract Studio.flight and contract Studio.chase. Make named actors discoverable via group.userData.studioFocus=true. Keep village, harbor and drive helpers for their respective starters.
+- Before presenting a game compare the starter and current images. Check recognizable subjects, background detail, readable HUD, framing at speed and after a turn. Compare an idle run and an action at the same tick. Check objective progress directly. A successful test alone proves neither interaction nor image quality.
 - For visual repairs configure inspection.json. Set inspect:true on a scenario step and assert both scene.targets.NAME.x or another intended behavior and scene coverage and layout. Compare pixels on a protected region. Verify replayCheck.verified and check scene.changes. See assets/TESTING.md.
 - For testing read assets/TESTING.md or studio_testing. Run a short studio_scenario observation, then assert meaningful outcomes including wrong actions and recovery. Request image:true to see the final or failing screenshot. Before editing, confirm ok is false and failure.failures shows the intended violation. Strengthen a passing test that missed the defect. For separate presses use {"press":"Space"}. To verify the repair call studio_scenario with replayId set to the failing runId. Run regression tests separately and preserve unrelated behavior. Browser tools require a trusted --inspect connection. For animated Journey characters, linked lamps, duels and doorways consult assets/JOURNEY.md or assets context "journey lanterns".
 - For ordered objectives, inventory, patrols, courses and gates see assets/JOURNEY.md. Use init DIR journey and journey check DIR. Run journey test DIR only on trusted projects. Use journey zone DIR ID for focused corrections.
@@ -26,6 +36,7 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 
 - For first- and third-person games use {controls:{preset:'player'}}, player.step(dt,player.input(keys)) and player.follow(camera,dt). Set view:'first' on Studio.player for first person. Use the built-in keyboard, mouse and touch defaults. See assets/CHARACTERS.md for action callbacks and remapping.
 
+- For a single swimming creature start with Studio.creature and body fish. See the swimming companion example in assets/CHARACTERS.md. Verify head and tail from a side view.
 - Read assets/CHARACTERS.md and assets/examples/characters.js. Use `init DIR characters` for a playable woodland course or `init DIR workshop` for an editor. Use a fresh directory and run `preview DIR` on trusted code. Choose Full screen for the editor.
 - Fit a drawing or describe the character under Create. Check the leg count and style under Body, then adjust proportions and Concept ↔ Literal for a fitted drawing. Explain that the fit approximates the reference. Keep sketches local unless the user approves sending the canvas to the optional vision service.
 - For a new Adventure body set `meshMode:'adventure'` with a biped explorer or a quadruped fox, wolf, cat, dog or horse. Robots stay segmented. Preserve the mesh mode of existing characters, including the Classic default when omitted.
@@ -45,6 +56,10 @@ Work from the extracted toolkit root. Use the included launcher (`.\studio.cmd` 
 - Use the playground template for two-handed biped actions. See assets/CHARACTERS.md for pickup, carry, throw and player.setSolids. Animate the hands on simulation ticks and release the same body into physics.
 - For an NPC or pose preview, use `Studio.character(spec)` and drive `rig.step` with local velocities in metres per second. Move the group separately. Check walk and run for bipeds or walk, trot and gallop for quadrupeds.
 
+## Upgrade an existing game
+
+Only on an explicit game upgrade request, confirm the target kit and use its launcher from outside the project. Run upgrade PROJECT on the trusted source folder. Keep the original intact. Read changes and warnings, repair only the candidate and repeat the command on the original path. Preserve the player's design, save schema and regression checks. Review screenshots and exercise actual controls. For review-required, add a meaningful scenario assertion or verify gameplay manually. Stop on failures. After successful review run upgrade PROJECT --adopt and give the backup path. Reconnect project tools. Use upgrade PROJECT --rollback with the same kit only on request. Never claim old saves were tested from metadata alone. See portable/README.md for recovery.
+
 ## First-run welcome
 
 Check the existing geppetto entry and trusted Studio folder before downloading. Compare stable versions numerically. If current, verify the original kit, skip download and leave a working registration alone. Stop for ambiguity, downgrade or failed checks. For a new release, verify the ZIP checksum and extract into a fresh sibling folder. Run `doctor` and `--version` and check against the release.
@@ -53,7 +68,7 @@ For a new registration run `install-agent`. For an authorized upgrade run the ne
 
 The installer verifies the local server. Confirm studio_info.version matches the release and abrain_search returns a result after reload. If unavailable, tell the user to reopen the agent in the Studio folder and review any trust prompt. Do not claim the client is connected until confirmed.
 
-Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
+Start the launcher with `start --agent=ID` using a stable lowercase agent name. If connected, append `--live-version=VERSION --templates=CSV` from studio_info.version and the actual studio_brief enum in your client. Compare that enum with studio_info.welcomeTemplates before passing the CSV. The longer templates list includes JavaScript starters. On stale tools reconnect and use `brief voyage` or `schema voyage` in the CLI meanwhile.
 
 Keep the launcher running. Only relay its JSON message in this conversation after ready is true. Keep the URL private. Honor an existing idea directly, or ask one focused question. Offer the local library, a new game or sharing guidance. Ask before enabling sharing. Give the play link, controls, save location and one possible edit after testing. Use `--skip` to decline or `--replay` to repeat. Each agent has a local .studio-welcome-ID.json marker. Keep it when moving an installation.
 
@@ -67,7 +82,7 @@ For voyage progress, use Saves at a port. Export a .gppsave before moving. Prese
 
 ## Transfer
 
-Use test DIR, then package create BUILD_GAME_DIR FILE.gppgame playable and package verify FILE.gppgame. Preserve the tested bytes. Use editable or recipe only when the user wants to share the description. Do not publish without permission.
+Share only a ZIP. Use test DIR, export-tested BUILD_GAME_DIR FILE.zip and package verify FILE.zip. Extract and play index.html offline. Keep game-info.json and the player at the ZIP root. Only include explicitly approved sample .gppsave files under saves/. Test them with the game's manual import in an empty slot. Never collect private progress or publish without permission.
 
 Offer editor DIR for human visual editing. Compare saved and draft at the same seed. Use At sea for voyage water. Save before testing, reload on external conflicts and never send the private editor link to other users.
 
@@ -156,3 +171,92 @@ Use assets context creature for a runnable rig example and contract Studio.creat
 ## Repair built-in calls without changing the brief
 
 Keep the full ctx passed to Studio.start. Return Studio.mountVoyage(ctx, options) from that callback. A creature update takes a simulation tick and a motion string. Apply joint offsets after updating the base pose. For an action without a keyboard shortcut, omit keyboard. Check the first warning and revalidate. A clean draft still needs a playable objective and reset test.
+
+### Large games and fresh sessions
+
+When a host supplies Studio staged session instructions, finish one small change and return the requested handoff. Use the existing project after each restart. Carry forward unfinished goals and current checks. Ordinary clients can offer a fresh chat at a checkpoint. The host owns context rotation. Keep hidden test keys and automatic solutions out of the playable build. Exercise a route with normal player inputs in scenario.json.
+
+For ambitious JavaScript world or drive games, preserve the exact player request with studio_create_roadmap on a project connection authorized with --stages. Plan small, ordered, playable increments with observable acceptance checks. Use studio_resume at each new session and studio_stage_brief for missing details. Read only relevant source ranges. Before editing, use studio_require_test to preserve a meaningful failing scenario. Check both the intended result and an input that should not trigger it. Stay within task.modules when present. Build one stage, test its inputs and inspect its image. If completion returns the same stage, read handoff and fix the reported failure without changing the assertion. Save a short studio_checkpoint before a reset. Split oversized tasks with studio_split_stage. Only complete after checking all requirements and replaying assertions with studio_complete_stage (--stages --inspect). Replay earlier checks with studio_verify_stage. See portable/README.md for the CLI and client coordinator. Let the coordinator own writes if it is managing the session.
+
+For each applicable stage, declare independent behaviors before implementation. Use studio_acceptance to compare idle and input runs. Include separate acceptance items so Studio can split stalled work after three saved attempts. Re-read studio_resume after a failed check. For spatial relationships, declare links in inspection.json and inspect named focus groups. Compare the actual image against the quality warnings for shape detail, background and composition. See portable/INSPECTION.md.
+
+## One-shot installation checks
+
+Use the exact command and arguments from install-agent. The installation field lists the verified runtime, launcher, version, available tools and local knowledge. Never derive a folder name from a version. Registration remains pending until the client connects. Restart the client and compare studio_info with the expected version. Use start --agent=setup --exit-after-welcome for a single welcome response with no browser or background server. Existing interactive start behavior remains available.
+
+Pass challengeId with the five colors from the current studio_vision_check image. Clients without pixels can send imageAvailable false. A stale or invalid response needs a fresh challenge. Transport alone cannot verify model vision. Legacy answers without IDs still apply to the current challenge.
+
+Use install-agent --registered SERVER.json with an explicit UTF-8 JSON export containing mcpServers.geppetto to compare the registered runtime and launcher to this kit. This reads metadata only and never runs the supplied command. A match still requires a fresh session check.
+
+## Search across tools
+
+Run discover "cottage and bell" or call studio_discover with query. Follow each result's action. Check missing needs before choosing a template. A related contract can support custom work without providing the finished object. For a catalog ID try discover harbor-bell --example --thumbnail. The optional MCP flags example and thumbnail return a world entry and a separately rendered image. Preview runs only bundled code offline and never opens a project. Existing studio_assets and guide searches remain available.
+
+## Register catalog selections
+
+For a pinned JavaScript world use register PROJECT REQUEST.json. With an explicit --edit connection call studio_register with request {"assets":["harbor-bell"],"modules":[]}. Review all literal asset dependencies and static sibling imports. Repeat the same request with apply set to the returned revision. Inspect changed before resubmitting. A successful write returns a private backup containing the prior studio.json text and installed SHA-256. Restore before only if the current manifest still matches installed. Run diagnostics PROJECT then test PROJECT. Review dynamic calls manually. Search never registers anything.
+
+## Structured requirements
+
+Start a JavaScript world with stage increments DIR FILE.json or studio_increments on a --stages connection. Keep the full player message verbatim in vision. Map every requested outcome to a separate requirement, even if deferred. Use stable IDs in prerequisite order. Example
+
+    {"goal":"Light the beacon","vision":"Light the beacon with E.","questions":["Should it stay on?"],"requirements":[{"id":"light","text":"Activate with E","priority":"must","field":"state.lit","negative":false,"positive":true,"modules":["entry.js"]}]}
+
+Give defer a reason to leave an item pending. Use stage require and complete with distinct scenario steps asserting both exact values on the same field. Verify the actual result in play separately. Use stage progress to inspect evidence. A missing or changed report blocks completion. For new feedback append with stage feedback DIR FILE.json or studio_feedback using digest and requirement. Checkpoint edits before feedback. Existing schema 1 roadmaps keep their original workflow. Only new increments plans use schema 2. Keep .studio private. An existing focus.json remains independent.
+
+## Client session adapter
+
+Pipe JSON to stage meter before sending each request. For example {"input":38000,"toolBytes":3000,"response":4096,"reserve":4096}. Use the measured current input and only the pending tool increment. Supply toolTokens if measured. For an unmetered client give estimated instead of input and record overage. Compact at 40000, checkpoint at 50000 and rotate before predicted input plus reserves exceeds 65000. A nonempty fallback reason permits up to 100000. Never send a restart decision. Archive full tool results locally and summarize oversized results.
+
+The host owns resets and durable receipts. Pipe {"state":{},"packet":{"session":"new-id","before":"revision-A","after":"revision-B","exit":0,"reply":"STUDIO_NEXT"}} to stage transition. Persist the returned state for the next call. Supply observed file digests, pending {before,expected} if a write was in flight, and flags approval, unavailable, providerChanged, compression or boundary when applicable. Only set verified to the current digest after independent verification. Stop on blocked, inspect disk on inspect, start a distinct chat on resume. Never replay an uncertain write. Keep full history outside prompts.
+
+Use stage handoff DIR with {} on stdin or studio_handoff to resume manually. For stage session send brief, request, usage and handoff with selected ranges [{file,from,to,text}], revision, api, assertion, diagnosis and next. Metered hosts use the budget instead of a fixed number of turns. A server cannot clear client history.
+
+For exact structured briefs the client can set STUDIO_PLAYER_BRIEF only in the new project's server process or stage increments invocation. Set it to the original text directly. It overrides vision at creation, returns briefSource host and never changes existing plans. Keep it out of global settings. With no host text, copy the request including punctuation.
+
+For repeated abrain_search calls supply known as an array of up to 100 record_id@digest strings from cached citations. Matching passages return just their citation. Changed passages still return text. Use abrain_read if the prior passage is no longer available.
+
+## Independent objective checks
+
+Use progression PROJECT REQUEST.json or studio_progression with an explicit --inspect connection on trusted source. Name scene nodes uniquely. For example
+
+    {"objective":{"id":"return","field":"state.done","feedback":"Home","physical":[{"kind":"approach","actor":"load","target":"home","distance":1},{"kind":"inside","actor":"load","target":"home","ticks":3}]},"scenario":{"seed":137,"steps":[{"ticks":1},{"keys":["KeyE"],"ticks":12}]}}
+
+Require a changed boolean, visible text and ordered events absent at idle. Use move for displacement, approach for closing distance, reach for proximity, recover for reentry, attach for new parentage, loaded for motion of both attached nodes, contact for overlapping world boxes and inside for containment. These are geometry checks, not exact collision or constraint simulation. Missing, ambiguous and mismatched comparisons stay unverified. Inspect text separately for occlusion. For a story replace physical with story entries such as {"field":"state.pinned","value":true,"text":"Pinned"} followed on later steps by presentation, verdict and consequences. Record inventory and choice changes as distinct assertions. Use track with up to eight names and 600 ticks in a scenario for optional saved transforms. Reload starts a new physical segment. Navigation without a matching idle zone needs a separate comparison.
+
+## Player route evidence
+
+Run route-check DIR FILE.json or studio_route_check with request on a trusted --inspect connection. Supply scope player, fixture or chapter, scenario, controls such as [{"code":"KeyE","purpose":"interact"}], requirements as original ID strings, and evidence entries such as {"step":2,"milestone":"input","requirement":"gate"}. Steps are one-based. Assert launch, input, interaction, failure, recovery, final and restart in order. Report alternate and touch separately. Use touch for taps and button:Label for buttons. Identify debug, preset or instant-solve controls using kind. Declare permitted fast-travel, ability or accessible inputs explicitly. Report direct-write, teleport, skipped or test-mode in flags if used.
+
+A player check reruns an idle comparison and separately replays the ZIP payload with no scene instrumentation. The report is specific to the recorded revision, build and archive digest. Rerun after any edit. A partial or review result cannot establish the whole route. Review ambiguous bindings manually. Declared controls and assertions are a test contract, not proof that arbitrary code contains no shortcuts.
+
+## Runtime faults and paired replay
+
+For a JavaScript project use Studio.distanceXZ(a,b) on finite {x,z}, or Studio.distanceXYZ(a,b) on {x,y,z}. For opt-in checking add // @ts-check and annotate ground coordinates with /** @type {{x:number,z:number}} */. Studio cannot see intermediate expressions in local variables. Assert the observed result and expose it in statusGame. Explicit undefined or nonfinite observations fail before JSON serialization.
+
+Run replay-pair DIR SCENARIO.json or studio_replay_pair with scenario. Use track for named poses. Supply watch:[] for finite scene transform checks or watch:[{"name":"lever","maxSpeed":20,"floor":-2,"maxStill":120}] for movement expectations in local units per second and stationary ticks. Omit maxStill for paused or intentionally stationary objects. Use separate timed state assertions for transitions. Compare gameplay state and relevant transforms only. Identical retries do not establish a win. Cosmetic variation outside sampled fields is ignored.
+
+Use studio_navigate with a named plan for trusted waypoint recording. Read INSPECTION.md. Replay controls and compare the matched idle run before claiming progression.
+
+Use studio_frame on inspection runs for full PNG or crop. Check vision status and compare moving, idle and failure views before visual claims. Treat clipping, reach and occlusion as advisories.
+
+Separate state smoke checks, independent progression evidence and delivered route coverage. Never infer a branch from a sibling route or a player verdict from a model observation.
+
+World layer Studio.sockets({rig:Studio.character()}) — Use named sockets to follow animated joints and change mounts without editing the skeleton. Existing projects opt in.
+
+World layer Studio.transitions({actor:rig}) — Play timed approach, reach, grasp, carry, mount, dismount, walk, run, bank, turn, crouch, jump, react and release with one active transition per rig. Existing projects opt in.
+
+World layer Studio.company({members:[{id:'cart',x:0,z:1}]}) — Command escort, recall, regroup, flank, follow, hold or patrol groups with stable IDs. Existing projects opt in.
+
+World layer Studio.assembly({design:{bodies:[],links:[]}}) — Use assembly for a tow, joint, counterweight pulley or rotating winch on the 60 Hz physics solver. Existing projects opt in.
+
+World layer Studio.session({gameId:'investigation',record:120}) — Coordinate player saves, dialogue, objectives and input through session, separate from author roadmaps. Existing projects opt in.
+
+World layer Studio.setting({scene,camera,id:'alpine-pass'}) — Choose a seeded setting with a safe central walk, pose, climate, prop family and landmark. Existing projects opt in.
+
+For a world increment, match a physical or story outcome to a tested recipe. Declare the positive and idle results first. Try rescue-vehicle, herd-escort, evidence-mystery, mechanical-puzzle, character-chase, settlement-defense, racing-line or close-combat. Use project modules for special geometry or behavior. Keep game-specific rewards in the project. Replay unchanged controls after substitution and feedback.
+
+
+## Before handing over a game
+
+Compare the original requirements with the controls a player can actually use. Keep unresolved items visible. A stage result alone does not run progression or route-check. Check the exported route and a matched idle or failed attempt. If a newly added obstacle changes travel time, investigate the two traces before revising a scenario. Preserve the intended outcome and negative control. Keep test-only shortcuts out of the player build.

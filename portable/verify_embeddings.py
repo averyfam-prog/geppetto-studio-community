@@ -94,7 +94,7 @@ try:
     (clone/'assets').mkdir()
     for guide in (root/'assets').glob('*.md'):
         shutil.copy(guide,clone/'assets')
-    for path in ['specialists','assets/catalog','assets/recipes.json','assets/api.json','assets/contracts.json','STUDIO_VERSION','START-HERE.md','skills/geppetto-studio/SKILL.md','portable/INSPECTION.md','portable/CAMPAIGNS.md']:
+    for path in ['specialists','assets/catalog','assets/recipes.json','assets/api.json','assets/contracts.json','STUDIO_VERSION','START-HERE.md','RELEASE-NOTES.md','skills/geppetto-studio/SKILL.md','portable/INSPECTION.md','portable/CAMPAIGNS.md']:
         (clone/path).parent.mkdir(parents=True,exist_ok=True)
         if (root/path).is_dir():
             shutil.copytree(root/path,clone/path)

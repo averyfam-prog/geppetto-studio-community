@@ -349,5 +349,245 @@
         "expected": 1
       }
     ]
+  },
+  {
+    "id": "rescue-vehicle",
+    "title": "Rescue vehicle",
+    "tags": "rescue vehicle assembly",
+    "requires": "Studio.assembly and measured project state",
+    "use": "Use a moving hitch, then check the recovered body after release.",
+    "code": "function eligible(b){return b.x<2&&b.released&&b.speed<.1}",
+    "caution": "Project rule example. Verify with matched idle and failure paths.",
+    "tests": [
+      {
+        "args": [
+          {
+            "x": 1,
+            "released": true,
+            "speed": 0.03
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "x": 1,
+            "released": false,
+            "speed": 0.03
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "herd-escort",
+    "title": "Herd escort",
+    "tags": "herd escort company",
+    "requires": "Studio.company and measured project state",
+    "use": "Recall a wedge through column waypoints. Count every member after regrouping.",
+    "code": "function eligible(b){return b.present===b.total&&b.total>0&&b.arrived}",
+    "caution": "Project rule example. Verify with matched idle and failure paths.",
+    "tests": [
+      {
+        "args": [
+          {
+            "present": 3,
+            "total": 3,
+            "arrived": true
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "present": 3,
+            "total": 3,
+            "arrived": false
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "evidence-mystery",
+    "title": "Evidence mystery",
+    "tags": "evidence mystery session",
+    "requires": "Studio.session and measured project state",
+    "use": "Require a presented clue before a verdict. Store its reward under once.",
+    "code": "function eligible(b){return b.clues>0&&b.presented}",
+    "caution": "Project rule example. Verify with matched idle and failure paths.",
+    "tests": [
+      {
+        "args": [
+          {
+            "clues": 2,
+            "presented": true
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "clues": 2,
+            "presented": false
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "mechanical-puzzle",
+    "title": "Mechanical puzzle",
+    "tags": "mechanical puzzle assembly",
+    "requires": "Studio.assembly and measured project state",
+    "use": "Winch, release and measure consecutive settled samples in a volume.",
+    "code": "function eligible(b){return b.stable>=20&&b.inside}",
+    "caution": "Project rule example. Verify with matched idle and failure paths.",
+    "tests": [
+      {
+        "args": [
+          {
+            "stable": 20,
+            "inside": true
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "stable": 20,
+            "inside": false
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "character-chase",
+    "title": "Character chase",
+    "tags": "character chase transitions",
+    "requires": "Studio.transitions and measured project state",
+    "use": "Approach after sight confirmation. Cancel the reach when sight breaks.",
+    "code": "function eligible(b){return b.distance<1.2&&b.visible}",
+    "caution": "Project rule example. Verify with matched idle and failure paths.",
+    "tests": [
+      {
+        "args": [
+          {
+            "distance": 1,
+            "visible": true
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "distance": 1,
+            "visible": false
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "settlement-defense",
+    "title": "Settlement defense",
+    "tags": "settlement defense setting",
+    "requires": "Studio.setting and measured project state",
+    "use": "Place a gate outside the spawn lane. Hold it with a named patrol group.",
+    "code": "function eligible(b){return b.standing>0&&b.waveEnded}",
+    "caution": "Project rule example. Verify with matched idle and failure paths.",
+    "tests": [
+      {
+        "args": [
+          {
+            "standing": 1,
+            "waveEnded": true
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "standing": 1,
+            "waveEnded": false
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "racing-line",
+    "title": "Racing line",
+    "tags": "racing line sockets",
+    "requires": "Studio.sockets and measured project state",
+    "use": "Mount a sensor on the vehicle nose. Count crossings only in course order.",
+    "code": "function eligible(b){return b.index===b.next&&b.forward}",
+    "caution": "Project rule example. Verify with matched idle and failure paths.",
+    "tests": [
+      {
+        "args": [
+          {
+            "index": 2,
+            "next": 2,
+            "forward": true
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "index": 2,
+            "next": 2,
+            "forward": false
+          }
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "close-combat",
+    "title": "Close range combat",
+    "tags": "close range combat transitions",
+    "requires": "Studio.transitions and measured project state",
+    "use": "Gate a reaction on contact and the attack window. Use one reward per swing.",
+    "code": "function eligible(b){return b.distance<=1&&b.active&&b.clear}",
+    "caution": "Project rule example. Verify with matched idle and failure paths.",
+    "tests": [
+      {
+        "args": [
+          {
+            "distance": 0.9,
+            "active": true,
+            "clear": true
+          }
+        ],
+        "expected": true
+      },
+      {
+        "args": [
+          {
+            "distance": 0.9,
+            "active": true,
+            "clear": false
+          }
+        ],
+        "expected": false
+      }
+    ]
   }
 ]

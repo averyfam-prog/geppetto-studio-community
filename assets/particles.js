@@ -2,23 +2,21 @@ import {InstancedMesh,OctahedronGeometry,MeshBasicMaterial,Matrix4} from 'three/
 import {random} from '../simulation.js';
 import {point,range} from './environment.js';
 
+import {particleSizes,particleLimits,validateOptions} from './effect-limits.js';
+
 const presets={
-  snow:{fall:2,radius:.055,color:0xffffff},
-  rain:{fall:16,radius:.018,color:0x92cdff,stretch:10},
-  dust:{fall:-.3,radius:.035,color:0xe5ba86},
-  spray:{burst:true,radius:.05,color:0xbeedff}
+  snow:{fall:2,color:0xffffff},
+  rain:{fall:16,color:0x92cdff},
+  dust:{fall:-.3,color:0xe5ba86},
+  spray:{burst:true,color:0xbeedff}
 };
 const wrap=(v,c,w)=>v-w*Math.floor((v-c)/w+.5);
 export function particles(kind='snow',options={}){
-  if(!Object.hasOwn(presets,kind))throw Error('Unknown particle preset');
-  const {seed=42,count=1024,width=30,height=18,fall=1,radius,color,stretch=1,
+  if(typeof kind!=='string'||!Object.hasOwn(presets,kind))throw Error('Unknown particle preset');
+  const {seed=42,count=1024,width=30,height=18,fall=1,radius=particleSizes[kind].radius,color,stretch=particleSizes[kind].stretch,
     burst=false,gravity=9.8,life=1,spread=2}= {...presets[kind],...options};
-  range('count',count,1,32768,true);
-  range('seed',seed,0,4294967295,true);
-  range('width',width,.01,1e5);range('height',height,.01,1e5);
-  range('fall',fall,-500,500);range('radius',radius,.0001,50);
-  range('stretch',stretch,.01,100);range('gravity',gravity,-500,500);
-  range('life',life,.01,120);range('spread',spread,0,500);
+  validateOptions('Studio.particles',{count,seed,width,height,fall,radius,stretch,gravity,life,spread},particleLimits,kind);
+  if(typeof burst!=='boolean')throw TypeError('Studio.particles: burst must be boolean');
   const mesh=new InstancedMesh(new OctahedronGeometry(1),new MeshBasicMaterial({color}),count);
   mesh.frustumCulled=false;
   const matrix=new Matrix4(),data=new Float64Array(count*7);
@@ -42,7 +40,8 @@ export function particles(kind='snow',options={}){
     }
   }
   function step(dt,{x=0,y=0,z=0}={},windX=0,windZ=0){
-    range('dt',dt,0,1);point(x,z);point(y,windX);point(windZ,0);
+    range('dt',dt,0,1);point(x,z);point(y,0);
+    range('windX',windX,-500,500);range('windZ',windZ,-500,500);
     mesh.count=0;
     if(!density)return 0;
     const max=Math.floor(count*density);

@@ -1,3 +1,4 @@
+import {burstLimits,validateOptions} from './effect-limits.js';
 import {encounter,intercept,wrap} from './encounter.js';
 import {random} from '../simulation.js';
 import * as T from 'three/webgpu';
@@ -177,7 +178,7 @@ const effects={
   slash:[0xe2edff,.15,0,0,.085],debris:[0x605b4d,.82,4.3,8,.13]
 };
 export function bursts({seed=42,capacity=256,light=false,wind=.3}={}){
-  if(!Number.isInteger(capacity)||capacity<1||capacity>4096)throw Error('Invalid effect capacity');
+  validateOptions('Studio.bursts',{seed,capacity,wind},burstLimits);
   let rng=random(seed);
   const pool=[],obj=new T.Object3D(),color=new T.Color();
   const group=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({transparent:true,opacity:.8,depthWrite:false}),capacity);

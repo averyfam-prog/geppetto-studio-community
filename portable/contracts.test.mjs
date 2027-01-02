@@ -55,7 +55,11 @@ test('inventory matches runtime layers, returned members and versioned API cards
   for(const type of publishedTypes())assert.equal(surface['Studio.THREE.'+type].layer,'base');
   for(const path of contract().cards){
     assert.equal(surface[path].type,'function');
-    assert.equal(contract(path).status,'guide');
+    if(['sockets','transitions','company','assembly','session','setting'].includes(path.slice(7))){
+      assert.equal(contract(path).status,'documented');
+      assert.equal(contract(path).layer,'world');
+      assert.equal(contract(path).call,data.contracts[path].call);
+    }else assert.equal(contract(path).status,'guide');
   }
   assert.equal(contract('Studio.THREE.Raycaster').layer,'world');
   assert.equal(contract('Studio.THREE.drive.vehicle').layer,'drive');

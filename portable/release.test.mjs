@@ -40,6 +40,7 @@ test('version pin, local library, ZIP fidelity and closed routes',async t=>{
   for(const path of ['LICENSE','player/THREE-LICENSE.txt']){
     assert(html.includes(readFileSync(join(root,path),'utf8').replaceAll('\r\n','\n').trim()));
   }
-  assert.deepEqual(Object.keys(zip).sort(),[...files].sort());
+  assert.deepEqual(Object.keys(zip).sort(),[...files,'game-info.json'].sort());
+  assert.equal(JSON.parse(Buffer.from(zip['game-info.json'])).gameId,config.gameId);
   for(const name of files)assert.deepEqual(Buffer.from(zip[name]),readFileSync(join(shelf,'games/demo',name)));
 });

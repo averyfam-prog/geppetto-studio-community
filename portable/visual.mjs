@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {lstatSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
@@ -22,8 +23,8 @@ export function priorRun(folder,id){
 }
 
 function inputs(spec,n){
-  return spec.steps.slice(0,n).map(({keys,ticks,press,button,tap,reload,navigate})=>
-    ({keys,ticks:ticks??0,press,button,tap,reload:!!reload,navigate:!!navigate}));
+  return spec.steps.slice(0,n).map(({keys,ticks,press,button,tap,pointer,pad,action,reload,navigate})=>
+    ({keys,ticks:ticks??0,press,button,tap,pointer,pad,action,reload:!!reload,navigate:!!navigate}));
 }
 export function checkMatch(prior,spec,index,viewport,current){
   const saved=prior.report.steps[index]?.observed;
@@ -70,4 +71,56 @@ export async function pixelDiff(app,prior,index,current,viewport,{region,toleran
       a:png.toString('base64'),b:current.toString('base64'),...viewport,region,tolerance
     })};
   }finally{await page.close();}
+}
+
+// Keep desktop frames below the 1568 px input limit of common vision adapters.
+// Touch coordinates and saved pixel comparisons must retain their original grid.
+export const reviewViewport=Object.freeze({width:1536,height:864});
+export function scenarioViewport(spec,previous){
+  if(spec.mobile)return {width:390,height:844};
+  const legacy=spec.resolution==='legacy'||(!spec.resolution&&(
+    (previous?.width===1100&&previous.height===640)||spec.steps.some(s=>s.tap)));
+  return legacy?{width:1100,height:640}:reviewViewport;
+}
+export async function captureFrame(page,options={},scale=1){
+  const png=await page.screenshot({...options,type:'png',scale:scale===1?'css':'device'});
+  const width=png.readUInt32BE(16),height=png.readUInt32BE(20);
+  const viewport=page.viewportSize();
+  const info=await page.evaluate(()=>({devicePixelRatio:window.devicePixelRatio,backend:window.report?.backend,vendor:window.report?.vendor,fallback:window.report?.isFallbackAdapter}));
+  if(width!==viewport.width*scale||height!==viewport.height*scale)throw Error('Screenshot dimensions differ from the requested viewport');
+  const canvas=await page.evaluate(()=>{
+    const c=[...document.querySelectorAll('canvas')].sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];
+    if(!c)return null;
+    return {width:c.width,height:c.height,displayWidth:c.clientWidth,displayHeight:c.clientHeight};
+  });
+  const upscaled=!canvas||!canvas.width||!canvas.height||canvas.width+1<canvas.displayWidth||canvas.height+1<canvas.displayHeight;
+  const frame={width,height,viewport,scale,...info,sha256:createHash('sha256').update(png).digest('hex'),format:'png',canvas,upscaled};
+  if(upscaled)frame.warning='Missing or low-resolution game canvas. Verify the render before judging fine detail.';
+  return {png,frame};
+}
+
+export async function frameEvidence(folder,id,step,crop){
+  if(!Number.isInteger(step)||step<1||step>200)throw Error('Expected step 1..200');
+  const {dir,report}=priorRun(folder,id);
+  const source=boundedFile(join(dir,'step-'+step+'.png'));
+  const frame=report.steps[step-1]?.observed.frame;
+  if(!frame?.sha256||createHash('sha256').update(source).digest('hex')!==frame.sha256)throw Error('Unverified frame');
+  let png=source.toString('base64');
+  if(crop){
+    const [x,y,w,h]=crop;
+    if(crop.length!==4||!crop.every(Number.isInteger)||x<0||y<0||w<1||h<1||x+w>frame.width||y+h>frame.height)throw Error('Invalid crop');
+    const {chromium}=await import('playwright-core');
+    const {browser}=await import('./config.mjs');
+    const app=await chromium.launch({executablePath:browser(),chromiumSandbox:true});
+    try{
+      const page=await app.newPage({offline:true});
+      png=await page.evaluate(async({png,x,y,w,h})=>{
+        const image=new Image();image.src='data:image/png;base64,'+png;await image.decode();
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(image,x,y,w,h,0,0,w,h);
+        return c.toDataURL().split(',')[1];
+      },{png,x,y,w,h});
+    }finally{await app.close();}
+  }
+  return {id,step,build:report.build,frame,crop,png};
 }

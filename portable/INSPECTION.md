@@ -1,5 +1,7 @@
 # Scene inspection
 
+Pick a named target and capture a reference view before editing. Repeat at the same seed and tick after each change. Pair these measurements with [player input tests](../assets/TESTING.md).
+
 Use this when an agent can read text but cannot see screenshots. The inspector runs a fresh build in a temporary **headless Chrome or Edge with WebGPU**. No vision service, model or image input is required. Use only projects you trust. Inspection executes their JavaScript. A computer without a working headless WebGPU adapter will need a suitable browser and GPU.
 
 ## First check
@@ -22,6 +24,10 @@ The default snapshot follows 60 simulation ticks. Set ticks from 0 to 3600 and s
 - **coverage** counts the solid bounds, successful terrain samples, framing targets, route searches, building footprints and doorways tested. Zero means that check supplied no evidence. A clean report covers only the checks performed. A village automatically checks generated plot positions, footprint overlaps, terrain at each building origin and approach clearance through each doorway using its collision model.
 - **issues** contains short codes, object IDs and measurements. **tips** provides one suggested next step per displayed code. Unnamed nodes use a child-index path beginning at root. Verify approximate bounds before making changes. Light checks flag shaded meshes without a light or environment and cannot judge artistic intent.
 - **timing** is optional. analysisMs measures the snapshot checks alone. medianSubmitMs measures CPU time for five extra render submissions at the same tick. It is not GPU frame time or FPS. elapsedMs measures build, browser startup and sampling before shutdown. Omit timing for repeatable comparisons.
+
+## Check framing during movement
+
+Set a unique name on an actor group and set its userData.studioFocus to true. Explicit inspection.json object entries take priority. Sample at rest, after turning and at full speed. Normalized screenBounds use left, top, right and bottom. tight-frame means less than 2.5% clearance. focus-overlap means projected boxes share over half the smaller area. These are conservative visibility hints. Confirm with pixels. skyBeyondFar warns when an inward-facing sphere is beyond the far clip distance.
 
 ## Give the agent specific checks
 
@@ -66,3 +72,46 @@ Inspect and inspected scenario steps report ui.problems in CSS pixels. Check ove
 ## Visual review
 
 Inspect reports quality.warnings and scenarios return observed.quality on inspected steps. These advisory measurements do not fail gameplay. Flag very dark or washed out frames, a uniform middle band, tiny focused targets, low brightness contrast at the center and possible center-ray obstruction by declared solids. HUD and intentional silhouettes can affect these estimates. Compare nearby inspected views for geometry jumps, then review the images. Use named focus, grounded and solid objects in inspection.json. Set geometry budgets and use --timing for expensive viewpoints. Submission time does not measure GPU frame cost.
+
+### Connections and direction
+
+Give important groups unique names. In inspection.json add links between named objects. For example:
+
+```json
+{"links":[{"from":"Actor","to":"Goal","forward":"-z","maxAngle":25},{"from":"Tool","to":"Hand","maxGap":0.08}]}
+```
+
+Use either or both checks per link. Forward is one of x, y, z, -x, -y or -z in the source object's local frame. Studio transforms the direction to world space, then compares it to the vector between visible bounds centers. The angle is in degrees (default tolerance 30). The gap measures separation between world-aligned bounding boxes in scene units. Overlap does not prove contact. Sample different ticks to catch drifting attachments. Inspect relations and issue codes separatedParts, wrongFacing and indeterminateFacing. Use scene.relations.0.angle or scene.relations.0.gap for assertions when both objects are present.
+
+Quality warnings include simple-subject for a single basic untextured focus mesh, dominant-subject when projected bounds cover most of the screen, and sparse-frame for little contrast detail across a 6 by 4 grid. These are suggestions for screenshot review. Minimalism, fog, interface text, and intentional closeups can affect them. Use inspection exceptions for deliberate choices.
+
+## Independent objective checks
+
+Use progression PROJECT REQUEST.json or studio_progression with an explicit --inspect connection on trusted source. Name scene nodes uniquely. For example
+
+    {"objective":{"id":"return","field":"state.done","feedback":"Home","physical":[{"kind":"approach","actor":"load","target":"home","distance":1},{"kind":"inside","actor":"load","target":"home","ticks":3}]},"scenario":{"seed":137,"steps":[{"ticks":1},{"keys":["KeyE"],"ticks":12}]}}
+
+Require a changed boolean, visible text and ordered events absent at idle. Use move for displacement, approach for closing distance, reach for proximity, recover for reentry, attach for new parentage, loaded for motion of both attached nodes, contact for overlapping world boxes and inside for containment. These are geometry checks, not exact collision or constraint simulation. Missing, ambiguous and mismatched comparisons stay unverified. Inspect text separately for occlusion. For a story replace physical with story entries such as {"field":"state.pinned","value":true,"text":"Pinned"} followed on later steps by presentation, verdict and consequences. Record inventory and choice changes as distinct assertions. Use track with up to eight names and 600 ticks in a scenario for optional saved transforms. Reload starts a new physical segment. Navigation without a matching idle zone needs a separate comparison.
+
+## Player route evidence
+
+Run route-check DIR FILE.json or studio_route_check with request on a trusted --inspect connection. Supply scope player, fixture or chapter, scenario, controls such as [{"code":"KeyE","purpose":"interact"}], requirements as original ID strings, and evidence entries such as {"step":2,"milestone":"input","requirement":"gate"}. Steps are one-based. Assert launch, input, interaction, failure, recovery, final and restart in order. Report alternate and touch separately. Use touch for taps and button:Label for buttons. Identify debug, preset or instant-solve controls using kind. Declare permitted fast-travel, ability or accessible inputs explicitly. Report direct-write, teleport, skipped or test-mode in flags if used.
+
+A player check reruns an idle comparison and separately replays the ZIP payload with no scene instrumentation. The report is specific to the recorded revision, build and archive digest. Rerun after any edit. A partial or review result cannot establish the whole route. Review ambiguous bindings manually. Declared controls and assertions are a test contract, not proof that arbitrary code contains no shortcuts.
+
+## Runtime faults and paired replay
+
+For a JavaScript project use Studio.distanceXZ(a,b) on finite {x,z}, or Studio.distanceXYZ(a,b) on {x,y,z}. For opt-in checking add // @ts-check and annotate ground coordinates with /** @type {{x:number,z:number}} */. Studio cannot see intermediate expressions in local variables. Assert the observed result and expose it in statusGame. Explicit undefined or nonfinite observations fail before JSON serialization.
+
+Run replay-pair DIR SCENARIO.json or studio_replay_pair with scenario. Use track for named poses. Supply watch:[] for finite scene transform checks or watch:[{"name":"lever","maxSpeed":20,"floor":-2,"maxStill":120}] for movement expectations in local units per second and stationary ticks. Omit maxStill for paused or intentionally stationary objects. Use separate timed state assertions for transitions. Compare gameplay state and relevant transforms only. Identical retries do not establish a win. Cosmetic variation outside sampled fields is ignored.
+
+### Named routes
+
+Run navigate PROJECT PLAN.json or studio_navigate with plan. Example
+~~~json
+{"name":"ford","seed":137,"steps":[{"kind":"approach","name":"bend","target":[2,3]},{"kind":"input","name":"pull","input":{"press":"KeyE"}},{"kind":"wait","name":"up","check":{"field":"state.lift","op":"gte","value":3}}]}
+~~~
+Use zone for chapter demos or omit for full journeys. Expose x,z,heading and nearestObstacle in statusGame. directions defaults to KeyD,A,S,W for +X,-X,+Z,-Z. Use hold for crouching. Set radius for fractional strides and limit for timeout (60 default, 180 max, 200 total steps). Input wraps an ordinary scenario step including tap, pointer click or simulated standard pad button indices with ticks. Only games polling getGamepads support pad. Use checkpoint with check, branch with check and otherwise naming a later step, or retry with optional input (default reload). Each build keeps route-report.json and NAME.route.json for manual review and scenario PROJECT FILE replay. Original scenario.json preserves individual ticks if hold compression changes edge-trigger behavior. Matched idle checks starting state only. Check outcomes separately. Existing scenarios require no migration.
+
+### Motion review
+Use inspect:true on named opening, movement, interaction, turn, failure and payoff steps. Repeat with the same seed, timings and no inputs, then backend webgl2. Inspect focus objects along the route and links for facing and gap. Frame metadata records the observed backend, viewport, canvas, scale and original PNG hash. Mobile defaults to scale 1 and accepts scale 2 for capture. Compare scale 2 originals outside pixel replay. Use frame PROJECT RUN STEP [X Y W H] or studio_frame to retrieve base64 or native PNG and optional crop. Earlier images without hashes need fresh captures. Clipped focus, fog, dark scenes, distant goals, touch reach and blocked center rays need human review. Use reasoned exceptions for intended silhouettes or cinematic openings. Never infer beauty or vision access from these metrics.

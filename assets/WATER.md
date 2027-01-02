@@ -1,5 +1,7 @@
 # Pack water into a Studio game
 
+Decide where the player can sail, dock and walk. Keep the water height, hull draft and collision rules consistent and compare the same route at each water level. See [worlds](WORLDS.md).
+
 ## Start with a short brief
 
 In Water studies choose a scene, light and sliders. **Copy prompt** gives one sentence. Add a game idea before it, for example

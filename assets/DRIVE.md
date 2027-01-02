@@ -1,5 +1,7 @@
 # Driving tools
 
+Begin with the drive starter. Check acceleration, braking and one turn on the same surface before tuning grip. See [controls](CONTROLS.md).
+
 Pack with `node assets/cli.js drive evidence/entry.js evidence/build --next`. Use an existing parent directory. The drive command includes the World API. Query context drive, context race or context shooting in this kit. These helpers supply motion and scenery. Game code owns scoring, object placement, HUD and rules.
 
 ## Minimal driving setup

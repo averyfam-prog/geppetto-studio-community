@@ -1,5 +1,7 @@
 # Environment toolkit
 
+Pick a seed, camera and landmark. Compare the same view before and after changing weather or fog. Use [scene inspection](../portable/INSPECTION.md) for visibility measurements.
+
 Experimental components. Use metres, seconds and radians. Heading zero faces negative Z, positive turns right. Call simulation methods at a fixed tick and dispose owned resources on retirement. These examples run inside Studio.start with scene, camera and seed available.
 
 Build the offline comparison bench with `node assets/cli.js pack assets/examples/environment.js evidence/bench` from a prepared checkout. Open its index.html, hide the roof, then toggle the shadow. Compare weather and track detail independently. Enable audio and try the surface cues. Run `python -B assets/environment_probe.py evidence/bench` with the Studio Python runtime for a frame comparison.
@@ -8,7 +10,7 @@ Build the offline comparison bench with `node assets/cli.js pack assets/examples
 
 In a short 1920x1080 Chromium run on the RTX 3080 Laptop GPU with everything enabled, 70 frames measured 0.8 ms median CPU and 2.36 ms median GPU, 4.59 ms GPU p95. The probe saves [count, median, p95] in milliseconds for each timing field. Each successive row turns off another effect. GPU timings varied even when work decreased. Treat these as smoke checks only. They exclude ongoing relief edits and audio synthesis. Compare longer matched traces before setting a game budget.
 
-## v0.8 | Surfaces and deformation
+## Surfaces and deformation
 
 Studio.surfaces({materials,select}) returns materialAt(x,z). Select a string ID from road, ice, sand, snow or your definitions. Override grip (side damping), traction (acceleration and brakes) and drag (rolling resistance), each 0..4 with road at 1. Extra fields like sound or tint pass through. Unknown IDs throw. Supply materialAt on the surface passed to Assets.drive.motor in a drive pack. Without it handling is unchanged.
 
@@ -24,11 +26,15 @@ patch.sync();
 const surface={materialAt,height:(x,z)=>patch.sample(x,z)?.height??0};
 ~~~
 
-## v0.9 | Weather and bursts
+## Outdoor visibility
+
+Studio.fog(color,distance=400) creates exponential fog. Set scene.fog=Studio.fog(0xaaccee,400) for 50% fog at 400 metres of camera depth. Choose 1..100000 metres. Larger distances give clearer views. Set scene.fog=null to disable. With Studio.environment(ctx,{fogDistance:400}) or Studio.climate({fogDistance:400}), the distance overrides preset humidity scaling. Omit the legacy fog density when using fogDistance. Raw THREE.FogExp2 uses inverse metres. A density of .01 obscures 63% at 100 m. Check distant targets in a gameplay screenshot.
+
+## Weather and bursts
 
 Use a weather emitter for precipitation such as rain or snow. Move the emitter with the camera so distant precipitation does not consume the near-field particle budget.
 
-Studio.particles(kind,options) offers snow, rain, dust and spray. Add mesh once. step(dt,center,windX,windZ) wraps a volume around any position and returns the draw count. Width and height .01..100000, count 1..32768, seed uint32, fall -500..500 m/s, radius .0001..50, stretch .01..100, color as Three color. intensity(0..1) caps visible count. Zero clears and pauses. reset() restores the seed. dispose() releases resources. Budget by count for CPU and memory. Each emitter uses one instanced mesh.
+Studio.particles(kind,options) offers snow, rain, dust and spray. Radius sizes ONE particle in metres. Use width and height for coverage. Prefer preset sizes. Rain defaults to .018 (max .1), snow .055 (max .25), dust .035 (max .25), spray .05 (max .5). Minimum .0001. Keep radius x stretch at most 2 m. Rain stretch defaults to 10, others 1. Add mesh once. step(dt,center,windX,windZ) wraps a volume around any position and returns the draw count. Width and height .01..100000, count 1..32768, seed uint32, fall -500..500 m/s, stretch .01..100, color as Three color. intensity(0..1) caps visible count. Zero clears and pauses. reset() restores the seed. dispose() releases resources. Budget by count for CPU and memory. Each emitter uses one instanced mesh.
 
 ~~~js
 const sky=Studio.particles('rain',{seed,count:800,fall:12});
@@ -42,7 +48,7 @@ puff.step(1/60);
 
 Set burst:true on any preset for pooled emit({x,y,z,vx,vy,vz},number). Oldest slots recycle. Life .01..120 seconds, gravity -500..500, spread 0..500. Always use a separate seed from gameplay.
 
-## v0.10 | Spatial audio
+## Spatial audio
 
 audio.spatial(listener,source,{near:2,far:50,occlusion:0,level:1,pitch:1}) returns options for fx and loop. Use const audio=Assets.audio({seed}) and audio.bind() once during setup in v0.11+. Positions require x,z and optional y. Listener yaw follows Studio heading. Smooth distance attenuation from full level at near to silence at far (0 <= near < far). Occlusion 0..1 reduces gain and low-pass filters the sound. Supply a number or (listener,source)=>fraction from your visibility system. Level 0..1, pitch .25..4. Stereo panning uses horizontal direction. Layers share the same placement. For surface cues attach pitch and effect ID to your material. Recompute for moving loops each tick. Pass a stable key to distinguish sources, up to 32 active loops. Stop each with zero intensity and the same key.
 
@@ -57,7 +63,7 @@ audio.loop('engine',.6,{...where,key:'motor-1'});
 audio.loop('engine',0,{key:'motor-1'});
 ~~~
 
-## v0.11 | Interior light and cutaway roofs
+## Interior light and cutaway roofs
 
 Studio.room({x,y,z,width,height,depth,roof,color,power:16,outside:.15,response:8,wall:.75}) uses the floor center and axis-aligned dimensions .01..100000. Supply a dedicated roof mesh or group. step(dt,focus) returns whether the focus is inside, hides the roof there and eases light intensity. Power 0..1e6, outside fraction 0..1, response .01..100 per second, wall absorption 0..1. contains(point) and occlusion(a,b) use full xyz coordinates. The box ignores openings. dispose() restores roof flags and releases the light.
 
@@ -72,7 +78,7 @@ room.step(1/60,{x:0,y:1,z:0});
 
 Use one sun per active area. Pass {shadows:true} as Studio.start options and add both Studio.room.sun() and its target to the scene. Set receiveShadow=true on lit floors. Shadow span .1..100000 around x,y,z, resolution 256..4096 in powers of two. Layer 30 is reserved for hidden casters. Use shadow-receiving lit materials. During teardown remove sun and sun.target and call sun.dispose(). Shadow maps cost an extra render pass and default off.
 
-## v0.12 | NPC movement and perception
+## NPC movement and perception
 
 Give pedestrians, villagers or patrolling guards a route with room to pass. Use a small group first and test nearby obstacles before scaling up to crowds.
 
@@ -148,3 +154,9 @@ Test the entire quest with real controls. Check wrong targets, lost objectives, 
 Inland presets include alpine-dawn, forest-clearing and rainy-city. Use Studio.environment(ctx,{preset:'alpine-dawn',hour:8,scatter:.6,grade:.8}) with a cinematic scene. Advance the returned object with step(tick,Assets.sound). Dispose it on exit. Existing sky domes, directional lights and hemisphere lights use the climate when the renderer starts. Hour is an optional 0 to 24 daylight approximation. It adjusts color and height, with a manual sun value taking priority. Scattering controls the horizon transition. Grade mixes the WebGPU color pass between the ungraded scene and the selected look. WebGL2 uses its own simpler path.
 
 Pass a shared material library in Studio.scenery(items,{materials,seed}) to texture wood, stone, metal and foliage. The optional surface on each item overrides the inferred family. Call update(tick,wind) for changing wind. Use light:true for fewer fronds and ground plants and choose a light material library independently. Dispose the batches before retiring the library. Rich batches group by shape and finish, so check draw counts as well as instance counts.
+
+### Traversable settings
+
+Use Studio.setting in a world project. Request discover ID --example --thumbnail for the seeded route. Hold W toward the first landmark. Set hour or weather to vary the view. Existing scene creation remains unchanged.
+
+alpine-pass, moonlit-forest, flooded-wetlands, medieval-market, coastal-harbor, snowy-village, desert-canyon, ancient-ruins, industrial-foundry, mechanical-workshop

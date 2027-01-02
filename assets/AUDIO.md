@@ -1,5 +1,7 @@
 # Game audio
 
+Start with a sound the player can trigger. Check the first gesture, mute, restart and replay before layering music. See [controls](CONTROLS.md) for bindings.
+
 Add --music=racing to the end of a drive, world or pack command for automatic background music. Choose racing, arcade, adventure, strategy, ambient or action. Example `node assets/cli.js drive evidence/entry.js evidence/sprint --music=racing`. The score starts on the first player key or tap. The button at top right toggles sound. Use Assets.sound for this mixer's gameplay effects. The game and its controls should also work while silent.
 
 Run `node assets/cli.js audio evidence/room` in a checkout with an evidence folder. Open the generated index.html locally to audition styles, trigger effects and copy custom mixer settings. Everything is synthesized offline using Web Audio. Normal silent builds omit the synth.

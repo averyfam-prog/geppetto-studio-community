@@ -1,4 +1,5 @@
 // Authoring only. Parse original files as data. Never import or evaluate game code.
+import {particleSizes,particleIssue,sizeHint,invalidValue,fogDistance} from './effect-limits.js';
 import {parse} from 'acorn';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -29,8 +30,8 @@ const fn=n=>['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression
 const dimensions={shoulders:[.85,1.15],waist:[.85,1.15],hips:[.85,1.15],headSize:[.75,1.35],
   reach:[.55,1.4],back:[.78,1.3],height:[.2,10],legs:[.75,1.25],width:[.8,1.3]};
 
-export function analyze(files,{offset=0,original,extensions=[]}={}){
-  const revision=createHash('sha256').update(JSON.stringify([files,extensions])).digest('hex').slice(0,16);
+export function analyze(files,{offset=0,original,extensions=[],registration,references}={}){
+  const revision=createHash('sha256').update(JSON.stringify(registration?[files,extensions,registration]:[files,extensions])).digest('hex').slice(0,16);
   const findings=[],exports=new Map(),units=[];
   let emptyDraft=false;
   for(const [file,code] of Object.entries(files)){
@@ -91,7 +92,9 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
         if(n.type==='CallExpression'){
           const name=resolve(n.callee);
           if(name==='Studio.extensions.create'&&typeof literal(n.arguments[0])==='string')return 'extension:'+literal(n.arguments[0]);
-          return own(contracts,name)?.returns;
+          const type=own(contracts,name)?.returns;
+          // A returned Three.js instance is not a reference to the global namespace.
+          return type?.startsWith('THREE.')?'instance:'+type:type;
         }
       }finally{active.delete(n)}
     }
@@ -133,6 +136,38 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
         const path=call?resolve(n.callee):resolve(n.left??n.argument);
         const args=n.arguments??[],obj=args[0];
         const warn=(id,msg,fix,target=path,confidence)=>report(n,id,msg,fix,target,confidence);
+        if(registration&&n.type==='ImportExpression')
+          warn('GS405','Dynamic import cannot be verified.','Use a declared static sibling import for bundling.','modules','advisory');
+        if(registration&&['ImportDeclaration','ExportNamedDeclaration','ExportAllDeclaration'].includes(n.type)&&n.source){
+          const ref=n.source.value;
+          if(!ref.startsWith('./')||!registration.modules.includes(ref.slice(2)))
+            report(n.source,'GS401','Undeclared module '+ref,'Register a static ./name.js sibling in studio.json modules.','modules');
+        }
+        if(call&&path==='Assets.make'&&(references||registration)){
+          const id=literal(obj);
+          if(typeof id==='string')references?.add(id);
+          if(registration){
+            if(typeof id!=='string')warn('GS404','Dynamic asset ID is unverified.','Check every possible ID against the project manifest.',path,'advisory');
+            else{
+              const item=registration.items.find(a=>a.id===id),target='Assets.make/'+id;
+              if(!item||!registration.assets.includes(id))
+                report(obj,'GS402',item?'Asset is not packed: '+id:'Unknown stock asset: '+id,
+                  item?'Preview register PROJECT with assets including '+id:'Use discover to select a catalog ID.',target);
+              if(item&&args[2]?.type==='ObjectExpression'){
+                for(const prop of args[2].properties){
+                  const k=key(prop),value=field(args[2],k),v=literal(value);
+                  if(k==null||value!==prop.value||v===undefined)continue;
+                  const rule=own(item.params,k);
+                  const ticks=Array.isArray(rule)&&typeof v==='number'?(v-rule[1])/rule[3]:NaN;
+                  const valid=Array.isArray(rule)?Number.isFinite(ticks)&&v>=rule[1]&&v<=rule[2]&&Math.abs(ticks-Math.round(ticks))<=1e-7:
+                    !!rule&&typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v);
+                  if(!valid)report(value,'GS403','Invalid '+id+'.'+k,Array.isArray(rule)?
+                    'Use '+rule[1]+'..'+rule[2]+' step '+rule[3]+'.':rule?'Use #rrggbb.':'Remove the unknown parameter.',target);
+                }
+              }
+            }
+          }
+        }
         if(call&&path){
           if(path==='Studio.start'&&fn(obj))obj.context='ctx';
           if(['Studio.voyage','Studio.mountVoyage'].includes(path)){
@@ -154,12 +189,51 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
           else if(path==='Math.random'||path==='setInterval'||(path==='setTimeout'&&
             !(obj?.body?.callee?.object?.name==='URL'&&key(obj.body.callee)==='revokeObjectURL')))warn('GS112',path+' can break replay.',path==='Math.random'?'Use the seeded random function.':'Use fixed ticks for gameplay.',path,'advisory');
           else if(path.startsWith('THREE.'))warn('GS120','THREE is not a global.','Declare const THREE=Studio.THREE.');
-          else if(path.startsWith('Studio.THREE.')&&!own(surface,path)){
+          else if(path.startsWith('Studio.THREE.')&&!own(surface,path)&&path!=='Studio.THREE.MathUtils.clamp'){
             const type=path.split('.').at(-1);
-            warn('GS121',type+' is absent from the stock THREE subset.',type==='BufferAttribute'?'Try Float32BufferAttribute.':type.endsWith('Geometry')?'Try SphereGeometry(radius,6,4).':'Check contract Studio.THREE.',path,'advisory');
+            warn('GS121',type+' is absent from the stock THREE subset.',type.endsWith('Geometry')?'Try SphereGeometry(radius,6,4).':'Check contract Studio.THREE.',path,'advisory');
           }else if(/^Studio\.\w+$/.test(path)&&!own(surface,path))
             warn('GS122','Unverified stock member '+path,'Check the pinned contract or a project extension.',path,'advisory');
           else if(path==='Studio.start'&&!args.length)warn('GS130','Missing build callback.','Supply a build function.');
+          if(!args.some(a=>a.type==='SpreadElement')){
+            const densityWarning=value=>{
+              if(Number.isFinite(value)&&value>=.01)warn('GS213','Fog blends '+Math.round(100*(1-Math.exp(-(value**2)*10000)))+'% at 100 m.',
+                'For a clear outdoor view use scene.fog=Studio.fog(color,400) or fogDistance:400 in Studio.environment. Keep dense fog for close scenes.',path,'advisory');
+            };
+            if(path==='Studio.THREE.FogExp2')densityWarning(literal(args[1]));
+            if(path==='Studio.fog'){
+              const distance=literal(args[1]);
+              if(distance!==undefined){
+                const issue=invalidValue('distance',distance,fogDistance);
+                if(issue)warn('GS212',issue,'Use metres to 50% fog, for example 400.');
+              }
+            }
+            if(['Studio.particles','Studio.bursts','Studio.environment','Studio.climate'].includes(path)){
+              const options=args[path==='Studio.particles'||path==='Studio.environment'?1:0];
+              const value=k=>literal(field(options,k));
+              const rules=contracts[path].options;
+              for(const [k,rule] of Object.entries(rules)){
+                const v=value(k);
+                if(v===undefined)continue;
+                const issue=invalidValue(k,v,rule);
+                if(issue)report(field(options,k),'GS212',issue,k==='radius'?sizeHint:'Use '+rule.min+'..'+rule.max+' or omit '+k+' for the default.',path);
+              }
+              if(path==='Studio.particles'){
+                const kind=literal(obj),preset=own(particleSizes,kind);
+                const size=k=>value(k)??(options?.properties?.every(p=>key(p)!=null&&key(p)!==k)?preset?.[k]:undefined);
+                const radius=size('radius'),stretch=size('stretch');
+                if((radius===undefined||!invalidValue('radius',radius,rules.radius))&&
+                    (stretch===undefined||!invalidValue('stretch',stretch,rules.stretch))){
+                  const issue=particleIssue(kind,radius,stretch);
+                  if(issue)warn('GS212',issue,sizeHint);
+                }
+              }else if(path!=='Studio.bursts'){
+                const fog=value('fog');
+                if(fog!==undefined&&value('fogDistance')!==undefined)warn('GS212','Two fog settings.','Choose fogDistance or fog density.');
+                else if(fog<=rules.fog.max)densityWarning(fog);
+              }
+            }
+          }
           if(path==='Studio.creature'||path==='Studio.creatureSpec'){
             for(const [k,rule] of Object.entries(contracts['Studio.creature'].options)){
               const v=literal(field(obj,k));
@@ -218,6 +292,11 @@ export function analyze(files,{offset=0,original,extensions=[]}={}){
     });
   }
   for(const run of units)run();
+  for(const f of findings){
+    f.category=['JS001','GS401','GS402','GS403'].includes(f.id)?'blocking':
+      f.id==='GS213'?'visual-risk':f.id==='GS121'||f.confidence==='high'?'probable-defect':'advice';
+    f.verify='diagnostics PROJECT';
+  }
   return {version,revision,findings,...(emptyDraft?{hint:'The draft is empty or contains only comments. Request one complete JavaScript entry.'}:{})};
 }
 

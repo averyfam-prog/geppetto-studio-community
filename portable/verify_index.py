@@ -15,6 +15,17 @@ records=list(brain.sections())
 meta=brain.query('status')['index']
 assert meta['records']==len(records)==len(set(r.id for r in records))
 assert meta['state']=='preindexed'
+notes=(root/'RELEASE-NOTES.md').read_text('utf8')
+assert notes.startswith('# Geppetto Studio '+(root/'STUDIO_VERSION').read_text().strip()+'\n')
+sections=[r for r in records if r.source=='RELEASE-NOTES.md']
+assert sections[0].id=='release-0' and 'self-contained' in sections[0].text
+assert notes==sections[0].text.split('release-1  ',1)[0]+''.join(r.text for r in sections[1:])
+for topic,index in brain.RELEASE_TOPICS.items():
+    record=brain.query('probe',topic)['hits'][0]
+    assert record['citation']['record_id']==f'release-{index}', topic
+    assert brain.query('read',f'release-{index}')['text']==sections[index].text
+for i,needle in [(1,'WebGL 2'),(2,'certificate CONFIG'),(6,'install-agent'),(7,'--rollback'),(9,'export-tested'),(10,'Import into slot')]:
+    assert needle in sections[i].text and f'release-{i}  ' in sections[0].text
 calls=[]
 original=brain.local
 def measured(texts):

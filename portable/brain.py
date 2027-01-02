@@ -17,7 +17,23 @@ try:
 except ModuleNotFoundError:
     sys.exit("Install the supplied ABrain wheel or place it at the toolkit root.")
 
+# Keep these topic IDs stable for agents that read a specific section offline.
+RELEASE_TOPICS = {
+    'release notes': 0, 'system requirements': 1, 'remote play': 2,
+    'upgrade studio': 6, 'upgrade game': 7, 'upgrade your game': 7,
+    'game zip': 9, 'export zip': 9, 'zip export': 9,
+    'portable saves': 10, 'gppsave': 10, '.gppsave': 10,
+}
+
 def sections():
+    source = 'RELEASE-NOTES.md'
+    notes = (ROOT/source).read_text('utf8')
+    sections_by_id = re.split(r'(?m)(?=^## )', notes)
+    directory = '\n'.join(f'release-{i}  {body.splitlines()[0][3:]}'
+                          for i, body in enumerate(sections_by_id) if i)
+    for i, body in enumerate(sections_by_id):
+        yield Record(f'release-{i}', source, body if i else body + directory)
+
     # Keep legacy heading IDs for citations. Split long sections on paragraph
     # boundaries, preserving complete fenced examples and verbatim text.
     for name in ("VILLAGE", "ENVIRONMENT", "WORLDS", "WATER", "DRIVE", "AUDIO",
@@ -184,8 +200,11 @@ def retrieve(records, digest, term, mode, cfg):
                 is_code = re.fullmatch(r'(?:key[a-z]|digit[0-9]|arrow(?:up|down|left|right)|space|enter|shift(?:left|right))', binding)
                 # Prefer exact card IDs over fuzzy neighbours.
                 key=term.lower().removeprefix('studio.').removesuffix('()')
+                topic = RELEASE_TOPICS.get(binding)
+                release_id = f'release-{topic}' if topic is not None else None
                 for r in records:
-                    if (r.id.startswith('contract-') and r.text.splitlines()[0]=='path: '+term.strip()
+                    if (r.id == release_id
+                            or r.id.startswith('contract-') and r.text.splitlines()[0]=='path: '+term.strip()
                             or (r.id.startswith(('api-','recipes-')) and r.text.splitlines()[0]=='id: '+key)
                             or r.id.startswith('asset-') and r.text.split(' ')[0]==key
                             or is_code and r.id.startswith('controls-') and any(

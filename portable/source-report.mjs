@@ -1,3 +1,4 @@
+import {catalog} from '../assets/library.js';
 import {analyze} from '../assets/diagnostics.js';
 import {extensionCatalog} from '../assets/extensions.js';
 import {projectSources} from './local-js.mjs';
@@ -7,7 +8,11 @@ import {join} from 'node:path';
 export function sourceReport(folder,config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8')),fallback=''){
   const extensions=extensionCatalog(config.extensions);
   const files=config.source==='game.json'?{'generated.js':fallback}:projectSources(folder,config);
-  const result=analyze(files,{extensions});
+  const registration=config.source?undefined:{
+    assets:['alpine-lake','forest-pond','mountain-stream',...(config.assets??[])],
+    modules:config.modules??[],items:catalog().map(({id,params})=>({id,params}))
+  };
+  const result=analyze(files,{extensions,registration});
   return {...result,extensions};
 }
 

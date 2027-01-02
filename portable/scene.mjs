@@ -80,6 +80,14 @@ export function analyze(scene,camera,cfg,villages=[]){
           warn('checkMaterial',id);
         }else{
           boxes.set(n,box);
+          // A camera inside the bounding cube can still see none of the sky sphere.
+          if(n.geometry.type==='SphereGeometry'&&materials.some(m=>m.side===1)&&
+             n.geometry.parameters.widthSegments>=3){
+            const scale=n.getWorldScale(new Vector3());
+            const radius=n.geometry.parameters.radius*Math.min(...scale.toArray().map(Math.abs));
+            const center=n.getWorldPosition(new Vector3());
+            if(radius-center.distanceTo(eye)>camera.far)warn('skyBeyondFar',id,{radius,far:camera.far});
+          }
           if(frustum.intersectsBox(box)){
             counts.inFrustum++;
             const instances=n.isInstancedMesh?n.count:1;
@@ -149,22 +157,55 @@ export function analyze(scene,camera,cfg,villages=[]){
     local.y=height(local.x,local.z);
     return node.localToWorld(local).y;
   }
-  for(const spec of cfg.objects){
+  // Opt in on a named group without requiring a separate inspection.json.
+  const specs=[...cfg.objects];
+  for(const [name,node] of names){
+    if(specs.length>=128)break;
+    if(node?.userData?.studioFocus===true&&!specs.some(o=>o.name===name))specs.push({name,focus:true});
+  }
+  const volumes=new Map();
+  for(const link of cfg.links??[]){
+    for(const name of [link.from,link.to])if(!specs.some(o=>o.name===name))specs.push({name});
+  }
+  for(const spec of specs){
     const id=spec.name,node=names.get(id);
     if(!node){warn(node===null?'ambiguousName':'missingObject',id);continue;}
     const box=new Box3();
-    node.traverse(child=>{if(boxes.has(child))box.union(boxes.get(child));});
+    let single,meshCount=0;
+    node.traverse(child=>{
+      if(!boxes.has(child))return;
+      box.union(boxes.get(child));
+      single=child;
+      meshCount++;
+    });
     if(!valid(box)){warn('noVisibleBounds',id);continue;}
     const center=box.getCenter(new Vector3());
     const target={x:round(center.x),y:round(center.y),z:round(center.z)};
+    volumes.set(id,box);
+    if(spec.focus){
+      target.meshCount=meshCount;
+      if(meshCount===1&&!single.isInstancedMesh&&!single.isSkinnedMesh&&
+        ['BoxGeometry','SphereGeometry','PlaneGeometry','CylinderGeometry','ConeGeometry'].includes(single.geometry.type)&&
+        materialList(single).every(m=>!m?.map&&!m?.vertexColors))
+        target.simpleShape=single.geometry.type;
+    }
     targets.set(id,target);
     if(spec.focus){
       coverage.focus++;
       const screen=center.clone().project(camera),size=box.getSize(new Vector3());
       const top=center.clone();top.y+=size.y/2;
       const height=Math.abs(top.project(camera).y-screen.y);
+      target.cameraDistance=round(center.distanceTo(eye));
       target.screen=[round((1+screen.x)/2),round((1-screen.y)/2)];
       target.heightFraction=round(height);
+      const rect=[Infinity,Infinity,-Infinity,-Infinity];
+      for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])
+        for(const z of [box.min.z,box.max.z]){
+          const p=new Vector3(x,y,z).project(camera),u=(1+p.x)/2,v=(1-p.y)/2;
+          rect[0]=Math.min(rect[0],u); rect[1]=Math.min(rect[1],v);
+          rect[2]=Math.max(rect[2],u); rect[3]=Math.max(rect[3],v);
+        }
+      if(rect.every(Number.isFinite))target.screenBounds=rect.map(round);
       focal.push({id,center,box});
       if(!frustum.intersectsBox(box))warn('outsideFrame',id);
       else if(frustum.planes.some(p=>p.distanceToPoint(new Vector3(
@@ -188,6 +229,30 @@ export function analyze(scene,camera,cfg,villages=[]){
       }
     }
   }
+  const relations=[];
+  for(const {from,to,maxGap,forward,maxAngle} of cfg.links??[]){
+    const a=volumes.get(from),b=volumes.get(to);
+    if(!a||!b)continue;
+    const link={from,to};
+    if(maxGap!==undefined){
+      const gap=Math.hypot(...['x','y','z'].map(k=>Math.max(0,a.min[k]-b.max[k],b.min[k]-a.max[k])));
+      link.gap=round(gap);
+      if(gap>maxGap)warn('separatedParts',from,{other:to,gap:link.gap,maxGap});
+    }
+    if(forward){
+      const dir=new Vector3();
+      dir[forward.at(-1)]=forward.startsWith('-')?-1:1;
+      dir.transformDirection(names.get(from).matrixWorld);
+      const delta=b.getCenter(new Vector3()).sub(a.getCenter(new Vector3()));
+      if(!dir.lengthSq()||delta.lengthSq()<1e-12)warn('indeterminateFacing',from,{other:to});
+      else{
+        const angle=dir.angleTo(delta)*180/Math.PI;
+        link.angle=round(angle);
+        if(angle>maxAngle)warn('wrongFacing',from,{other:to,angle:link.angle,maxAngle,forward});
+      }
+    }
+    relations.push(link);
+  }
   const visibility=[];
   for(const {id,center,box} of focal){
     const target=targets.get(id);
@@ -201,6 +266,20 @@ export function analyze(scene,camera,cfg,villages=[]){
       if(front&&hit&&hit.distanceTo(eye)<front.distanceTo(eye)){
         visibility.push({id,code:'possible-occlusion',by:s.id});break;
       }
+    }
+  }
+  // Screen-space bounds are conservative. Ask for a screenshot before declaring occlusion.
+  for(const [i,a] of focal.entries()){
+    const A=targets.get(a.id),r=A.screenBounds;
+    if(!A.framed||!r)continue;
+    if(Math.min(r[0],r[1],1-r[2],1-r[3])<.025)visibility.push({id:a.id,code:'tight-frame'});
+    for(const b of focal.slice(i+1)){
+      const B=targets.get(b.id),s=B.screenBounds;
+      if(!B.framed||!s)continue;
+      const area=q=>(q[2]-q[0])*(q[3]-q[1]);
+      const fraction=[0,1].map(k=>Math.max(0,Math.min(r[k+2],s[k+2])-Math.max(r[k],s[k])))
+        .reduce((w,h)=>w*h)/Math.max(.000001,Math.min(area(r),area(s)));
+      if(fraction>.5)visibility.push({id:a.id,code:'focus-overlap',other:b.id,fraction:round(fraction)});
     }
   }
   coverage.solids=solids.length;
@@ -222,5 +301,22 @@ export function analyze(scene,camera,cfg,villages=[]){
     const max=cfg.budgets[key];
     if(max!==undefined&&counts[key]>max)warn('overBudget',key,{actual:counts[key],max});
   }
-  return {counts,coverage,issues,visibility,targets:Object.fromEntries(targets)};
+  return {counts,coverage,issues,visibility,...(relations.length?{relations}:{}),targets:Object.fromEntries(targets)};
+}
+
+// Named geometry samples for opt-in progression checks. Duplicate IDs are ambiguous.
+export function observeTargets(scene,names,tick){
+  const objects=Object.create(null),wanted=new Set(names);
+  scene.updateMatrixWorld(true);
+  scene.traverse(node=>{
+    if(!wanted.has(node.name))return;
+    if(Object.hasOwn(objects,node.name)){objects[node.name]=null;return;}
+    const parents=[];
+    for(let p=node.parent;p&&p!==scene;p=p.parent)if(wanted.has(p.name))parents.push(p.name);
+    const position=new Vector3().setFromMatrixPosition(node.matrixWorld).toArray();
+    const box=new Box3().setFromObject(node);
+    objects[node.name]=position.every(Number.isFinite)?{position,parents,
+      ...(valid(box)?{min:box.min.toArray(),max:box.max.toArray()}:{})}:null;
+  });
+  return {tick,objects};
 }

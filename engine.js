@@ -1,8 +1,10 @@
+import {distanceXZ,distanceXYZ,motionGuard} from './assets/coordinates.js';
 import {forest} from './assets/village/foliage.js';
 import {artStyle,artPipeline,sceneStyle} from './assets/looks.js';
 import {fitPlayerView,qualityPlan} from './assets/quality.js';
 import {character,player} from './assets/character.js';
 import {surfaces,relief} from './assets/environment.js';
+import {fogDensity} from './assets/effect-limits.js';
 import {particles} from './assets/particles.js';
 import {room} from './assets/room.js';
 import {npc} from './assets/npc.js';
@@ -85,6 +87,8 @@ async function start(build, options = {}) {
   const actions=actionSet(layout,window.Studio.defaults?.actions);
   const buildStart=performance.now();
   const update = build({scene,camera,seed,actions,keyHint:layout.hint,random:random(seed),scatter});
+  const guard=query.has('inspect')&&Array.isArray(window.__studioWatch)?motionGuard(window.__studioWatch):null;
+  guard?.(scene,0);
   report.sceneBuildMs=performance.now()-buildStart;
   // Benchmark inputs follow simulation ticks even when display delivery varies.
   const route = ['ArrowRight','ArrowUp','ArrowLeft','ArrowDown'];
@@ -93,6 +97,7 @@ async function start(build, options = {}) {
   const sim = clock((dt,keys,tick)=>{
     actions.dispatch(keys,tick);
     update(dt,keys,tick);
+    guard?.(scene,tick+1);
   }, script);
   if(query.has('inspect'))window.studioAction=id=>actions.queue(id);
   const keys = new Set();
@@ -168,7 +173,8 @@ async function start(build, options = {}) {
   if (!query.has('inspect')) requestAnimationFrame(frame);
 }
 
-window.Studio = {forest,character,player,npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
+function fog(color,distance=400){return new T.FogExp2(color,fogDensity(distance));}
+window.Studio = {distanceXZ,distanceXYZ,fog,forest,character,player,npc,room,particles,surfaces,relief,start,scatter,random,controls,flight,boat,chase, THREE: {
   AmbientLight:T.AmbientLight, DirectionalLight:T.DirectionalLight, PointLight:T.PointLight,
   HemisphereLight:T.HemisphereLight, Fog:T.Fog, FogExp2:T.FogExp2, Color:T.Color,
   Vector2:T.Vector2, Vector3:T.Vector3, Group:T.Group, Object3D:T.Object3D,
@@ -181,7 +187,7 @@ window.Studio = {forest,character,player,npc,room,particles,surfaces,relief,star
   PlaneGeometry:T.PlaneGeometry, RingGeometry:T.RingGeometry, IcosahedronGeometry:T.IcosahedronGeometry,
   OctahedronGeometry:T.OctahedronGeometry, TubeGeometry:T.TubeGeometry, CatmullRomCurve3:T.CatmullRomCurve3,
   Shape:T.Shape, ExtrudeGeometry:T.ExtrudeGeometry, LineSegments:T.LineSegments,
-  BufferGeometry:T.BufferGeometry, Float32BufferAttribute:T.Float32BufferAttribute,
+  BufferGeometry:T.BufferGeometry, BufferAttribute:T.BufferAttribute, Float32BufferAttribute:T.Float32BufferAttribute,
   Points:T.Points, PointsMaterial:T.PointsMaterial, Line:T.Line, LineBasicMaterial:T.LineBasicMaterial,
   CanvasTexture:T.CanvasTexture, Sprite:T.Sprite, SpriteMaterial:T.SpriteMaterial, SRGBColorSpace:T.SRGBColorSpace
 }};

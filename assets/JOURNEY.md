@@ -1,5 +1,7 @@
 # Journey authoring
 
+Choose Journey for a sequence of objectives described in JSON. Choose [Campaigns](../portable/CAMPAIGNS.md) when each area needs custom JavaScript.
+
 Use Studio init DIR journey for an ordered campaign with generated environments, keyboard controls and touch controls. Author only journey.json. No JavaScript or imports required. The renderer and test runner use the same fixed tick rules.
 
 ## Journey schema

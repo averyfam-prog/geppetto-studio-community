@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {guide,passages} from './context-guide.js';
 const pairs=[
+  ['fog visibility','Studio.fog('],
   ['salvo wreck','battle.poseWreck'],
   ['swordtrail','trail.update(player)'],
   ['harborcrew','Studio.harborCrew('],

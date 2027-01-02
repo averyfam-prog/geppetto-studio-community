@@ -38,5 +38,53 @@
     "use": "Walk, carry and throw. Use the player hands on simulation ticks.",
     "recipe": "plate",
     "guide": "CHARACTERS.md"
+  },
+  {
+    "id": "assembly",
+    "call": "Studio.assembly({design:{bodies:[],links:[]}})",
+    "returns": "Use assembly for a tow, joint, counterweight pulley or rotating winch on the 60 Hz physics solver.",
+    "use": "Use a moving hitch, then check the recovered body after release.",
+    "recipe": "rescue-vehicle",
+    "guide": "CHARACTERS.md"
+  },
+  {
+    "id": "company",
+    "call": "Studio.company({members:[{id:'cart',x:0,z:1}]})",
+    "returns": "Command escort, recall, regroup, flank, follow, hold or patrol groups with stable IDs.",
+    "use": "Recall a wedge through column waypoints. Count every member after regrouping.",
+    "recipe": "herd-escort",
+    "guide": "CHARACTERS.md"
+  },
+  {
+    "id": "session",
+    "call": "Studio.session({gameId:'investigation',record:120})",
+    "returns": "Coordinate player saves, dialogue, objectives and input through session, separate from author roadmaps.",
+    "use": "Require a presented clue before a verdict. Store its reward under once.",
+    "recipe": "evidence-mystery",
+    "guide": "CHARACTERS.md"
+  },
+  {
+    "id": "transitions",
+    "call": "Studio.transitions({actor:rig})",
+    "returns": "Play timed approach, reach, grasp, carry, mount, dismount, walk, run, bank, turn, crouch, jump, react and release with one active transition per rig.",
+    "use": "Approach after sight confirmation. Cancel the reach when sight breaks.",
+    "recipe": "character-chase",
+    "guide": "CHARACTERS.md"
+  },
+  {
+    "id": "setting",
+    "call": "Studio.setting({scene,camera,id:'alpine-pass'})",
+    "returns": "Choose a seeded setting with a safe central walk, pose, climate, prop family and landmark.",
+    "use": "Place a gate outside the spawn lane. Hold it with a named patrol group.",
+    "recipe": "settlement-defense",
+    "guide": "CHARACTERS.md"
+  },
+  {
+    "id": "sockets",
+    "call": "Studio.sockets({rig:Studio.character()})",
+    "returns": "Use named sockets to follow animated joints and change mounts without editing the skeleton.",
+    "use": "Mount a sensor on the vehicle nose. Count crossings only in course order.",
+    "recipe": "racing-line",
+    "guide": "CHARACTERS.md"
   }
 ]

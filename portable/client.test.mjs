@@ -22,6 +22,14 @@ test('read-only MCP session with cited retrieval',async t=>{
     assert(!result.isError,result.content[0].text);
     return result.content[0].text;
   }
+  for(const query of ['cottage and bell','vehicle recovery','Studio.sail','workshop machinery']){
+    const viaCLI=execFileSync(process.execPath,[join(root,'portable','studio.mjs'),'discover',query]);
+    assert.deepEqual(JSON.parse(await call('studio_discover',{query})),JSON.parse(viaCLI));
+  }
+  const firstHits=JSON.parse(await call('abrain_search',{query:'village',count:1}));
+  const citation=firstHits[0].citation;
+  const reduced=JSON.parse(await call('abrain_search',{query:'village',count:1,known:[citation.record_id+'@'+citation.digest]}));
+  assert.deepEqual(reduced,[{citation}]);
   const bird=JSON.parse(await call('studio_character_create',{input:{definition:{species:'tern'}}}));
   assert.equal(bird.file.definition.species,'tern');
   assert.equal(JSON.parse(await call('studio_character_test',{input:{file:bird.file}})).ticks,180);
@@ -31,7 +39,16 @@ test('read-only MCP session with cited retrieval',async t=>{
   assert.equal(JSON.parse(await call('studio_contract',{query:'Studio.wildlife.fly'})).status,'unverified');
   assert.match(await call('studio_brief',{template:'race'}),/sprint/);
   assert.match(await call('studio_compile',{json:'{"template":"race","title":"Trip"}'}),/Studio.race/);
-  assert.match(await call('studio_start'),/studio_team_setup/);
+  assert.match(client.getInstructions(),/studio_start/);
+  const launch=JSON.parse(await call('studio_start'));
+  assert.match(JSON.stringify(launch),/studio_team_setup/);
+  assert.match(launch.interface.newGame,/abrain_search.*studio_assets/);
+  assert.match(launch.localWorkflow.starterChoice,/road cars/);
+  assert.equal(launch.localWorkflow.runtime,'node');
+  assert.equal(launch.localWorkflow.launcher,join(root,'portable','studio.mjs').replaceAll('\\','/'));
+  const method=JSON.parse(await call('studio_contract',{exact_path:'Studio.boat'}));
+  assert.equal(method.path,'Studio.boat');
+  assert.equal(JSON.parse(await call('studio_recipe',{topic:'rescue'})).id,'rescue');
   assert.deepEqual(JSON.parse(await call('studio_specialists')),specialists());
   assert.equal(await call('studio_specialist',{id:'qa'}),specialist({id:'qa'}));
   const request={scope:'game',budget:'balanced',delegation:'available',signals:['regression','playability']};

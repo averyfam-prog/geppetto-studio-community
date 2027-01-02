@@ -61,6 +61,8 @@ try{
     assert.equal(await page.inputValue('#creature-displayName'),'Aster');
     await page.click('#save');
     assert.equal(await page.locator('#creatures select[aria-label] option').count(),2);
+    // Changing body plans can replace the joint selection. Inspect the exported joint.
+    await page.selectOption('#creature-joint','wing0');
     await page.selectOption('#creature-clip','1');
     assert.equal(await page.inputValue('#creature-roll'),'-30');
     await page.click('#trail');

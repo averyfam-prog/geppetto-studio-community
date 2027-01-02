@@ -25,7 +25,7 @@ export function weatherLayer(group,land,chimneys,seed,weather){
     land.sun.intensity=(clear?4:snow?2.2:1.6)*light;
     land.sun.position.x=start.x+start.z*.06*Math.sin(time*.04);
     land.clouds.rotation.y=time*.003;
-    land.fog.density=clear?.0032:snow?.013:.009;
+    land.fog.density=clear?.0016:snow?.0065:.0045;
     for(const patch of tuft)patch.position.x=.033*wind*Math.sin(time*2.3+patch.parent.position.z);
     motes.mesh.visible=!inside;
     motes.step(dt,{x:focus.x,y:(focus.y??0)+3,z:focus.z},wind,.23*wind);

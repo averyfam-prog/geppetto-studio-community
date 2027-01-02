@@ -42,7 +42,7 @@ function createProject(input,base){
   return {id,folder,directory,info};
 }
 
-export async function start({open=true,base=root}={}){
+export async function start({open=true,base=root,quiet=false}={}){
   const shelf=join(base,'library');
   const token=secret();
   let current=null,busy=false;
@@ -132,8 +132,8 @@ export async function start({open=true,base=root}={}){
   });
   await new Promise((ok,fail)=>server.once('error',fail).listen(0,'127.0.0.1',ok));
   const url='http://127.0.0.1:'+server.address().port+'/#'+token;
-  console.log(url);
-  console.log('Geppetto Studio '+version+' is running locally. Keep this private link and window open. Ctrl+C stops Studio.');
+  if(!quiet)console.log(url);
+  if(!quiet)console.log('Geppetto Studio '+version+' is running locally. Keep this private link and window open. Ctrl+C stops Studio.');
   if(open)launch(url);
   return {url,close:()=>{for(const s of [server,preview.server,games.server]){s.close();s.closeAllConnections();}}};
 }
