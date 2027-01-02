@@ -1,5 +1,7 @@
 # Village and countryside
 
+Start with Wrenlow for an explorable village or Quest for a focused character interaction. Test the path from the street through a doorway and back. See [character controls](CHARACTERS.md).
+
 Build an offline component study with `node assets/cli.js world assets/examples/village.js evidence/study`. Open index.html. Switch between street, cottage, hearth, hills and rooftop views. Try `?seed=126&season=autumn`. The five views also run under `python -B assets/village_probe.py evidence/study` using the Studio runtime. A first study on the RTX 3080 Laptop GPU took about 1.1 seconds to first picture at 1920x1080. Measure the actual game separately.
 
 ## Small village projects

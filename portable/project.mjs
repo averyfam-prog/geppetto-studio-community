@@ -1,8 +1,10 @@
+import {captureFrame,reviewViewport} from './visual.mjs';
 import {readdirSync,statSync,existsSync,readFileSync,mkdirSync,writeFileSync,copyFileSync,mkdtempSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import {join,resolve,dirname} from 'node:path';
 import {sketchTools} from '../assets/sketch.js';
 import {listen,readGame} from './server.mjs';
+import {routeWarnings} from './route-warnings.mjs';
 import {zipSync} from 'fflate';
 import {root,version,browser} from './config.mjs';
 import {pack,catalog,select} from '../assets/library.js';
@@ -25,7 +27,7 @@ export function init(folder,template='village',{description=false}={}){
     ]},null,2)+'\n');
   }else if(template==='campaign')initCampaign(folder);
   else if(template==='workshop'){
-    const sources=['assets/examples/sketchpad.js',templates.workshop,templates.characters];
+    const sources=['assets/examples/sketchpad.js','assets/examples/creatures.js',templates.workshop,templates.characters];
     writeFileSync(join(folder,'entry.js'),sketchTools.toString()+'\n'+sources.map(file=>readFileSync(join(root,file),'utf8')).join('\n'),{flag:'wx'});
   }else copyFileSync(join(root,templates[template]),join(folder,'entry.js'));
   if(template==='adventure')for(const file of ['focus.json','playtest.json'])copyFileSync(join(root,'games/bridge-keeper',file),join(folder,file));
@@ -48,13 +50,30 @@ export function init(folder,template='village',{description=false}={}){
     ['skirmish','race','story'].includes(template)?'Edit the options in entry.js. See assets/DRIVE.md or assets/VILLAGE.md.':['wrenlow','adventure'].includes(template)?'Playable example by Geppetto.':'Component study. Add your own rules and controls in entry.js.',
     template==='journey'?'Edit journey.json. See assets/JOURNEY.md.':'Edit studio.json for music and extra asset IDs. Preserve the toolkit version.',
     'From the extracted kit run ./studio test PROJECT (Windows .\\studio.cmd test PROJECT) with this directory as PROJECT.',
+    'Keep the starter rendering. Capture test.png before editing. Extend its scene, lighting and camera in small steps.',
+    'For a trusted project, connect DIR --inspect gives a separate project connection. Confirm studio_info and studio_vision_check before comparing screenshots.',
     'Each successful build has a fresh builds/run-*/game directory and a build.json report.',''
   ].join('\n'),{flag:'wx'});
-  return {folder:resolve(folder),...project};
+  return {folder:resolve(folder),...project,
+    inspection:{command:'connect '+JSON.stringify(resolve(folder).replaceAll('\\','/'))+' --inspect',
+      scope:'Only after reviewing this project. Register the returned entry separately and reload. This grants browser execution for this project alone. The default connection stays read-only.',
+      check:'Confirm studio_info interface.mode is inspect. Run studio_vision_check, then studio_scenario with image:true.'}};
+}
+// Advisory for a substituted starter. Never rewrite a custom project.
+export function starterAdvice(template,source){
+  const expected={world:'Assets.world',voyage:'Studio.voyage',race:'Studio.race',story:'Studio.story',skirmish:'Studio.vehicleCombat'};
+  if(!Object.hasOwn(expected,template))return [];
+  const method=expected[template];
+  const pattern=new RegExp('\\b'+method.replace('.','\\s*\\.\\s*')+'\\s*\\(');
+  if(pattern.test(source)||!/\bStudio\s*\.\s*start\s*\(/.test(source))return [];
+  return ['Starter rendering check: no direct '+method+' call found. Compare with the original screenshot before accepting custom rendering. '+
+    (template==='world'?'Keep Assets.world, mount and update. Add actors inside the same scene.':
+      template==='story'?'Keep the village, player and story controls while adding encounters.':
+      template==='voyage'?'For custom scenes reuse Studio.harbor, Studio.sailingShip and ocean assets.':'Check the drive guide for track and vehicle components.')];
 }
 export function build(folder){
   const config=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
-  if(config.version!==version)throw Error('Project needs '+config.version+'. Review migration before changing studio.json.');
+  if(config.version!==version)throw Error('Project needs '+config.version+'. Use its matching launcher or, when requested, upgrade PROJECT with the newer kit.');
   if(!['world','drive'].includes(config.mode)||!Array.isArray(config.assets)||!config.assets.every(x=>typeof x==='string'))throw Error('Check mode and assets in studio.json');
   const items=catalog();
   const ids=new Set(['alpine-lake','forest-pond','mountain-stream',...config.assets]);
@@ -66,6 +85,7 @@ export function build(folder){
   const directory=join(out,'game');
   const report=pack([...ids].map(id=>select(items,id)),entry,directory,{world:true,drive:config.mode==='drive',music:config.music,defaults:config.defaults,zoneSources:Object.values(campaign?.scripts??{})});
   if(campaign)for(const [name,data] of Object.entries(campaign.scripts))writeFileSync(join(directory,name),data);
+  report.starterAdvice=starterAdvice(config.template,entry);
   report.payloadSHA256=payloadDigest(directory);
   report.graphics=['webgpu','webgl2'];
   const recipe=config.source==='game.json'?describe(folder,true,config):null;
@@ -73,13 +93,6 @@ export function build(folder){
   const metadata={gameId:config.gameId,gameVersion:config.gameVersion??'1.0.0',
     saveSchemaVersion:config.saveSchemaVersion??1,title:recipe?.title??config.name??config.template,
     toolkit:version,controls:config.controls??'',template:config.template};
-  if(recipe){
-    const {version,gameId,gameVersion,saveSchemaVersion,source,template,mode,assets,music,defaults}=config;
-    const snapshot=JSON.stringify({game:recipe,
-      studio:{version,gameId,gameVersion,saveSchemaVersion,source,template,mode,assets,music,defaults}});
-    report.recipeSHA256=createHash('sha256').update(snapshot).digest('hex');
-    writeFileSync(join(out,'recipe.json'),snapshot);
-  }
   report.metadata=metadata;
   writeFileSync(join(out,'build.json'),JSON.stringify(report,null,2));
   return {...report,directory};
@@ -130,18 +143,42 @@ export function testedFiles(directory){
   return {files,receipt};
 }
 
+// Keep metadata in the extracted tree so re-zipping preserves library updates.
+// Only public game fields are copied. Save files never enter an export automatically.
+export function playerZip(files,metadata={},options={}){
+  const {gameId,gameVersion='1.0.0',saveSchemaVersion=1,title,controls='',toolkit=version}=metadata;
+  const info={gameId,gameVersion,saveSchemaVersion,title:title||'Game',
+    controls,toolkit,payloadSHA256:digestFiles(files)};
+  return zipSync({...files,'game-info.json':Buffer.from(JSON.stringify(info,null,2)+'\n')},options);
+}
+function zipPath(destination){
+  if(typeof destination!=='string'||!/[.]zip$/i.test(destination))throw Error('Choose a .zip destination');
+}
+function buildMetadata(directory,receipt){
+  const path=join(dirname(resolve(directory)),'build.json');
+  if(!existsSync(path)&&!receipt?.reportSHA256)return {};
+  const raw=readFileSync(path);
+  if(receipt?.reportSHA256&&createHash('sha256').update(raw).digest('hex')!==receipt.reportSHA256)
+    throw Error('Changed build report. Test a fresh build.');
+  return JSON.parse(raw).metadata;
+}
+
 // Archive the same snapshot we check, even if the directory changes later.
 export function exportTested(directory,destination){
   const {files,receipt}=testedFiles(directory);
-  writeFileSync(destination,zipSync(files),{flag:'wx'});
-  return {destination:resolve(destination),payloadSHA256:receipt.payloadSHA256};
+  const routeReview=routeWarnings(files['scene.js'].toString());
+  for(const note of routeReview)console.warn(note);
+  zipPath(destination);
+  writeFileSync(destination,playerZip(files,buildMetadata(directory,receipt)),{flag:'wx'});
+  return {destination:resolve(destination),payloadSHA256:receipt.payloadSHA256,routeReview};
 }
 
-export function archive(directory,destination){
-  writeFileSync(destination,zipSync(readGame(directory)),{flag:'wx'});
+export function archive(directory,destination,metadata){
+  zipPath(destination);
+  writeFileSync(destination,playerZip(readGame(directory),metadata??buildMetadata(directory)),{flag:'wx'});
   return {destination:resolve(destination)};
 }
-export async function testGame(directory){
+export async function testGame(directory,{headless=false}={}){
   const executablePath=browser();
   if(!executablePath)throw Error('Set GEPPETTO_BROWSER to Chrome or Edge.');
   const {chromium}=await import('playwright-core');
@@ -150,8 +187,8 @@ export async function testGame(directory){
   const {server,url}=await listen(routes);
   let app;
   try{
-    app=await chromium.launch({executablePath,headless:false,chromiumSandbox:true});
-    const page=await app.newPage({viewport:{width:1280,height:720}});
+    app=await chromium.launch({executablePath,headless,chromiumSandbox:true});
+    const page=await app.newPage({viewport:reviewViewport,deviceScaleFactor:1});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
@@ -162,10 +199,10 @@ export async function testGame(directory){
       return window.report;
     });
     const screenshot=resolve(directory,'..','test.png');
-    await page.screenshot({path:screenshot});
+    const {frame}=await captureFrame(page,{path:screenshot});
     errors.push(...report.errors, ...await page.evaluate(()=>window.report.errors));
     if(!report.ready||errors.length)throw Error(JSON.stringify([...new Set(errors)]));
-    const receipt={ready:true,steps:60,payloadSHA256:digestFiles(files)};
+    const receipt={ready:true,frame,steps:60,payloadSHA256:digestFiles(files)};
     const reportFile=resolve(directory,'..','build.json');
     if(existsSync(reportFile))receipt.reportSHA256=createHash('sha256').update(readFileSync(reportFile)).digest('hex');
     receipt.coverSHA256=createHash('sha256').update(readFileSync(screenshot)).digest('hex');

@@ -1,5 +1,7 @@
 # Controls and handling
 
+Choose one action, bind it on each supported device and check the result in a [scenario](TESTING.md). Test a released button as well as a held one.
+
 For first- and third-person games use the [player preset](CHARACTERS.md#keyboard-mouse-and-touch).
 The vehicle and general presets below have separate bindings.
 

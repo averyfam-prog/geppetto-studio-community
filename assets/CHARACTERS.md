@@ -1,5 +1,7 @@
 # Procedural characters
 
+Choose a rig first. Test its forward direction on a short [walk](CONTROLS.md), then attach one item and watch it through a turn. See [world placement](WORLDS.md).
+
 Use `Studio.player` for first- or third-person movement over terrain. Use
 `Studio.character` directly for a pose preview or an NPC driven by existing logic.
 Both use three.js joints. Organic limbs share a continuous surface across each
@@ -405,3 +407,80 @@ player.follow(camera,dt) eases heading changes before collision checks,
 widens the perspective view during a sprint and frames a sword attack.
 Use snap:true after teleports. Pass cinematic:false for immediate heading
 and the original field of view. Explicit orbit controls remain immediate.
+
+## Choosing a creature implementation
+
+Use `contract Studio.wildlife` for decorative groups. The built-in kinds are seabirds, fish, insects and rabbits. Use `contract Studio.character` for a jointed rig. Select a biped or quadruped skeleton and a compatible style. A fox rig is available even though fox is not a flock kind.
+
+Specify the creature's appearance, anatomy, movement, abilities and role separately in the project brief. Wings can support swimming or flight. Livestock describes a role. Speech needs its own behavior. These descriptions are design choices, not extra arguments to either built-in function. For an unsupported species, keep its defining features in a local JavaScript module and verify the result in play.
+
+## Swimming companion, fish school or whale
+
+For one swimming companion use Studio.creature with body fish and call rig.update(tick,'swim') on every simulation tick. Move rig.group with the companion controller. In this rig local -Z is the head and +Z is the tail. Parent extra head features to rig.joints.head and extra tail features to rig.joints.tail3 so they follow the animated ends. For a whale add horizontal flukes and vertical tail movement. A species label alone does not change anatomy. Check front, side and chase views while moving. The shoal asset is a school on a looping route with its own +X nose convention. Studio.wildlife fish are ambient groups.
+
+~~~js
+const rig=Studio.creature({body:'fish',moves:['swim'],tail:1.4});
+scene.add(rig.group);
+rig.update(60,'swim');
+~~~
+
+## Creature Workshop and portable packages
+
+Use the Creatures tab to choose bird, quadruped, fish, humanoid, insect or snake. Set species, limbs, appearance, roles and movement independently. Use a project module for distinctive geometry, navigation or actions. The ground trail uses a proxy for collision. Flight and aquarium are preview scenes.
+
+~~~js
+Studio.start(({scene})=>{
+  const rig=Studio.creature({body:'bird',species:'penguin',moves:['walk','swim']});
+  scene.add(rig.group);
+  return (dt,keys,tick)=>rig.update(tick,'walk');
+});
+~~~
+
+Creature packages store a definition, name, clips, behavior and optional gear labels and extension pin. Normalize with `Studio.characterFile({format:'studio-character',version:1,name:'Pip',kind:'creature',definition:{body:'bird'}})`. Save a browser copy or export JSON for another project. Preserve species separately from the display name. Put extra JSON in projectData under your project namespace. Keep custom modules separately. Call `rig.dispose()` when removing a creature. A pose uses radians and ticks 0 through 179. Apply it after each update with `Studio.applyPose(rig.joints,Studio.samplePose(clip.frames,tick%180))`. The editor shows degrees.
+
+### Studio.sockets
+
+Use named sockets to follow animated joints and change mounts without editing the skeleton.
+Character, player, creature and Workshop poses use local joints under the group pivot. World distance is in metres, Y up, ground at the feet for grounded characters. Motion resolves the floor before pose. Spawn takes world XZ, destination and a ground sampler. Local -Z is forward. Boat control yaw maps to negative mesh yaw. Drive and imported visuals keep their own pivots. Supply forward x, -x, z or -z and explicit anchors such as {hitch:{offset:[0,.4,2]},deck:{offset:[0,1,0]}} on the visual root. Never turn a physics body by changing only its mesh.
+Read names, pose(name) for world position, quaternion rotation and scale. Landmark offsets are approximate. Override anchors per rig. attach(name,mesh,{offset,rotation}) uses local XYZ and quaternion XYZW. Reattach to swap, use preserve:true or detach(mesh,scene) for world pose under uniform scales. Save name and local transform, rebuild on load. Do not parent across nonuniform shear or attach a rig to itself.
+
+    Studio.sockets({rig:Studio.character()})
+
+### Studio.transitions
+
+Play timed approach, reach, grasp, carry, mount, dismount, walk, run, bank, turn, crouch, jump, react and release with one active transition per rig.
+Add both actors to the scene first. Use an identity scene root. Pass actor, ground(x,z), sight(from,to), range, margin and notify(text). Call play('approach',{target:mount,seconds:1}) then step(dt) each tick. Check usable(mount), turn the partner toward the actor via sockets.face and play('mount',{target:mount}). Read state.control to switch input. Dismount to a point with x,z. Bind a visible button and KeyE to one handler and write notifications to a live region. Use cancel or interrupt:true to restore control before completion. Targets have group. Walking interpolates endpoints, so check obstacles separately. Character feet use the native terrain sampler. Creature gait remains procedural. Rig-specific grasp offsets and timing need visual review.
+
+    Studio.transitions({actor:rig})
+
+### Studio.company
+
+Command escort, recall, regroup, flank, follow, hold or patrol groups with stable IDs.
+Use members [{id:'cart',group:'red',x:0,z:0}]. Call command('escort',{group:'red',route:[{x:1,z:2}],formation:'column'}) then step(1/60,{leader,threat,sound}). Routes are explicit corner waypoints. Choose alternative routes in project logic, pass passable(before,next,id) and cost(point) >= 1. Use a spaced column through a narrow pass, wedge for a herd, line for a squad. Patrol reacts to sight and hearing then forgets after memory seconds. Set notify to show command and recovery messages in a live caption. Use lead(id), resumeLeader(), glance(id) for temporary control and camera targets. Mesh yaw is negative state.yaw. Save snapshot and restore with identical IDs across zones. Inspect stall ticks, separation, missing and recoveries. Neighbor checks are quadratic, cap crowds. Hold stops in place.
+
+    Studio.company({members:[{id:'cart',x:0,z:1}]})
+
+### Studio.assembly
+
+Use assembly for a tow, joint, counterweight pulley or rotating winch on the 60 Hz physics solver.
+Pass a JSON design with bodies from Studio.physics and links [{id:'rope',path:['load','boom','weight'],length:6}]. Use fixed intermediate anchors. joint:true also resists compression. Dynamic masses >=0.5, stiffness 1–500, damping 0–20, limit 1–1000000. Negative winch rate reels in up to 6 m/s. Call step once per tick. Inspect links and the last 120 trace entries. Use release, reset, save for design only. Map a visible touch button and keyboard held state to the same winch rate. For drive towing, move a fixed hitch by the vehicle delta (at most .25 m per axis per tick). Use move(id,delta,riderIds), boom(id,pivot,radius,yaw,pitch), plate(id), switch(id,on), door(id,open,baseY,lift), lever(force,inputArm,outputArm) and inside(id,center,half,{settled:true}). Require several consecutive settled samples. Arcade springs and kinematic platforms use centre anchors and axis-aligned trigger bounds.
+
+    Studio.assembly({design:{bodies:[],links:[]}})
+
+### Studio.session
+
+Coordinate player saves, dialogue, objectives and input through session, separate from author roadmaps.
+Supply gameId, seed, story (journal nodes, initial, rules), notify for tutorials and failure reasons, audio(enabled) and optional validateDesign. Register sites for interactions, use book.apply with once, items, flags and objectives, book.choose for consequences. control accepts new, pause, title, tutorial, zone and fail. Call tick(keys,apply) each fixed update, dispatch UI and touch to the same logical actions. configure accepts muted, captions, rate (1, .5, .25) and keys. Render UI from settings. checkpoint(1) saves journal and registered parts. load(1,{retry:true}) preserves settings and the design shelf across retry. Use design('rig',parameters) for JSON designs, mark before editing and rewind for undo. New game retains shelf. Slots are versioned, bounded at 64 KiB. Record defaults off. With record:300 use ghost((frame,camera)=>drawCopy(frame.state,camera),otherCamera) to review independent snapshots and logical inputs. Restore callbacks, external physics, wall clocks and unseeded random choices need project-specific capture. Never replay awards into live state.
+
+    Studio.session({gameId:'investigation',record:120})
+
+### Studio.setting
+
+Choose a seeded setting with a safe central walk, pose, climate, prop family and landmark.
+Pass scene, camera, id, seed, scale 0.25–4, hour, weather clear/rain/fog and tier light or standard. Override ground and road colors, cameraPose, props, landmark and placement [{kind,x,z,scale}]. Author overrides are responsible for clearance. Positions are metres before scaling. Use spawn, goal, walkable(x,z), view([x,y,z]), step(tick) and dispose(). Reusable props include barrier, workbench, gear, furnace, crane, house and scenery kinds. All geometry is generated here or by the existing scenery library. No third-party art. The walk surface is flat and water is a stylized colored plane.
+
+    Studio.setting({scene,camera,id:'alpine-pass'})
+
+### Composing systems
+
+Keep the project rule independent of visuals. For example, a custom vehicle can provide a group and a hitch via Studio.sockets({rig:vehicle,anchors:{hitch:{offset:[0,.5,2]}}}). Drive Studio.assembly from that point, then apply the rescue-vehicle recipe to the measured cargo. In a different world use Studio.company waypoint positions with a custom rig, and set a Studio.session journal objective once all named members cross. Store edited designs separately from checkpoints. Keep authored modules, UI text, save IDs and registration paths when changing kits.

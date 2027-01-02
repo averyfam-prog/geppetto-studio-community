@@ -1,3 +1,4 @@
+import {controlPresets} from './api-enums.js';
 import {playerControls} from './player-controls.js';
 // Bindings map logical actions to physical KeyboardEvent.code strings.
 // Keep unbound codes available. Record the resulting input before simulation.
@@ -6,7 +7,7 @@ export function controls(options={}){
   if(options?.preset==='player')return playerControls(options);
   if(options===false)return {read:keys=>keys,attach:()=>()=>{}};
   const {preset='standard',bindings={},touch=true,deadZone=14}=options;
-  if(!['standard','drive','boat','flight'].includes(preset))throw Error('Unknown control preset');
+  if(!controlPresets.includes(preset))throw Error('Unknown control preset');
   if(!(Number.isFinite(deadZone)&&deadZone>=0))throw Error('Expected nonnegative deadZone');
   const flight=preset==='flight';
   const defaults={left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],reset:['KeyR'],

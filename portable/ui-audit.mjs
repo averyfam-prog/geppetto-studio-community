@@ -48,5 +48,9 @@ export function auditUI(){
   });
   if(touch&&!active.length&&!modal)notes.push({code:'check-touch-input',
     hint:'No visible interactive controls detected. Verify canvas gestures or a view-only scene.'});
+  if(touch)for(const {r,control} of active.slice(0,40)){
+    if(r.width<44||r.height<44||r.bottom<innerHeight*.3)
+      notes.push({code:'touch-reach',control,hint:'Review target size and reach on a device.'});
+  }
   return {notes,viewport:[innerWidth,innerHeight],examined:Math.min(200,controls.length),limited:controls.length>200||problems.length===40,problems};
 }

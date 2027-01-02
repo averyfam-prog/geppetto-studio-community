@@ -81,7 +81,11 @@ try{
       errors.push(...await page.evaluate(()=>report.errors));
       assert.equal(result.ready,true,name);
       assert.equal(result.backend,webgl?'webgl2':'webgpu',name);
-      assert.ok(['cinematic','storybook','dark-fantasy','cel','sci-fi','retro'].includes(result.renderer),name);
+      if(name==='props'){
+        // The material study explicitly requests unprocessed Classic lighting.
+        assert.equal(result.renderer,'classic');
+        assert.match(await page.locator('section').innerText(),/[1-9]\d* props \/ [1-9]\d* batches/);
+      }else assert.ok(['cinematic','storybook','dark-fantasy','cel','sci-fi','retro'].includes(result.renderer),name);
       results.push({name,...result,errors});
     }catch(error){results.push({name,errors:[...errors,error.message]});}
     finally{await page.close();}

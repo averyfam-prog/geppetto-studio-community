@@ -1,4 +1,9 @@
 import './water-engine.js';
+import {applyPose,samplePose,behaviorAt} from './pose.js';
+import {characterFile} from './character-file.js';
+import {registry} from './extensions.js';
+import {creature,creaturePlans,creatureSpec} from './creature.js';
+Object.assign(window.Studio,{registry,creature,creaturePlans,creatureSpec,characterFile,applyPose,samplePose,behaviorAt});
 import {journal,interactions} from './journal.js';
 import {harborCrew,resident,wildlife} from './living.js';
 Object.assign(window.Studio,{journal,interactions,harborCrew,resident,wildlife});
@@ -53,3 +58,21 @@ window.Studio.start=(...args)=>{
   pending.catch(error=>console.error('World startup failed. '+String(error?.stack??error).slice(0,550)));
   return pending;
 };
+
+import {sockets} from './sockets.js';
+window.Studio.sockets=sockets;
+
+import {transitions} from './transitions.js';
+window.Studio.transitions=transitions;
+
+import {company} from './company.js';
+window.Studio.company=company;
+
+import {assembly} from './assembly.js';
+window.Studio.assembly=assembly;
+
+import {session} from './session.js';
+window.Studio.session=session;
+
+import {setting} from './setting.js';
+window.Studio.setting=setting;

@@ -29,6 +29,8 @@ function contact(a,b){
 
 export function physics({gravity=18,ground=()=>0,materials={}}={}){
   number(gravity,0,100);
+  const sampleGround=ground;
+  ground=(x,z)=>number(sampleGround(x,z));
   const bodies=new Map(),events=[],thrown=new WeakSet();
   let tick=0;
   function add({id,x=0,y=0,z=0,size=[1,1,1],radius=0,material='wood',
@@ -177,7 +179,20 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
     for(let i=0;i<3;i++)v[i]-=.025*(v[i]-normalSpeed*n[i]);
   }
   const rotated=b=>b.spin&&(!b.fixed||b.orientation[3]!==1);
+  function checkBodies(){
+    for(const b of bodies.values()){
+      for(const key of axes)if(!Number.isFinite(b[key]))throw Error('Tick '+tick+' '+b.id+' '+key+'='+b[key]);
+      for(const key of ['velocity','spin','orientation']){
+        if(key!=='velocity'&&b[key]===undefined)continue;
+        const a=b[key],n=key==='orientation'?4:3;
+        if(a?.length!==n||!Array.from(a).every(Number.isFinite)||
+          (key==='orientation'&&Math.abs(Math.hypot(...a)-1)>.001))
+          throw Error('Tick '+tick+' '+b.id+' invalid '+key+' '+String(a));
+      }
+    }
+  }
   function step(){
+    checkBodies();
     tick++;
     const list=[...bodies.values()].filter(b=>!b.carried);
     const dt=1/240;
@@ -221,6 +236,7 @@ export function physics({gravity=18,ground=()=>0,materials={}}={}){
       integrate(b,0);
       b.spin.fill(0);
     }
+    checkBodies();
     return events.splice(0);
   }
   return {add,remove,damage,strike,launch,step,bodies,get tick(){return tick;}};

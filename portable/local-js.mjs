@@ -27,11 +27,11 @@ export function projectSources(folder,config){
   return files;
 }
 
-export function bundleLocal(folder,config){
+export function bundleLocal(folder,config,positions=false){
   const input=JSON.stringify(projectSources(folder,config));
-  const result=spawnSync(process.execPath,[fileURLToPath(new URL('./local-bundle.mjs',import.meta.url))],
+  const result=spawnSync(process.execPath,[fileURLToPath(new URL('./local-bundle.mjs',import.meta.url)),...(positions?['--positions']:[])],
     {input,encoding:'utf8',maxBuffer:8*1024*1024,timeout:20000,windowsHide:true});
   if(result.error)throw result.error;
   if(result.status!==0)throw Error(result.stderr.trim()||'Unable to bundle local sources');
-  return result.stdout;
+  return positions?JSON.parse(result.stdout):result.stdout;
 }

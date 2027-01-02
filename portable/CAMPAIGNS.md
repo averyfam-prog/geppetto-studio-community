@@ -1,5 +1,7 @@
 # Campaigns
 
+Start with two zones. Cross the boundary in both directions, then reload and verify what the player kept. For data-driven objectives, see [Journey](../assets/JOURNEY.md).
+
 In a desktop kit use ./studio or .\studio.cmd on Windows in place of node portable/studio.mjs. In a source checkout run these commands from the repository root.
 
 ```sh

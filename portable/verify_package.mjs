@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {mkdtempSync,readFileSync,writeFileSync,copyFileSync,mkdirSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {python,browser,root} from './config.mjs';
-import {build,init,testGame,payloadDigest} from './project.mjs';
+import {build,init,testGame,payloadDigest,exportTested} from './project.mjs';
 import {listen,readGame} from './server.mjs';
 const dir=mkdtempSync('evidence/transfer-'),folder=join(dir,'game'),store=join(dir,'store');
 console.log(dir);
@@ -18,22 +18,14 @@ for(const gold of [100,150]){
   writeFileSync(path,JSON.stringify({...spec,economy:{startingGold:gold}}));
   const result=build(folder);
   await testGame(result.directory);
-  for(const mode of ['editable','recipe','playable']){
-    const file=join(dir,gold+'-'+mode+'.gppgame'),copy=join(dir,'other',gold+'-'+mode+'.gppgame');
-    command('create',result.directory,file,mode);
-    copyFileSync(file,copy);
-    const manifest=command('verify',copy);
-    assert.equal(manifest.payloadSHA256,result.payloadSHA256);
-    if(mode!=='playable'){
-      const dest=copy+'-project';
-      command('unpack',copy,dest);
-      assert.equal(build(dest).payloadSHA256,result.payloadSHA256);
-    }else{
-      const installed=command('install',copy,store);
-      assert.equal(payloadDigest(join(installed.folder,'game')),result.payloadSHA256);
-      builds.push(installed);
-    }
-  }
+  const file=join(dir,gold+'.zip'),copy=join(dir,'other',gold+'.zip');
+  exportTested(result.directory,file);
+  copyFileSync(file,copy);
+  const manifest=command('verify',copy);
+  assert.equal(manifest.payloadSHA256,result.payloadSHA256);
+  const installed=command('install',copy,store);
+  assert.equal(payloadDigest(join(installed.folder,'game')),result.payloadSHA256);
+  builds.push(installed);
 }
 assert.equal(command('rollback',store,gameId).current,builds[0].current);
 const app=await chromium.launch({executablePath:browser(),chromiumSandbox:true});

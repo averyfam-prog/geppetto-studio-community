@@ -1,8 +1,12 @@
 # Test a game with your own AI
 
+Start with one player action and one observable result. Keep the first failing run. See [what each check proves](#what-each-check-proves) when deciding whether a game is ready to share.
+
 Use studio_scenario to drive any connected Studio game in a fresh local Chromium profile. Browser tools need a trusted connection with connect DIR --inspect. CLI equivalent: scenario DIR [FILE.json]. Default file: DIR/scenario.json. In source checkouts prefix commands with node portable/studio.mjs. No model or API key is needed. Use Chrome or Edge with WebGPU. Only run trusted projects.
 
 ## Observe
+
+On the read-only connection, studio_start sends a random five-tile image. Use studio_vision_check to answer. A failed check or a MEDIA path alone means visual claims are unverified. For browser execution use the scoped inspection.server printed by init on a trusted project. Recheck after reconnecting. Inspect focus-overlap and tight-frame advisories in scene.visibility. Camera bounds are approximate. Compare actual images at the same tick with and without input.
 
 Call studio_scenario with {"scenario":{"steps":[{"ticks":1,"capture":true}]},"image":true}. Read last for the observed values. The optional image returns the last screenshot. Edit the game through your normal editor. No JavaScript expressions are accepted as test inputs.
 
@@ -25,7 +29,7 @@ Use this example for a fresh Journey starter. Save it as scenario.json or submit
 
 Use {"press":"Space"} for a single press. It runs one tick with the key down and one with it released. Consecutive holds of the same key count as continuous input unless separated by a wait such as {"ticks":1}. An empty keys array also works for waits.
 
-A step can hold keys together for ticks, wait with ticks alone, tap [x,y], press a button by exact accessible name or reload. Use navigate:true for a one-tick action that reloads the document, including travel or retry. Use capture:true for a step image. Set seed, zone or mobile at scenario level. A zone override starts a preview and bypasses normal saves. Desktop is 1100 by 640, mobile emulation 390 by 844. Tick rate is 60 Hz. Limits are 200 steps, 3600 ticks per step, 36000 total and 128 KiB of formatted scenario JSON.
+A step can hold keys together for ticks, wait with ticks alone, tap [x,y], press a button by exact accessible name or reload. Use navigate:true for a one-tick action that reloads the document, including travel or retry. Use capture:true for a step image. Set seed, zone or mobile at scenario level. A zone override starts a preview and bypasses normal saves. Desktop review captures are 1536 by 864 PNGs. Mobile emulation stays 390 by 844. Desktop tap scripts and old replays keep their 1100 by 640 grid. Set resolution to review or legacy explicitly for coordinate or pixel checks. Read frame for PNG and canvas dimensions. Investigate an upscaled warning. MCP image:true sends the original PNG. A client may compress or resize it. The 500 by 100 startup challenge is only a color test. Verify a game image separately. Tick rate is 60 Hz. Limits are 200 steps, 3600 ticks per step, 36000 total and 128 KiB of formatted scenario JSON.
 
 Assert fields text, stage, tick, seed, zone or state using dotted paths such as state.bag or state.player.x. Comparisons are eq, contains, excludes, gte and lte. Missing fields always fail. Keys include arrows such as ArrowUp, KeyA to KeyZ, Digit0 to Digit9, Enter, Space and ShiftLeft or ShiftRight. Optionally expose a synchronous window.statusGame() returning a small JSON object of observable facts. Avoid secrets. HUD text and screenshots need no hook.
 
@@ -70,3 +74,21 @@ For Journey projects, call studio_journey_check for static checks or pass zone f
 Run balance DIR 1 42 137 on trusted skirmish projects. This creates a fresh build, plays idle, stationary fire, reverse fire, a turning attack, a change of direction and a reset during flight. Damage and HUD inconsistencies fail. Simple wins and missing wins are advisory. Use scenario for custom victory routes, doors, wrong puzzle inputs and interaction checks.
 
 The optional inspection.json maxSubmitMs budget enables five CPU submission samples at each measured view. expensive-view means the median exceeded that budget. GPU latency and display intervals require separate profiling. Supply exceptions as an array of objects with code, optional id and a required reason. quality.accepted retains intentionally accepted frame warnings and their measurements. This never suppresses simulation assertions.
+
+
+## What each check proves
+
+Use the launcher in the kit folder. Replace DIR with a trusted game project. Supply absolute paths for scenario and request files stored elsewhere.
+
+| Command | What to look for |
+| --- | --- |
+| `validate DIR` | Syntax and supported source diagnostics. The game has not run yet. |
+| `test DIR` | Startup, 60 simulation steps, a screenshot and a build receipt for export. |
+| `scenario DIR FILE.json` | Inputs and assertions. Check both `ok` and the number of checks. A run with zero assertions is an observation. |
+| `replay-pair DIR FILE.json` | Whether the same seed and controls reproduce state and tracked poses. Repeatability alone cannot establish success. |
+| `progression DIR REQUEST.json` | Separate state, observed motion or story events, feedback and idle comparison. Missing targets need investigation. |
+| `route-check DIR REQUEST.json` | Ordered milestones, declared controls and shortcuts on a new export. Check the requirement IDs and review gaps for touch and alternate routes. |
+
+**Try a negative control.** Sail for 120 ticks, then repeat from the same port and seed without throttle. Compare distance to the destination at the same tick. If the current moves both vessels, check the difference between the two routes. A timer or a changed label cannot establish that steering worked.
+
+For a physical objective, inspect the named object at the destination. For a narrative objective, make the opposite choice and check the later consequence. A stage can pass on game state alone. Run these additional checks separately. See [inspection](../portable/INSPECTION.md) for the request formats and measurement limits.

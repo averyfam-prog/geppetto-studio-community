@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseScenario} from './scenario.mjs';
-import {checkMatch,runFolder} from './visual.mjs';
+import {checkMatch,runFolder,scenarioViewport} from './visual.mjs';
 
 test('visual comparisons enforce project run IDs, a usable baseline and viewport limits',()=>{
   for(const id of ['../run-ABC123','run-ABC123/.','run-ABC123.png'])
@@ -24,4 +24,16 @@ test('visual references require the same trajectory and measured clock',()=>{
     assert.throws(()=>checkMatch(prior,spec,0,viewport,{...observed,...diff}),/same viewport/);
   assert.throws(()=>checkMatch(prior,spec,0,{width:390,height:844},observed));
   assert.throws(()=>checkMatch(prior,{steps:[{ticks:1}]},0,viewport,observed));
+});
+
+test('desktop captures preserve legacy taps and replay coordinates',()=>{
+  const normal={steps:[{capture:true}]};
+  assert.deepEqual(scenarioViewport(normal),{width:1536,height:864});
+  assert.deepEqual(scenarioViewport({...normal,mobile:true}),{width:390,height:844});
+  const legacy={width:1100,height:640};
+  assert.deepEqual(scenarioViewport(normal,legacy),legacy);
+  assert.deepEqual(scenarioViewport({steps:[{tap:[50,50]}]}),legacy);
+  parseScenario({resolution:'review',steps:[{tap:[1535,863]}]});
+  assert.throws(()=>parseScenario({resolution:'review',steps:[{tap:[1536,864]}]}));
+  assert.throws(()=>parseScenario({resolution:'legacy',steps:[{pixels:{runId:'run-ABC123',region:[0,0,1200,720]}}]}));
 });

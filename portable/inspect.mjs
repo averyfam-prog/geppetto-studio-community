@@ -1,3 +1,4 @@
+import {captureFrame,reviewViewport} from './visual.mjs';
 import {reviewFrame} from './quality.mjs';
 import {auditUI} from './ui-audit.mjs';
 import {readFileSync,lstatSync} from 'node:fs';
@@ -22,6 +23,11 @@ const config=z.strictObject({
   groundTolerance:z.number().nonnegative().default(.1),
   overlapTolerance:z.number().nonnegative().default(.05),
   doorRadius:z.number().min(.1).max(.55).default(.3),
+  links:z.array(z.strictObject({
+    from:label,to:label,maxGap:z.number().nonnegative().optional(),
+    forward:z.enum(['x','-x','y','-y','z','-z']).optional(),
+    maxAngle:z.number().min(0).max(180).default(30)
+  }).refine(a=>a.from!==a.to&&(a.forward||a.maxGap!==undefined))).max(32).optional(),
   objects:z.array(z.strictObject({name:label,solid:z.boolean().optional(),focus:z.boolean().optional(),
     grounded:z.boolean().optional(),offset:z.number().optional()})).max(128).default([]),
   paths:z.array(z.strictObject({id:label,from:point,to:point,radius:z.number().min(0).max(100).default(.3),
@@ -50,6 +56,9 @@ export function argumentsFor(args){
   return result;
 }
 const fixes={
+  separatedParts:'Close the measured gap or check the parent transform and pivot.',
+  wrongFacing:'Rotate the declared local forward axis toward the target. Check parent rotations.',
+  indeterminateFacing:'Use distinct centers and nonzero scale.',
   invalidTransform:'Check numeric position, rotation and scale.',
   invalidBounds:'Check vertex data and instance transforms.',
   checkMaterial:'Check material visibility and opacity.',
@@ -61,6 +70,7 @@ const fixes={
   missingObject:'Check the scene name and sample tick.',
   ambiguousName:'Give each inspected object a unique name.',
   noVisibleBounds:'Check ancestors, layers, geometry and material visibility.',
+  skyBeyondFar:'Fit the sky dome inside the camera range or adjust camera.far and call camera.updateProjectionMatrix().',
   outsideFrame:'Check camera aim, distance and clipping planes.',
   partiallyFramed:'Allow more margin around the target.',
   cameraInsideBounds:'Check camera clearance against this solid.',
@@ -80,7 +90,9 @@ export function summarize(report,limit){
   const {issues,...rest}=report;
   const shown=issues.slice(0,limit).map(i=>({...i,id:String(i.id).slice(0,80)}));
   const tips=Object.fromEntries(shown.map(i=>[i.code,fixes[i.code]]));
-  return {...rest,total:issues.length,omitted:issues.length-shown.length,issues:shown,tips};
+  const routeVisibility=Object.entries(report.targets??{}).filter(([,t])=>t.screen)
+    .map(([id,t])=>({id,framed:t.framed,blockedBy:report.visibility?.find(w=>w.id===id&&w.code==='possible-occlusion')?.by}));
+  return {...rest,routeVisibility,total:issues.length,omitted:issues.length-shown.length,issues:shown,tips};
 }
 
 // Instrument only the loopback response. Nothing is written to player files.
@@ -108,7 +120,7 @@ export async function inspectProject(folder,overrides={}){
   let app,timeout;
   try{
     app=await chromium.launch({executablePath,headless:true,chromiumSandbox:true});
-    const page=await app.newPage({viewport:{width:1280,height:720},serviceWorkers:'block'});
+    const page=await app.newPage({viewport:reviewViewport,deviceScaleFactor:1,serviceWorkers:'block'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
@@ -135,8 +147,9 @@ export async function inspectProject(folder,overrides={}){
     })]);
     errors.push(...await page.evaluate(()=>window.report.errors.map(e=>e.message)));
     if(errors.length)throw Error('Scene errors: '+errors.join(' ').slice(0,400));
-    report.quality=await reviewFrame(app,await page.screenshot(),report,undefined,cfg);
+    const {png,frame}=await captureFrame(page);
+    report.quality=await reviewFrame(app,png,report,undefined,cfg);
     if(cfg.timing)report.timing.elapsedMs=Math.round(performance.now()-started);
-    return {version,ticks:cfg.ticks,...summarize(report,cfg.limit),ui:await page.evaluate(auditUI)};
+    return {version,frame,ticks:cfg.ticks,...summarize(report,cfg.limit),ui:await page.evaluate(auditUI)};
   }finally{clearTimeout(timeout);server.close();await app?.close();}
 }

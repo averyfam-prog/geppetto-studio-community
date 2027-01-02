@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {unzipSync,zipSync} from 'fflate';
 import {root,python} from './config.mjs';
-import {init,build,payloadDigest} from './project.mjs';
+import {init,build,payloadDigest,exportTested} from './project.mjs';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 function command(...args){
@@ -27,24 +27,26 @@ function fixture(dir){
 test('packages preserve tested content, separate source and reject damaged updates',t=>{
   const base=mkdtempSync(join(tmpdir(),'pkg-'));
   t.after(()=>rmSync(base,{recursive:true,force:true}));
-  const dir=join(base,'project'),store=join(base,'store'),archive=join(base,'a.gppgame');
+  const dir=join(base,'project'),store=join(base,'store'),archive=join(base,'a.zip');
   const {gameId}=init(dir,'race',{description:true});
   const first=fixture(dir);
-  command('create',first,archive);
-  const manifest=JSON.parse(new TextDecoder().decode(unzipSync(readFileSync(archive))['manifest.json']));
-  assert.deepEqual(manifest.requires,['WebGPU or WebGL 2 browser']);
+  exportTested(first,archive);
+  const manifest=command('verify',archive);
+  assert.equal(manifest.gameId,gameId);
+  assert.equal(manifest.payloadSHA256,payloadDigest(first));
+  assert.deepEqual(Object.keys(unzipSync(readFileSync(archive))).sort(),
+    ['THREE-LICENSE.txt','engine.js','game-info.json','index.html','scene.js']);
   const original=command('install',archive,store);
   assert.equal(payloadDigest(join(original.folder,'game')),payloadDigest(first));
-  assert.throws(()=>command('unpack',archive,join(base,'copy')),/no editable/);
-  for(const mode of ['recipe','editable']){
-    const file=join(base,mode+'.gppgame'),dest=join(base,mode);
-    command('create',first,file,mode);
-    command('unpack',file,dest);
-    assert.equal(build(dest).payloadSHA256,payloadDigest(first));
-    assert.equal(Boolean(unzipSync(readFileSync(file))['game/index.html']),mode==='editable');
-  }
-  const corrupt=join(base,'corrupt.gppgame');
-  for(const key of ['../escape','game/SCENE.js','game/scene.js','game/zone-fake.js']){
+  assert.throws(()=>exportTested(first,join(base,'bad.bin')),/zip destination/);
+  assert.throws(()=>command('create',first,archive),/Choose/);
+  assert.throws(()=>command('unpack',archive,join(base,'copy')),/Choose/);
+  const altered=join(dirname(first),'build.json'),report=readFileSync(altered);
+  writeFileSync(altered,'{}');
+  assert.throws(()=>exportTested(first,join(base,'bad.zip')),/Changed build report/);
+  writeFileSync(altered,report);
+  const corrupt=join(base,'corrupt.zip');
+  for(const key of ['../escape','SCENE.js','scene.js','zone-fake.js','game/index.html','source/game.json','manifest.json']){
     const files=unzipSync(readFileSync(archive));
     files[key]=new Uint8Array([42]);
     writeFileSync(corrupt,zipSync(files));
@@ -53,8 +55,8 @@ test('packages preserve tested content, separate source and reject damaged updat
   }
   const data=JSON.parse(readFileSync(join(dir,'game.json')));
   writeFileSync(join(dir,'game.json'),JSON.stringify({...data,laps:3}));
-  const update=join(base,'b.gppgame');
-  command('create',fixture(dir),update);
+  const update=join(base,'b.zip');
+  exportTested(fixture(dir),update);
   const second=command('install',update,store);
   assert.notEqual(second.current,original.current);
   const cold=spawnSync(python,['-I','-B','-c',`
@@ -94,17 +96,18 @@ test('missing campaign zones fail verification',t=>{
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const project=join(dir,'project');
   init(project,'campaign');
-  const file=join(dir,'zones.gppgame');
-  command('create',fixture(project),file);
+  const file=join(dir,'zones.zip');
+  exportTested(fixture(project),file);
+  assert.ok(command('inspect',file).gameId);
   const files=unzipSync(readFileSync(file));
-  const zone=Object.keys(files).find(k=>k.startsWith('game/zone-'));
+  const zone=Object.keys(files).find(k=>k.startsWith('zone-'));
   assert(zone);
   delete files[zone];
   writeFileSync(file,zipSync(files));
   assert.throws(()=>command('verify',file),/digest/);
 });
 
-test('Unicode dialogue survives source packaging within the UTF-8 loader limit',t=>{
+test('Unicode dialogue survives a playable ZIP without sharing project files',t=>{
   const base=mkdtempSync(join(tmpdir(),'story-'));
   t.after(()=>rmSync(base,{recursive:true,force:true}));
   const dir=join(base,'project');
@@ -112,11 +115,37 @@ test('Unicode dialogue survives source packaging within the UTF-8 loader limit',
   const steps=Array.from({length:8},(_,i)=>({kind:'talk',name:'Person '+i,text:Array(6).fill('\u6728'.repeat(240))}));
   writeFileSync(join(dir,'game.json'),JSON.stringify({schemaVersion:1,template:'story',title:'The Bell',steps}));
   const directory=fixture(dir);
-  for(const mode of ['recipe','editable']){
-    const dest=join(base,mode),file=dest+'.gppgame';
-    command('create',directory,file,mode);
-    command('verify',file);
-    command('unpack',file,dest);
-    assert.equal(build(dest).payloadSHA256,payloadDigest(directory));
+  const file=join(base,'story.zip');
+  exportTested(directory,file);
+  const data=unzipSync(readFileSync(file));
+  assert.equal(command('verify',file).payloadSHA256,payloadDigest(directory));
+  assert.deepEqual(Buffer.from(data['scene.js']),readFileSync(join(directory,'scene.js')));
+  writeFileSync(join(base,'repacked.zip'),zipSync(data));
+  assert.equal(command('verify',join(base,'repacked.zip')).payloadSHA256,payloadDigest(directory));
+});
+
+test('a re-zipped player accepts only optional bounded saves for this game and schema',t=>{
+  const base=mkdtempSync(join(tmpdir(),'sample-'));
+  t.after(()=>rmSync(base,{recursive:true,force:true}));
+  const dir=join(base,'game'),zip=join(base,'voyage.zip');
+  const {gameId}=init(dir,'voyage',{description:true});
+  exportTested(fixture(dir),zip);
+  const files=unzipSync(readFileSync(zip));
+  const save=Buffer.from(JSON.stringify({format:'gppsave-1',schema:1,gameId,state:{gold:32}}));
+  const sample='saves/Port-2.gppsave';
+  const repack=entries=>writeFileSync(zip,zipSync({...files,...entries}));
+  repack({[sample]:save});
+  const installed=command('install',zip,join(base,'library'));
+  assert.deepEqual(readFileSync(join(installed.folder,sample)),save);
+  for(const entries of [
+    {[sample]:Buffer.alloc(65537)}, {[sample]:Buffer.from('{}')},
+    {[sample]:Buffer.from(save.toString().replace(gameId,'wrong'))},
+    {[sample]:Buffer.from(save.toString().replace('"schema":1','"schema":2'))},
+    {[sample]:save,[sample.toLowerCase()]:save},
+    ...['saves/../escape.gppsave','saves/NUL.gppsave','saves/any.js','saves/nested/bad.gppsave',
+        'game/index.html','game-info.json','studio.json'].map(key=>({[key]:save}))
+  ]){
+    repack(entries);
+    assert.throws(()=>command('verify',zip),/Package error/);
   }
 });

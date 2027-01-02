@@ -7,7 +7,13 @@ function release(tag){
   return tag.slice(1).split('.').map(BigInt);
 }
 
-function kit(folder){
+export function compareVersions(a,b){
+  const left=release(a),right=release(b);
+  const i=left.findIndex((n,i)=>n!==right[i]);
+  return i<0?0:left[i]<right[i]?-1:1;
+}
+
+export function kit(folder){
   const path=realpathSync(folder);
   function file(...parts){
     const name=join(path,...parts);
@@ -25,10 +31,9 @@ function kit(folder){
 // Only inspect the previous kit. Never start its executable or read a client profile.
 export function upgradePlan(from,to=root){
   const previous=kit(from),candidate=kit(to);
-  const old=release(previous.version),next=release(candidate.version);
-  const index=old.findIndex((n,i)=>n!==next[i]);
-  if(index<0)return {action:'reuse',version:previous.version,path:previous.path};
-  if(next[index]<old[index])throw Error('Refusing a downgrade. Keep the current kit.');
+  const order=compareVersions(previous.version,candidate.version);
+  if(order===0)return {action:'reuse',version:previous.version,path:previous.path};
+  if(order>0)throw Error('Refusing a downgrade. Keep the current kit.');
   for(const [parent,child] of [[previous,candidate],[candidate,previous]]){
     const part=relative(parent.path,child.path);
     if(!isAbsolute(part)&&part.split(sep)[0]!=='..')throw Error('Use separate, non-nested kit folders');

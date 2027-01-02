@@ -1,5 +1,11 @@
 # Maintaining desktop bundles
 
+For a release, begin with [the six desktop targets](#build-desktop-bundles). Run the source checks and browser checks below from the repository root. Record native runs separately from archive inspection. The [author manual](README.md) covers the extracted kit.
+
+Keep RELEASE-NOTES.md current with STUDIO_VERSION. Use the same file for the public release. Keep the numbered ABrain topics stable, append new sections after existing ones and run portable/verify_index.py on an extracted kit.
+
+Before packaging, confirm that the source tree includes every new module, guide, skill and test intended for release. Check both copies of the desktop manual, the rebuilt offline index, a fresh install, the Wrenlow tutorial and a moved copy of the kit. Compare a trusted project before upgrade, after adoption and after rollback. Keep private fixtures and local profiles outside any distribution.
+
 ## Evaluate an AI repair workflow from source
 
 Use a trusted local checkout with dependencies installed and a WebGPU browser. These small fixtures evaluate logic repairs. Keep the grading code outside the agent workspace.
@@ -24,7 +30,7 @@ conversation, touch, combat input and restart in a WebGPU browser.
 
 Run `node portable/verify_renderers.mjs evidence/renderers` to build and
 start every game template offline. Check the screenshots and results.json
-in the new run directory. Each starter must select an enhanced renderer.
+in the new run directory. The props study must select its explicit Classic style and draw nonempty batches. Other starters must select an enhanced renderer.
 Repeat with `node portable/verify_renderers.mjs evidence/gl --webgl2` to hide WebGPU and check the WebGL 2 backend, phone-sized touch controls, unavailable adapter and missing graphics message. Run `node portable/verify_styles.mjs evidence/styles-gl --webgl2` for fallback styles. These browser checks do not replace physical Android testing.
 
 This checks initial rendering. Use the gameplay checks for interaction.
@@ -91,3 +97,15 @@ Run `node portable/verify_harbor.mjs` and open review.html in the printed eviden
 Add the query flag `profile` to collect per-frame draws, triangles and renderer-tracked memory across passes. The estimate excludes browser overhead and allocations outside the renderer. sceneBuildMs measures synchronous setup, compileMs covers the explicit compile call, and firstPictureMs includes initial rendering. GPU time is absent where timestamps are unavailable. Compare sustained frame distributions with identical settings and document background load.
 
 Run `node portable/verify_cross_style.mjs` for touch-size racing, skirmish, story, journey and textured scenery on both backends. UI inspection notes flag small portrait play areas and scenes without obvious touch controls for manual review. Canvas gestures and fixed-aspect compositions may be intentional.
+
+## API diagnostics baseline
+
+Run `node portable/verify_api_baseline.mjs TRUSTED_KIT` from source. Omit the path for the current tree. The tool imports the selected kit's warning detector and treats synthetic project snippets as text. It never runs the snippets. Use only a trusted local kit.
+
+Compare raw and extracted hits, correct lines and extra warnings with the expected spans in results. Coordinates use one-based lines and columns and zero-based UTF-16 offsets with exclusive ends. Each warning can match one same-kind call. The current detector reports lines only. Rejection of mixed or multiple fenced drafts belongs to this benchmark harness. A rejected response needs a single coherent entry. Cold timing includes the detector import and first corpus run. Warm p95 covers 30 whole-corpus runs, including both input forms. These timings exclude process startup, browser and editor latency.
+
+## Contract maintenance
+
+Run `node portable/verify_contracts.mjs` on trusted Studio source. It loads each engine layer in a separate process from the tests and compares the generated inventory with assets/contracts.json. Review changed exports and curated constraints in the generator before running it with `--write`. Keep the generated file in sync and regenerate the packaged ABrain index for every kit version.
+
+Run `node --test portable/contracts.test.mjs portable/client.test.mjs` and `node portable/verify_contract_examples.mjs`. The latter builds trusted sample projects and checks the start callback, Voyage setup, mounting and asset construction in an offline browser. Verify the packaged index and moved kit as described above.

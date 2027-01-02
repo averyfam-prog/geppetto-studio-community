@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Group,Vector3} from 'three/webgpu';
+import {character} from './character.js';
+import {creature} from './creature.js';
+import {transitions} from './transitions.js';
+test('pair, contact, cancellation, ground and diagonal locomotion',()=>{
+ const a=character(),b=creature({body:'quadruped'}),scene=new Group(),item={group:new Group()};
+ scene.add(a.group,b.group,item.group);b.group.position.x=2;
+ let clear=false;
+ const tr=transitions({actor:a,ground:x=>x*.03,sight:()=>clear});
+ const run=(name,opt={})=>{assert(tr.play(name,opt),name);for(let i=0;i<30;i++)tr.step(1/60);};
+ run('approach',{target:b});assert(!tr.usable(b));clear=true;
+ assert(tr.usable(b));b.group.position.x+=.5;assert(tr.usable(b));b.group.position.x-=.5;
+ run('reach',{target:b});
+ item.group.position.copy(a.group.position);
+ run('grasp',{target:item});run('carry',{point:{x:1,z:0}});run('release');assert.equal(item.group.parent,scene);
+ run('mount',{target:b});assert.equal(tr.state.control,b);
+ run('dismount',{point:{x:1,z:1}});assert.equal(tr.state.control,a);assert.equal(a.group.parent,scene);
+ for(const name of ['jump','bank','react','turn','crouch','run'])run(name,{point:{x:3,z:-1}});
+ tr.play('jump');tr.step(.1);tr.cancel();assert(!tr.state.busy);assert.equal(a.group.position.y,.09);
+ const second=transitions({actor:b});second.play('walk',{point:{x:3,z:1}});
+ for(let i=0;i<30;i++)second.step(1/60);
+ assert(new Vector3(0,0,-1).applyQuaternion(b.group.quaternion).distanceTo(new Vector3(1,0,1).normalize())<1e-6);
+});

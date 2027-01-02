@@ -165,6 +165,6 @@ export function countryside({seed=42,clearing=38,relief=1,trees=440,material,sno
     color:story?0xffc584:0xffe3b7,power:story?4:2.42});
   if(story)sun.shadow.radius=2;
   group.add(sun,sun.target,story?new HemisphereLight(0xd5e0ff,0xcfa79c,1.79):new HemisphereLight(0xfff4ec,0xc3a693,1.63));
-  const fog=story?new FogExp2(0x9e91ad,.0032):new FogExp2(0xc2dce6,.0038);
+  const fog=story?new FogExp2(0x9e91ad,.0016):new FogExp2(0xc2dce6,.0019);
   return {group,sun,clouds,height:ground,trunks,radius,fog,dispose(){sun.dispose();release(group);}};
 }

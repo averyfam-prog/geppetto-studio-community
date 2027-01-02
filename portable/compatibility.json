@@ -1,0 +1,72 @@
+[
+  {
+    "version": "v0.85.0",
+    "changes": [
+      {
+        "api": "Studio.particles",
+        "change": "Preset-specific radius limits and a 2 m radius times stretch limit.",
+        "repair": "Omit radius for default particle size. Set width and height for coverage."
+      },
+      {
+        "api": "Studio.bursts",
+        "change": "Seed must be uint32 and wind between -500 and 500.",
+        "repair": "Use the project seed and a finite wind speed."
+      },
+      {
+        "api": "Studio.environment",
+        "change": "Clearer outdoor presets and later distance fog in worlds. Existing fog density keeps its units.",
+        "repair": "Compare distant targets. Prefer fogDistance in metres at 50% fog or scene.fog=Studio.fog(color,400)."
+      }
+    ]
+  },
+  {
+    "version": "v0.85.1",
+    "changes": [
+      {
+        "api": "Studio.THREE.BufferAttribute",
+        "change": "Typed buffer attributes are now available in all engine layers.",
+        "repair": "Use a typed array and item size, or keep Float32BufferAttribute for plain arrays."
+      }
+    ]
+  },
+  {
+    "version": "v0.85.2",
+    "changes": [
+      {
+        "api": "stage session",
+        "change": "Optional short-session handoffs for hosts across templates.",
+        "repair": "Keep existing project files and resume from a brief handoff."
+      }
+    ]
+  },
+  {
+    "version": "v0.86.0",
+    "changes": [
+      {
+        "api": "stage increments",
+        "change": "Opt-in requirements, feedback and measured handoffs.",
+        "repair": "Keep existing stage plans. Use increments only for a new structured plan."
+      }
+    ]
+  },
+  {
+    "version": "v0.87.0",
+    "changes": [
+      {
+        "api": "scenario",
+        "change": "Optional route, progression and framing evidence.",
+        "repair": "Regenerate earlier captures for frame retrieval. Keep original saves."
+      }
+    ]
+  },
+  {
+    "version": "v0.88.0",
+    "changes": [
+      {
+        "api": "world systems",
+        "change": "Opt-in character, escort, mechanics, player sessions and settings.",
+        "repair": "Preserve custom rigs and saves. Adopt tested copies only."
+      }
+    ]
+  }
+]

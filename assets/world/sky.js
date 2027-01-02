@@ -153,7 +153,7 @@ export function atmosphere(land,options,radius){
   const lamp=new DirectionalLight(key,power);
   lamp.position.copy(sun).multiplyScalar(100);
   group.add(dome,hemi,lamp);
-  const fog=new Fog(edge,distance*0.31,distance*0.99);
+  const fog=new Fog(edge,distance*0.55,distance*0.99);
   function material(ground){
     const m=new MeshLambertNodeMaterial();
     const p=positionWorld.div(land.tile),rgb=attribute('color','vec3');

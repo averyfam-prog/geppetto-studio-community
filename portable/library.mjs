@@ -29,7 +29,7 @@ export function publish(shelf,id,info,directory,cover,verified){
   if(verified){
     for(const [name,data] of Object.entries(verified))writeFileSync(join(dest,name),data,{flag:'wx'});
   }else for(const name of files)copyFileSync(join(directory,name),join(dest,name));
-  archive(dest,join(dest,'offline.zip'));
+  archive(dest,join(dest,'offline.zip'),{...info,gameId:info.gameId||id,title:info.name||id});
   if(cover)copyFileSync(cover,join(dest,'cover.png'));
   const game={id,name:info.name||id,description:info.description||'',controls:info.controls||'',
     stage:version,files:[...files,'offline.zip',...(cover?['cover.png']:[])]};

@@ -1,10 +1,12 @@
+import {methodPositions} from './method-positions.mjs';
+import {runtimeAdvice} from './runtime-advice.mjs';
+import {sourceReport,summarize} from './source-report.mjs';
 import {moduleNames} from './local-js.mjs';
 import {createHash,randomBytes} from 'node:crypto';
 import {readdirSync,readFileSync,statSync,copyFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
 import {basename,resolve,join} from 'node:path';
-import {zipSync} from 'fflate';
 import {listen,readGame,zoneFiles} from './server.mjs';
-import {build} from './project.mjs';
+import {build,playerZip} from './project.mjs';
 import {root} from './config.mjs';
 
 export function previewArgs(args){
@@ -46,14 +48,21 @@ export async function preview({folders,port=0,watch=true}){
   function refresh(index){
     const project=projects[index], folder=folders[index];
     try{
+      const before=stamp(folder);
       const result=build(folder);
+      const diagnostics=sourceReport(folder);
+      if(stamp(folder)!==before){project.error='Source changed. Waiting for the next revision.';publish();return}
       const files=readGame(result.directory);
       const id=String(++serial);
       const base=prefix+id+'/';
-      for(const [name,data] of Object.entries(playerFiles(files))){
+      const moduleConfig=JSON.parse(readFileSync(join(folder,'studio.json'),'utf8'));
+      const first=files['scene.js'].toString().split('\n').findIndex(s=>s.startsWith('// Studio entry SHA256 '))+1+(moduleConfig.extensions?.length?1:0);
+      const positions=methodPositions(folder,moduleConfig,files['scene.js'].toString(),first);
+      const advice=';('+runtimeAdvice.toString()+')('+first+','+JSON.stringify(diagnostics.revision)+','+Boolean(moduleConfig.modules||moduleConfig.source)+','+JSON.stringify(positions)+');';
+      for(const [name,data] of Object.entries(playerFiles(files,result.metadata,advice))){
         routes.set(base+name,{type:name.split('.').pop(),data});
       }
-      project.history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:result.warnings??[]});
+      project.history.unshift({id,at:Date.now(),hash:result.entrySHA256.slice(0,8),warnings:diagnostics.findings.length?summarize(diagnostics.findings):result.warnings??[],revision:diagnostics.revision});
       if(project.history.length>6){
         const old=project.history.pop();
         for(const route of routes.keys())if(route.startsWith(prefix+old.id+'/'))routes.delete(route);
@@ -112,7 +121,7 @@ export function publishLan(folder,library){
   const old=existsSync(state)?JSON.parse(readFileSync(state,'utf8'))[0]:null;
   const name=basename(resolve(folder));
   const history=old?.name===name?old.history.slice(0,5):[];
-  const snapshot=playerFiles(files);
+  const snapshot=playerFiles(files,result.metadata);
   const manifest=Object.fromEntries(Object.keys(snapshot).sort().map(file=>
     [file,createHash('sha256').update(snapshot[file]).digest('hex')]));
   const hash=createHash('sha256').update(JSON.stringify(manifest)).digest('hex').slice(0,12);
@@ -129,9 +138,9 @@ export function publishLan(folder,library){
   const url='https://'+catalog.ip+':'+port+'/preview/';
   return {url,id,hash,play:url+id+'/index.html',status:'published locally, verify-lan before sharing'};
 }
-function playerFiles(files){
-  return {...files,'engine.js':Buffer.concat([files['engine.js'],Buffer.from(replayHook)]),
-    'offline.zip':zipSync(files,{level:1})};
+function playerFiles(files,metadata,advice=''){
+  return {...files,'engine.js':Buffer.concat([files['engine.js'],Buffer.from(replayHook+advice)]),
+    'offline.zip':playerZip(files,metadata,{level:1})};
 }
 
 // Read the intended snapshot from disk and check every served byte over TLS.

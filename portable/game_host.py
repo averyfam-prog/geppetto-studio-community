@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_game as package
 
 TYPES = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
-         '.txt':'text/plain; charset=utf-8','.png':'image/png'}
+         '.txt':'text/plain; charset=utf-8','.gppsave':'application/octet-stream'}
 HOME = """<!doctype html><html lang=en><meta charset=utf-8>
 <meta name=viewport content="width=device-width, initial-scale=1">
 <title>Studio library</title><style>
@@ -27,10 +27,8 @@ h1{font:clamp(36px,5vw,68px) Georgia;margin:.3em 0}
 small{color:#a6caca;letter-spacing:.08em}
 main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:20px;margin-top:28px}
 article{background:#1a343b;border-radius:16px;padding:14px;box-shadow:0 12px 38px #00151b55}
-article:only-child{grid-column:1/-1;display:grid;align-items:center;grid-template-columns:1.5fr 1fr;gap:3vw}
-@media(max-width:740px){article:only-child{display:block}}
-section{padding:8px}p{line-height:1.5;color:#d0e2de}a:hover,a:focus{background:#fff1cf}
-img{width:100%;border-radius:10px}h2{font:32px Georgia;margin:16px 0}
+article:only-child{grid-column:1/-1;max-width:680px}
+h2{font:32px Georgia;margin:16px 0}
 a{display:inline-block;padding:10px 24px;background:#ffd68d;color:#132126;border-radius:24px;text-decoration:none;font-weight:bold}
 </style><small>GEPPETTO STUDIO</small><h1>Game library</h1><main>"""
 
@@ -64,11 +62,11 @@ def snapshot(root, key, revision):
     raw=package.regular(folder/'manifest.json')
     package.check(package.sha(raw)==revision,'Changed manifest')
     manifest=json.loads(raw)
-    package.check(manifest['gameId']==key and manifest['mode']!='recipe','Wrong game')
+    package.check(manifest['gameId']==key,'Wrong game')
     files={}
     total=0
     for name in manifest['files']:
-        package.check(name in package.PLAYER|package.SOURCE|{'LICENSE','cover.png'} or package.ZONE.fullmatch(name),'Unexpected path')
+        package.check(package.allowed(name),'Unexpected path')
         package.directory((folder/name).parent)
         data=package.regular(folder/name)
         total+=len(data)
@@ -137,10 +135,12 @@ class Shelf:
                 status='Serving last verified copy' if key in current else 'No verified copy available'
                 cards.append(f'<p role="alert">{escape(key)} failed verification. {status}.</p>')
             for key,rev in current.items():
-                meta,_=revisions[key,rev]
-                cards.append(f'<article><img alt="" src="/v/{key}/{rev}/cover.png">'
+                meta,files=revisions[key,rev]
+                saves=''.join(f' <a download href="/v/{key}/{rev}/{name}">{escape(name[6:])}</a>'
+                              for name in sorted(files) if package.SAVE.fullmatch(name))
+                cards.append(f'<article>'
                     f'<section><h2>{escape(meta["title"])}</h2><small>{escape(meta["toolkit"])} &middot; {rev[:10]}</small>'
-                    f'<p>{escape(meta["controls"])}</p><a href="/play/{key}/">Play</a></section></article>')
+                    f'<p>{escape(meta["controls"])}</p><a href="/play/{key}/">Play</a>{saves}</section></article>')
             return 200,'text/html; charset=utf-8',(HOME+(''.join(cards) or '<p>No games installed.</p>')+'</main></html>').encode()
         if len(parts)==4 and parts[1]=='play' and parts[3]=='' and parts[2] in current:
             key=parts[2]
@@ -148,7 +148,7 @@ class Shelf:
         if len(parts) in (5,6) and parts[1]=='v':
             key,rev=parts[2:4]
             file='/'.join(parts[4:])
-            if package.ID.fullmatch(key) and package.DIGEST.fullmatch(rev) and (file=='cover.png' or file in package.PLAYER or package.ZONE.fullmatch(file)):
+            if package.ID.fullmatch(key) and package.DIGEST.fullmatch(rev) and package.allowed(file):
                 if (key,rev) not in revisions:
                     # An older immutable bookmark after a host restart.
                     try:
@@ -184,6 +184,8 @@ class Handler(BaseHTTPRequestHandler):
             body=b''
         else:
             self.send_header('Content-Type',kind)
+            if kind=='application/octet-stream':
+                self.send_header('Content-Disposition','attachment')
         if path=='/check':
             self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'")
         elif path=='/':
@@ -254,7 +256,7 @@ def setup(folder):
         launcher=r'"%~dp0python\python.exe"' if (root/'python').exists() else 'python'
         (root/'Install game.cmd').write_text(
             '@echo off\nsetlocal DisableDelayedExpansion\nif "%~1"=="" exit /b 1\n'
-            'if /I not "%~x1"==".gppgame" exit /b 1\n'
+            'if /I not "%~x1"==".zip" exit /b 1\n'
             +launcher+' -I -B "%~dp0package_game.py" install "%~f1" "%~dp0store"\npause\n')
     return {'folder':str(root.resolve()),'bundledPython':(root/'python').exists()}
 

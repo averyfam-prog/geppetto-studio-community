@@ -42,7 +42,7 @@ async function home(){
   render(`<section class="hero">
     <div class="kicker">Guided tutorial</div>
     <h1>Make your<br><em>first game.</em></h1>
-    <p>Turn Wrenlow’s village into your own game. Pick a season and soundtrack, then play and save your version.</p>
+    <p>Choose a season and soundtrack for Wrenlow. Explore your village, then save a copy to play offline.</p>
     <div class="actions"><button class="btn gold" data-action="${resume?'preview':'design'}">${resume?'Resume tutorial':'Start tutorial'} ${arrow}</button>
     <a class="ghost" target="_blank" rel="noopener" href="${data.library}games/wrenlow/">▷ &nbsp;Play original</a></div>
     </section><section class="cards">
@@ -69,7 +69,7 @@ async function connectionPage(){
     <button class="btn" data-action="verify-mcp">Run diagnostics</button>
     <p id="diagnostic" role="status"></p>
     <h2>Confirm agent access</h2>
-    <p>Ask your agent to call <code>studio_info</code> and search for village with <code>abrain_search</code>. Only the agent can confirm it has access.</p>
+    <p>Ask your agent to call <code>studio_info</code> and search for village with <code>abrain_search</code>. Check in a new chat after setup. Local diagnostics alone cannot confirm agent access.</p>
     </section><section class="panel"><div class="kicker">Read-only tools</div>
     <h2>Local server settings</h2>
     <p>The install prompt asks your agent to register <b>geppetto</b>. For manual setup, use the command and arguments below in your client. Keep each argument separate.</p>
@@ -78,7 +78,7 @@ async function connectionPage(){
     </section></div>`,'connection');
 }
 function steps(i){
-  return '<div class="steps">'+['Personalize','Playtest','Publish'].map((name,k)=>'<span class="pill '+(i===k?'on':'')+'"><b>'+(i>k?'✓':k+1)+'</b>'+name+'</span>').join('')+'<small>First game tutorial</small></div>';
+  return '<div class="steps">'+['Personalize','Playtest','Save locally'].map((name,k)=>'<span class="pill '+(i===k?'on':'')+'"><b>'+(i>k?'✓':k+1)+'</b>'+name+'</span>').join('')+'<small>First game tutorial</small></div>';
 }
 function design(){
   render(steps(0)+`<h1>Shape your valley</h1><p>Build a new copy of Geppetto’s Wrenlow explorer. The original stays in your library.</p>
@@ -109,7 +109,7 @@ function preview(){
     <p role="status" class="tight" id="loading">Starting graphics…</p>
     <div class="actions"><button class="btn" id="publish" data-action="publish" disabled>Add to library ${arrow}</button>
     <button class="btn secondary" data-action="design">Try another build</button><button class="link" data-action="full">Full screen ↗</button></div>
-    <p class="note">Each build creates a new project. You can continue editing this one in <code>projects/${session.id}</code>.</p></section>`);
+    <p class="note">Try another build to compare seasons with the same seed. Keep this editable project in <code>projects/${session.id}</code>.</p></section>`);
   previewTimer=setTimeout(()=>{if($('loading'))$('loading').textContent='Still loading. Check hardware acceleration and WebGPU or WebGL 2 support and try again.';},30000);
 }
 window.addEventListener('message',e=>{
@@ -122,7 +122,7 @@ async function publish(){
   session=await api('publish',{id:session.id});
   const url=data.library+'games/'+session.id+'/';
   render(steps(2)+`<div class="split"><section><div class="kicker sub">Saved locally</div><h1>Your game is in the library.</h1>
-    <p><b>${esc(session.name)}</b> is ready to play on this computer. Download a ZIP to keep the complete player together.</p>
+    <p><b>${esc(session.name)}</b> is ready to play on this computer. Download the ZIP and extract it into a new folder. Open index.html to play offline. Keep the project below for editing.</p>
     <div class="actions"><a class="btn" target="_blank" rel="noopener" href="${url}">Play game ↗</a><a class="btn secondary" download="${session.id}.zip" href="${url}offline.zip">Download ZIP</a></div>
     <p class="note">Your editable project</p><pre>${esc(session.folder)}</pre><button class="link" data-action="home">← Back to Studio</button></section>
     <section class="panel"><h2>Make it yours</h2><p>Open the Studio folder in your agent. Try this prompt to go beyond scenery and music.</p>

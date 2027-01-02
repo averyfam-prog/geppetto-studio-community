@@ -1,5 +1,7 @@
 # Designing a game for play
 
+Write down what the player tries, what can go wrong and how the player can tell. Build that short loop before expanding the world. See [playtesting](TESTING.md).
+
 ## Core loop and motivation
 Write one sentence that names the action, the player's reason to repeat it and the visible change that follows. Start close to an achievable goal. In a harbour rescue the sequence might be spot smoke, aim water, watch the roof cool, then use the safe doorway. Give the first action feedback within a frame even when the physical result takes longer.
 
